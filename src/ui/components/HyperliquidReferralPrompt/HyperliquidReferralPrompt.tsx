@@ -26,13 +26,25 @@ import { getError } from 'src/shared/errors/getErrorBase';
 import { getHardwareError } from '@zeriontech/hardware-wallet-connection';
 import CheckIcon from 'jsx:src/ui/assets/checkmark-checked.svg';
 
-function DisclosureRow({ label, value }: { label: string; value: string }) {
+function DisclosureRow({
+  label,
+  value,
+  first = false,
+}: {
+  label: string;
+  value: string;
+  /** Without this the frame's inset leaves a blank strip above the first row. */
+  first?: boolean;
+}) {
   return (
     <HStack
       gap={16}
       justifyContent="space-between"
       alignItems="center"
-      style={{ padding: '12px 16px', borderTop: '1px solid var(--neutral-200)' }}
+      style={{
+        padding: '12px 16px',
+        borderTop: first ? undefined : '1px solid var(--neutral-200)',
+      }}
     >
       <UIText kind="small/regular" color="var(--neutral-600)">
         {label}
@@ -165,9 +177,9 @@ export function HyperliquidReferralPrompt({
                   4% off your trading fees.
                 </UIText>
               </VStack>
-              <Frame>
+              <Frame style={{ padding: 0 }}>
                 <VStack gap={0}>
-                  <DisclosureRow label="Your discount" value="4% of trading fees" />
+                  <DisclosureRow first label="Your discount" value="4% of trading fees" />
                   <DisclosureRow label="Applies to" value="Hyperliquid trading fees" />
                   <DisclosureRow label="What you sign" value="One message, no funds move" />
                 </VStack>
