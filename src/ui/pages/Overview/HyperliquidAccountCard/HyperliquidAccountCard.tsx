@@ -171,11 +171,10 @@ export function HyperliquidAccountCard({
             </UIText>
           )}
           <VStack gap={6}>
-            <ChecklistLine>TP/SL and liquidation alerts</ChecklistLine>
             <ChecklistLine>Positions next to your whole portfolio</ChecklistLine>
             <ChecklistLine>Same Hyperliquid order book and account</ChecklistLine>
           </VStack>
-          <HStack gap={8} style={{ gridTemplateColumns: '1fr 1fr' }}>
+          <HStack gap={8} style={{ gridTemplateColumns: 'auto 1fr' }}>
             <Button
               kind="regular"
               onClick={() => {
