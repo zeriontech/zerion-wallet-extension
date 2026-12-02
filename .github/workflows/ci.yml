@@ -16,7 +16,7 @@ on:
 env:
   ZERION_API_URL: https://zpi.zerion.io/
   ZERION_TESTNET_API_URL: https://zpi-testnet.zerion.io/
-  BACKEND_ENV: ''
+  # BACKEND_ENV comes from the `ENV_BACKEND_ENV=...` PR label in the build job.
   PROXY_URL: https://proxy.zerion.io/
   # Public wallet from e2e/fixtures/constants.ts. Unit tests and E2E use it;
   # it is not a secret.
@@ -100,7 +100,9 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
-      # `ENV_*` labels on the PR set build flags (e.g. `ENV_FEATURE_LOYALTY_FLOW`).
+      # `ENV_*` labels on the PR set build flags. A bare label sets `on`
+      # (e.g. `ENV_FEATURE_LOYALTY_FLOW`); `ENV_NAME=value` sets that value
+      # (e.g. `ENV_BACKEND_ENV=challenge`).
       # Runs before the build so the exported values reach it.
       - name: Apply environment labels
         env:
