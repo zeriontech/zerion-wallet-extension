@@ -27,6 +27,7 @@ import { canSignIntent } from 'src/shared/wallet/canSignIntent';
 import { useWalletGroups } from 'src/ui/shared/requests/useWalletGroups';
 import { buildExpectedIntentSigning } from 'src/ui/shared/forms/trading/intentTypedData';
 import { getAddressType } from 'src/shared/wallet/classifiers';
+import type { Quote2 } from 'src/shared/types/Quote';
 import { equal } from 'src/modules/fast-deep-equal';
 import {
   signUntilFirstBroadcast,
@@ -73,8 +74,21 @@ import {
 import { useNetworkFeePreference } from 'src/ui/shared/useNetworkFeePreference';
 import type { PopoverToastHandle } from '../Settings/PopoverToast';
 import { PopoverToast } from '../Settings/PopoverToast';
-import { calculatePriceImpactFromPositions } from './shared/price-impact';
+import {
+  EMPTY_QUOTE_PRICE_MEMO,
+  nextQuotePriceMemo,
+  selectEffectivePrice,
+  selectSwapFormFiat,
+  type QuotePriceMemo,
+} from './shared/quotePrice';
 import { applyTransactionConfiguration } from './applyTransactionConfiguration';
+import {
+  getBaseFee,
+  getConfigurationEffectiveGasPrice,
+  getNetworkFeeRatioForConfiguration,
+  scaleNetworkFee,
+} from 'src/ui/components/NetworkFeeDialog2/getNetworkFeeForSpeed';
+import { getFeeProvenance } from 'src/modules/ethereum/transactions/gasPrices/provenance';
 import { useSwapQuote } from './useSwapQuote';
 import { useFormState } from './useFormState';
 import { useFormPositions } from './useFormPositions';
@@ -89,6 +103,7 @@ import { UKDisclaimer } from './UKDisclaimer';
 import { USDisclaimer } from './USDisclaimer';
 import { SwapButton, type SimulationResult } from './SwapButton';
 import { TopUpWalletCTA } from './TopUpWalletCTA';
+import { resolveSwapTopUp } from './resolveSwapTopUp';
 import { ReadonlySignButton } from 'src/ui/components/HoldToSignButton';
 import { PriceImpactWarning } from './PriceImpactWarning';
 import { SwapOnboardingDialog } from './SwapOnboardingDialog/SwapOnboardingDialog';
@@ -136,10 +151,12 @@ const SWAP_FORM_SEARCH_PARAM_KEYS: (keyof SwapFormState2)[] = [
 function SwapFormComponent({
   address,
   positions,
+  positionsUpdatedAt,
   networks,
 }: {
   address: string;
   positions: FungiblePosition[];
+  positionsUpdatedAt: number;
   networks: Networks;
 }) {
   const [
@@ -178,11 +195,13 @@ function SwapFormComponent({
     setUserFormState((state) => ({ ...state, ...partial }));
   });
 
-  const { inputPosition, outputPosition } = useFormPositions({
-    formState,
-    positions,
-    networks,
-  });
+  const { inputPosition, inputPriceUpdatedAt, outputPosition, outputPriceUpdatedAt } =
+    useFormPositions({
+      formState,
+      positions,
+      positionsUpdatedAt,
+      networks,
+    });
 
   const inputNetworkConfig = useMemo(
     () =>
@@ -271,16 +290,47 @@ function SwapFormComponent({
     }
   }, [formState.inputKind, inputPosition, setUserFormState]);
 
-  const priceImpact = useMemo(
-    () =>
-      calculatePriceImpactFromPositions({
-        inputValue: resolvedInputAmount || null,
-        outputValue: quote?.outputAmount?.quantity ?? null,
-        inputPosition,
-        outputPosition,
+  const { currency } = useCurrency();
+  const inputKey = {
+    chainId: formState.inputChain,
+    fungibleId: formState.inputFungibleId,
+    currency,
+  };
+  const outputKey = {
+    chainId: formState.outputChain,
+    fungibleId: formState.outputFungibleId ?? '',
+    currency,
+  };
+
+  const [quotePrices, setQuotePrices] = useState<{ quote: Quote2 | null; memo: QuotePriceMemo }>({
+    quote: null,
+    memo: EMPTY_QUOTE_PRICE_MEMO,
+  });
+  if (quote && quote !== quotePrices.quote) {
+    setQuotePrices({
+      quote,
+      memo: nextQuotePriceMemo(quotePrices.memo, {
+        quote,
+        input: inputKey,
+        output: outputKey,
+        currency,
+        now: Date.now(),
       }),
-    [resolvedInputAmount, quote?.outputAmount?.quantity, inputPosition, outputPosition],
-  );
+    });
+  }
+
+  const { payFiat, receiveFiat, priceImpact } = selectSwapFormFiat({
+    quote,
+    resolvedInputAmount: resolvedInputAmount || null,
+    inputPrice: selectEffectivePrice(quotePrices.memo.input, inputKey, {
+      price: inputPosition?.fungible.meta.price ?? null,
+      updatedAt: inputPriceUpdatedAt,
+    }),
+    outputPrice: selectEffectivePrice(quotePrices.memo.output, outputKey, {
+      price: outputPosition?.fungible.meta.price ?? null,
+      updatedAt: outputPriceUpdatedAt,
+    }),
+  });
 
   // "Price unknown" should be derived purely from the input position so it
   // doesn't flicker as quotes refetch in the background.
@@ -310,12 +360,13 @@ function SwapFormComponent({
 
   const isCrossChain = formState.inputChain !== formState.outputChain;
 
-  const hasZeroInputBalance =
-    !inputPosition || new BigNumber(inputPosition.amount.quantity).isZero();
-  const shouldShowTopUpCTA =
-    quote?.error?.code === 2 || (quote?.error?.code === 1 && hasZeroInputBalance);
+  const topUp = resolveSwapTopUp({
+    quote,
+    formState,
+    inputSymbol: inputPosition?.fungible.symbol,
+    inputNetwork: inputNetworkConfig,
+  });
 
-  const { currency } = useCurrency();
   const trackTransactionFormed = useEvent(() => {
     if (!quote) return;
     walletPort.request('trackUiEvent', {
@@ -445,6 +496,25 @@ function SwapFormComponent({
         configuration,
         gasPrices ?? null,
       );
+      const baseFee = getBaseFee(gasPrices ?? null);
+      const feeRatio = getNetworkFeeRatioForConfiguration(
+        quote,
+        configuration.networkFee,
+        gasPrices ?? null,
+        baseFee,
+      );
+      const displayedNetworkFee = quote.networkFee
+        ? scaleNetworkFee(quote.networkFee, feeRatio)
+        : null;
+      const feeValueCommon = displayedNetworkFee?.amount?.quantity ?? null;
+      const networkFeeUsd = displayedNetworkFee?.amount?.usdValue ?? null;
+      const feeGasPriceWei = getConfigurationEffectiveGasPrice(
+        configuration.networkFee,
+        gasPrices ?? null,
+        baseFee,
+      );
+      const feeSpeed = configuration.networkFee.speed;
+      const feeProvenance = getFeeProvenance(gasPrices ?? null, feeSpeed);
 
       // Quote-derived EVM txs come back with a backend-assigned nonce that's
       // stale once another queue is in flight. Strip it from every step so
@@ -530,7 +600,13 @@ function SwapFormComponent({
             initiator: INTERNAL_ORIGIN,
             clientScope: 'Swap',
             actionType: 'Approve',
-            feeValueCommon: quote.networkFee?.amount?.quantity || '0',
+            feeValueCommon,
+            feeSpeed,
+            feeGasPriceWei,
+            networkFeeUsd,
+            feeBlock: feeProvenance?.block ?? null,
+            feeSource: feeProvenance?.source ?? null,
+            feeFormulaVersion: feeProvenance?.formulaVersion ?? null,
             addressAction: interpretationAction ?? fallbackApproveAction,
             warningWasShown: Boolean(showPriceImpactCallout),
             outputAmountColor: showPriceImpactWarning ? 'red' : 'grey',
@@ -596,7 +672,13 @@ function SwapFormComponent({
         initiator: INTERNAL_ORIGIN,
         clientScope: isCrossChain ? 'Bridge' : 'Swap',
         actionType: 'Trade',
-        feeValueCommon: quote.networkFee?.amount?.quantity || '0',
+        feeValueCommon,
+        feeSpeed,
+        feeGasPriceWei,
+        networkFeeUsd,
+        feeBlock: feeProvenance?.block ?? null,
+        feeSource: feeProvenance?.source ?? null,
+        feeFormulaVersion: feeProvenance?.formulaVersion ?? null,
         addressAction: interpretationAction ?? fallbackSwapAction,
         quote,
         outputChain: formState.outputChain,
@@ -781,6 +863,7 @@ function SwapFormComponent({
               position={inputPosition}
               positions={positions}
               resolvedInputAmount={resolvedInputAmount}
+              payFiat={payFiat}
             />
             <MiddleLine />
             <ReverseButton onClick={reverseTokens} />
@@ -788,6 +871,7 @@ function SwapFormComponent({
               onSelectFungible={selectOutput}
               position={outputPosition}
               outputAmount={quote?.outputAmount?.quantity ?? null}
+              receiveFiat={receiveFiat}
               positions={positions}
               receiverPositions={receivePositions}
               networks={networks}
@@ -844,8 +928,8 @@ function SwapFormComponent({
         ) : null}
         {wallet && isReadonlyAccount(wallet) && !readonlyWallDisabled ? (
           <ReadonlySignButton wallet={wallet} />
-        ) : wallet && shouldShowTopUpCTA ? (
-          <TopUpWalletCTA wallet={wallet} />
+        ) : wallet && topUp ? (
+          <TopUpWalletCTA wallet={wallet} label={topUp.label} depositTarget={topUp.depositTarget} />
         ) : (
           <SwapButton
             address={address}
@@ -887,7 +971,7 @@ function SwapFormWrapper({ address, ready }: { address: string; ready: boolean }
   });
 
   const refetchInterval = usePositionsRefetchInterval(20000);
-  const { data, isError, refetch } = useWalletSimplePositions(
+  const { data, dataUpdatedAt, isError, refetch } = useWalletSimplePositions(
     { address, currency },
     { source: useHttpClientSource() },
     { enabled: ready, refetchInterval },
@@ -915,7 +999,12 @@ function SwapFormWrapper({ address, ready }: { address: string; ready: boolean }
   return isError ? (
     <SwapFormError onReload={() => refetch()} />
   ) : prepared && positions && networks && !isFetching ? (
-    <SwapFormComponent address={address} positions={positions} networks={networks} />
+    <SwapFormComponent
+      address={address}
+      positions={positions}
+      positionsUpdatedAt={dataUpdatedAt}
+      networks={networks}
+    />
   ) : (
     <SwapFormSkeleton />
   );

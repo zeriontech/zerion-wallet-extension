@@ -125,13 +125,13 @@
     "typescript": "^5.8.2",
     "vite-plugin-node-polyfills": "0.28.0",
     "vite-plugin-svgr": "5.2.0",
-    "vite-plus": "1.4.0"
+    "vite-plus": "1.5.1"
   },
   "overrides": {
     "rpc-websockets": {
       "uuid": "8.3.2"
     },
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0"
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.5.1"
   },
   "lint-staged": {
     "*.{ts,tsx}": "vp lint --fix --no-error-on-unmatched-pattern",

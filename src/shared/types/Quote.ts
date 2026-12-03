@@ -163,6 +163,8 @@ export type ContractMetadata2 = {
 // TODO: rename to Quote when QuoteLegacy is removed
 export interface Quote2 {
   contractMetadata: ContractMetadata2;
+  /** @description Input amount the quote was built for */
+  inputAmount?: Amount;
   /** @description Expected output amount for the swap */
   outputAmount: Amount;
   /** @description Expected output amount for the swap after all fees are deducted */
@@ -198,6 +200,11 @@ export interface Quote2 {
   networkFee: null | {
     /** @description Whether the network fee is free */
     free: boolean;
+    /**
+     * @description Expected gas units the fee is priced on (WLT-2743).
+     * Summed across every transaction the fee covers.
+     */
+    gasUsed?: number | null;
     /** @description Fee amount (can be expected fee or max fee) */
     amount: Amount | null;
     fungible: null | Fungible;

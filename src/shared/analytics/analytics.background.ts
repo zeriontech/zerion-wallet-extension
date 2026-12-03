@@ -17,6 +17,7 @@ import { getError } from '../errors/getError';
 import { runtimeStore } from '../core/runtime-store';
 import { productionVersion } from '../packageVersion';
 import { onIdle } from '../onIdle';
+import { getSignedTransactionFeeParams } from './shared/signedTransactionFee';
 import type { TransactionContextParams } from '../types/SignatureContextParams';
 import type { SignTransactionResult } from '../types/SignTransactionResult';
 import type { OrderPlaced } from '../types/OrderPlaced';
@@ -356,8 +357,6 @@ function trackAppEvents({ account }: { account: Account }) {
       client_scope: clientScope ?? initiatorName,
       dapp_domain: isInternalOrigin ? null : origin,
       chain,
-      gas_price: null, // TODO for general case - this is partially covered in addressActionAnalytics
-      network_fee: null, // TODO for general case - this is partially covered in addressActionAnalytics
       network_fee_value: feeValueCommon,
       contract_type: quote ? (quote.contractMetadata.name ?? null) : null,
       hold_sign_button: Boolean(preferences.enableHoldToSignButton),
@@ -373,6 +372,14 @@ function trackAppEvents({ account }: { account: Account }) {
       execution_type: status === 'placed' ? 'intent' : 'transaction',
       ...omitNullParams(addressActionAnalytics),
     });
+
+    const signedEvm = status === 'success' ? (props.result.evm ?? null) : null;
+    const feeParams = getSignedTransactionFeeParams({
+      chain,
+      context,
+      signedEvm,
+    });
+    const actionParams = omitNullParams(addressActionAnalytics);
 
     let statusParams;
     if (status === 'success') {
@@ -412,6 +419,9 @@ function trackAppEvents({ account }: { account: Account }) {
 
     const params = {
       ...commonParams,
+      ...feeParams,
+      network_fee: context.networkFeeUsd ?? actionParams.network_fee ?? null,
+      gas_price: context.feeGasPriceWei ?? actionParams.gas_price ?? null,
       ...statusParams,
     };
 

@@ -1256,7 +1256,7 @@ export class Wallet {
     const txWithFee =
       initiator === INTERNAL_ORIGIN
         ? prepared
-        : await prepareGasAndNetworkFee(prepared, networks, 'node');
+        : (await prepareGasAndNetworkFee(prepared, networks, 'node')).transaction;
     const transaction = await prepareNonce(txWithFee, network);
 
     const paymasterEligible = Boolean(transaction.customData?.paymasterParams);
