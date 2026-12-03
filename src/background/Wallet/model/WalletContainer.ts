@@ -1,4 +1,4 @@
-import { immerable } from 'immer';
+import { immerable } from 'src/shared/immer';
 import type { Credentials, SessionCredentials } from 'src/background/account/Credentials';
 import { isSessionCredentials } from 'src/background/account/Credentials';
 import { encrypt } from 'src/modules/crypto';

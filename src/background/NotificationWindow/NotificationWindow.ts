@@ -5,7 +5,7 @@ import browser from 'webextension-polyfill';
 import type { RpcError, RpcResult } from 'src/shared/custom-rpc';
 import { UserRejected } from 'src/shared/errors/errors';
 import { PersistentStore } from 'src/modules/persistent-store';
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 import { isSidepanelOpen } from 'src/shared/sidepanel/sidepanel-messaging.background';
 import { getSidepanelUrl } from 'src/shared/getPopupUrl';
 import type { Brand } from 'src/shared/type-utils/Brand';

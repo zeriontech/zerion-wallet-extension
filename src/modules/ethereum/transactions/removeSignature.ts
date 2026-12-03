@@ -1,5 +1,5 @@
 import type { Signature } from 'ethers';
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 
 interface MaybeWithSignature {
   r?: string;

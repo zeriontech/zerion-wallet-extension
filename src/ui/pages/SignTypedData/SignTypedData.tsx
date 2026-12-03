@@ -24,7 +24,7 @@ import { Content, RenderArea } from 'src/shared/react-area';
 import { PageBottom } from 'src/ui/components/PageBottom';
 import { PageTop } from 'src/ui/components/PageTop';
 import { AllowanceView } from 'src/ui/components/AllowanceView';
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 import type { ExternallyOwnedAccount } from 'src/shared/types/ExternallyOwnedAccount';
 import { NavigationTitle } from 'src/ui/components/NavigationTitle';
 import { requestChainForOrigin } from 'src/ui/shared/requests/requestChainForOrigin';

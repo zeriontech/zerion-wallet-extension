@@ -1,6 +1,6 @@
 import { decrypt, encrypt } from 'src/modules/crypto';
-import type { Draft } from 'immer';
-import { createDraft, finishDraft, produce } from 'immer';
+import type { Draft } from 'src/shared/immer';
+import { createDraft, finishDraft, produce } from 'src/shared/immer';
 import { nanoid } from 'nanoid';
 import { sort } from 'moderndash';
 import { toChecksumAddress } from 'src/modules/ethereum/toChecksumAddress';

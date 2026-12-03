@@ -1,4 +1,4 @@
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 import { PersistentStore } from 'src/modules/persistent-store';
 import { createSerialQueue } from 'src/shared/createSerialQueue';
 import type { Credentials } from '../account/Credentials';

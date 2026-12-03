@@ -1,4 +1,4 @@
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 import type { WalletGroup } from '../model/types';
 import type { BareWallet } from '../model/BareWallet';
 import type { ExternallyOwnedAccount } from '../model/AccountContainer';

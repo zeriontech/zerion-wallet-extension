@@ -1,4 +1,4 @@
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 import { useMutation } from '@tanstack/react-query';
 import { pushUnique, removeFromArray } from 'src/shared/array-mutations';
 import type { WalletNameFlag } from 'src/shared/types/WalletNameFlag';

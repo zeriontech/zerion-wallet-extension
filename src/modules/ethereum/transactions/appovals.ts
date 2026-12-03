@@ -1,7 +1,7 @@
 import BigNumber from 'bignumber.js';
 import { ethers } from 'ethers';
 import { invariant } from 'src/shared/invariant';
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 import { UNLIMITED_APPROVAL_AMOUNT } from '../constants';
 import { parseApprove } from './describeTransaction';
 import type { AnyAddressAction } from './addressAction';

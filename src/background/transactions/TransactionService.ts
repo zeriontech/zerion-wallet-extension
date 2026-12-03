@@ -1,7 +1,7 @@
 import browser from 'webextension-polyfill';
 import { createNanoEvents } from 'nanoevents';
 import { PersistentStore } from 'src/modules/persistent-store';
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 import type {
   StoredTransactions,
   TransactionObject,

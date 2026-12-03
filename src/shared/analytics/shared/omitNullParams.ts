@@ -1,4 +1,4 @@
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 
 export function omitNullParams<T extends object>(params: T): Partial<T> {
   return produce(params, (draft) => {

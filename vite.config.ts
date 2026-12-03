@@ -336,6 +336,19 @@ export default defineConfig(({ mode }) => ({
       'typescript/triple-slash-reference': 'error',
       'typescript/consistent-type-imports': 'error',
       'vite-plus/prefer-vite-plus-imports': 'error',
+      // `produce` from immer is typed mutable, which is how writes to frozen
+      // values shipped at runtime; the wrapper types them readonly.
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'immer',
+              message: "Import from 'src/shared/immer' so produce() results are typed readonly.",
+            },
+          ],
+        },
+      ],
     },
     overrides: [
       {
@@ -413,6 +426,12 @@ export default defineConfig(({ mode }) => ({
         },
         env: {
           commonjs: true,
+        },
+      },
+      {
+        files: ['src/shared/immer.ts'],
+        rules: {
+          'no-restricted-imports': 'off',
         },
       },
       {

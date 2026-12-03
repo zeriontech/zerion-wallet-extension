@@ -1,4 +1,4 @@
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 import { equal } from 'src/modules/fast-deep-equal';
 import type { Chain } from 'src/modules/networks/Chain';
 import { PersistentStore } from 'src/modules/persistent-store';

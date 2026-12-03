@@ -1,4 +1,4 @@
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 import type { NetworkInfo } from 'src/modules/networks/NetworkInfo';
 import { omit } from 'src/shared/omit';
 import { Networks } from 'src/modules/networks/Networks';

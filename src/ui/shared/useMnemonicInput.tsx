@@ -1,4 +1,4 @@
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useState } from 'react';
 import { useDebouncedCallback } from 'src/ui/shared/useDebouncedCallback';

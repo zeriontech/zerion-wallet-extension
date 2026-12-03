@@ -1,6 +1,6 @@
 import browser from 'webextension-polyfill';
 import { createNanoEvents } from 'nanoevents';
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 import { isTruthy } from 'src/shared/isTruthy';
 import { difference } from 'src/shared/difference';
 import { globalPreferences, type GlobalPreferences } from './Wallet/GlobalPreferences';

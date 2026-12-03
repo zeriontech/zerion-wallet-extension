@@ -1,4 +1,4 @@
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 import dayjs from 'src/shared/date';
 import type { GlobalPreferences } from 'src/shared/types/GlobalPreferences';
 

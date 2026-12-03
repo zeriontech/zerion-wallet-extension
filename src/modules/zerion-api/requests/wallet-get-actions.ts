@@ -1,4 +1,4 @@
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 import { invariant } from 'src/shared/invariant';
 import type { ZerionApiContext } from '../zerion-api-bare';
 import type { ClientOptions } from '../shared';

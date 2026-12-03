@@ -1,5 +1,5 @@
 import type { ethers } from 'ethers';
-import { immerable } from 'immer';
+import { immerable } from 'src/shared/immer';
 import { normalizeAddress } from 'src/shared/normalizeAddress';
 
 /**

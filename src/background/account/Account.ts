@@ -14,7 +14,7 @@ import { currentUserKey, getCurrentUser } from 'src/shared/getCurrentUser';
 import type { Passkey, PublicUser, User } from 'src/shared/types/User';
 import { payloadId } from '@walletconnect/jsonrpc-utils';
 import { sha256 } from 'src/modules/crypto/sha256';
-import { produce } from 'immer';
+import { produce } from 'src/shared/immer';
 import { Wallet } from '../Wallet/Wallet';
 import { peakSavedWalletState, WalletStore } from '../Wallet/persistence';
 import type { NotificationWindow } from '../NotificationWindow/NotificationWindow';
