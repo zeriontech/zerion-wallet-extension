@@ -64,7 +64,6 @@ function createAccount() {
       readCurrentAddress: () => null,
       getWalletGroupByAddressSync: () => null,
       getPreferences: async () => ({ enableHoldToSignButton: false }),
-      getWalletGroupByAddressSync: () => null,
     }),
     on: (event: string, listener: () => void) => {
       listeners.set(event, [...(listeners.get(event) ?? []), listener]);
