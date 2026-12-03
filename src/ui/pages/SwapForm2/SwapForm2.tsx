@@ -63,6 +63,7 @@ import { useBackgroundKind } from 'src/ui/components/Background';
 import { PageBottom } from 'src/ui/components/PageBottom';
 import { Spacer } from 'src/ui/ui-kit/Spacer';
 import { useGasPrices } from 'src/ui/shared/requests/useGasPrices';
+import { getTrackedSwapAsset } from 'src/ui/shared/requests/getTrackedSwapAsset';
 import { NetworkId } from 'src/modules/networks/NetworkId';
 import { getSlippageOptions } from 'src/ui/shared/forms/trading/getSlippageOptions';
 import {
@@ -373,6 +374,19 @@ function SwapFormComponent({
       data: {
         formState,
         quote,
+        inputTokenAmount: resolvedInputAmount,
+        inputAsset: getTrackedSwapAsset(
+          inputPosition?.fungible,
+          formState.inputFungibleId,
+          formState.inputChain,
+          currency,
+        ),
+        outputAsset: getTrackedSwapAsset(
+          outputPosition?.fungible,
+          formState.outputFungibleId,
+          formState.outputChain,
+          currency,
+        ),
         scope: isCrossChain ? 'Bridge' : 'Swap',
         warningWasShown: Boolean(showPriceImpactCallout),
         outputAmountColor: showPriceImpactWarning ? 'red' : 'grey',

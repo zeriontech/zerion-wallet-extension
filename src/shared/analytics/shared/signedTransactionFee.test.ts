@@ -28,11 +28,6 @@ describe('getSignedTransactionFeeParams', () => {
         feeFormulaVersion: 'v2',
       }),
       signedEvm: SIGNED_TX,
-      provenance: {
-        block: 21_000_100,
-        source: 'fixed',
-        formulaVersion: 'v2',
-      },
     });
     expect(result).toEqual({
       fee_speed: 'average',
@@ -49,7 +44,6 @@ describe('getSignedTransactionFeeParams', () => {
       chain: 'ethereum',
       context: context(),
       signedEvm: SIGNED_TX,
-      provenance: null,
     });
     expect(result.fee_speed).toBeUndefined();
     expect(result.fee_block).toBeNull();
@@ -57,15 +51,14 @@ describe('getSignedTransactionFeeParams', () => {
     expect(result.fee_formula_version).toBeNull();
   });
 
-  test('keeps descriptive fields and nulls the signed fees on failure', () => {
+  test('keeps the selected speed without inventing provenance or signed fees on failure', () => {
     const result = getSignedTransactionFeeParams({
       chain: 'ethereum',
-      context: context({ feeSpeed: 'custom' }),
+      context: context({ feeSpeed: 'fast' }),
       signedEvm: null,
-      provenance: { block: 1, source: 'p75', formulaVersion: 'v2' },
     });
     expect(result).toEqual({
-      fee_speed: 'custom',
+      fee_speed: 'fast',
       max_fee_per_gas: null,
       max_priority_fee_per_gas: null,
       fee_block: null,
@@ -80,7 +73,6 @@ describe('getSignedTransactionFeeParams', () => {
         chain: 'polygon',
         context: context({ chain: 'polygon' }),
         signedEvm: SIGNED_TX,
-        provenance: null,
       }),
     ).toEqual({});
   });
