@@ -28,6 +28,7 @@ import { VirtualizedTokenList } from 'src/ui/components/PositionSelector/Virtual
 import * as styles from 'src/ui/components/PositionSelector/styles.module.css';
 import { NetworkSelect2 } from 'src/ui/components/NetworkSelect2';
 import { NetworkSelectValue } from 'src/modules/networks/NetworkSelectValue';
+import { isSwapChainSupported } from 'src/ui/pages/SwapForm2/swapChains';
 
 const SearchCombobox = React.forwardRef<HTMLInputElement>(function SearchCombobox(_props, ref) {
   const tab = useTabContext();
@@ -168,11 +169,7 @@ export function InputPositionSelector({
   const [debouncedQuery, setDebouncedQuery] = useState('');
 
   const isTradableChainId = useCallback(
-    (chainId: string) => {
-      if (!networks) return true;
-      const network = networks.getByNetworkId(createChain(chainId));
-      return Boolean(network?.flags.supportsTrading || network?.flags.supportsBridging);
-    },
+    (chainId: string) => !networks || isSwapChainSupported(networks, chainId),
     [networks],
   );
 
