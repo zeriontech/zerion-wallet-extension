@@ -24,6 +24,7 @@ import type { VirtualListItem } from 'src/ui/components/PositionSelector/Virtual
 import { VirtualizedTokenList } from 'src/ui/components/PositionSelector/VirtualizedTokenList';
 import * as styles from 'src/ui/components/PositionSelector/styles.module.css';
 import { NetworkSelect2 } from 'src/ui/components/NetworkSelect2';
+import { isSwapChainSupported } from 'src/ui/pages/SwapForm2/swapChains';
 
 const SOLANA_CHAIN_ID = 'solana';
 const ETHEREUM_CHAIN_ID = 'ethereum';
@@ -390,8 +391,7 @@ export function OutputPositionSelector({
     return (chainId: string) => {
       const cached = cache.get(chainId);
       if (cached !== undefined) return cached;
-      const network = networks.getByNetworkId(createChain(chainId));
-      const ok = Boolean(network?.flags.supportsTrading || network?.flags.supportsBridging);
+      const ok = isSwapChainSupported(networks, chainId);
       cache.set(chainId, ok);
       return ok;
     };

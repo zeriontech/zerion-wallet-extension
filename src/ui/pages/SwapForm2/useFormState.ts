@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useSearchParamsObj } from 'src/ui/shared/forms/useSearchParamsObj';
 import { CLEARED_NETWORK_FEE_OVERRIDES } from 'src/ui/shared/forms/networkFeeConfiguration';
 import { usePinDefaultInput } from 'src/ui/shared/forms/usePinDefaultInput';
@@ -11,6 +11,11 @@ import { useCurrency } from 'src/modules/currency/useCurrency';
 import { useReceiveFungibles } from 'src/modules/zerion-api/hooks/useReceiveFungibles';
 import type { HandleChangeFunction, SwapFormState2 } from './types';
 import { deriveDefaultOutput, ETH_ID, USDC_ID } from './deriveDefaultOutput';
+import {
+  dropUnsupportedSwapChains,
+  filterSwapPositions,
+  getPreferredInputChain,
+} from './swapChains';
 
 const SOL_ID = '11111111111111111111111111111111';
 
@@ -40,32 +45,22 @@ function useDefaultFormState({
     [outputChainId, outputFungibleId],
   );
 
-  const preferredInputChain = useMemo(() => {
-    const chainDistribution = positions.reduce<Record<string, number>>((acc, position) => {
-      acc[position.chain.id] = (acc[position.chain.id] || 0) + (position.amount.value || 0);
-      return acc;
-    }, {});
-    if (inputChainId && chainDistribution[inputChainId]) {
-      return inputChainId;
-    }
-    const sortedChains = Object.keys(chainDistribution).sort(
-      (a, b) => (chainDistribution[b] || 0) - (chainDistribution[a] || 0),
-    );
-    for (const chainId of sortedChains) {
-      const networkConfig = networks.getByNetworkId(createChain(chainId));
-      if (networkConfig?.flags.supportsTrading || networkConfig?.flags.supportsBridging) {
-        return chainId;
-      }
-    }
-    return getAddressType(address) === 'evm' ? NetworkId.Ethereum : NetworkId.Solana;
-  }, [address, positions, networks, inputChainId]);
+  const swapPositions = useMemo(
+    () => filterSwapPositions(positions, networks),
+    [positions, networks],
+  );
+
+  const preferredInputChain = useMemo(
+    () => getPreferredInputChain({ address, positions: swapPositions, networks, inputChainId }),
+    [address, swapPositions, networks, inputChainId],
+  );
 
   const { defaultInputChain, defaultInputFungibleId } = useMemo(() => {
     const sortedByValue = (list: FungiblePosition[]) =>
       [...list].sort((a, b) => (b.amount.value || 0) - (a.amount.value || 0));
 
     const onPreferredChain = sortedByValue(
-      positions.filter((p) => p.chain.id === preferredInputChain && p.amount.value),
+      swapPositions.filter((p) => p.chain.id === preferredInputChain && p.amount.value),
     );
     const firstOnPreferred = onPreferredChain.find(
       (p) => !matchesOutput(p.chain.id, p.fungible.id),
@@ -77,7 +72,7 @@ function useDefaultFormState({
       };
     }
 
-    const acrossChains = sortedByValue(positions.filter((p) => p.amount.value));
+    const acrossChains = sortedByValue(swapPositions.filter((p) => p.amount.value));
     const firstAcrossChains = acrossChains.find((p) => !matchesOutput(p.chain.id, p.fungible.id));
     if (firstAcrossChains) {
       return {
@@ -101,7 +96,7 @@ function useDefaultFormState({
       defaultInputChain: NetworkId.Ethereum,
       defaultInputFungibleId: ethereumFallback,
     };
-  }, [preferredInputChain, positions, networks, address, matchesOutput]);
+  }, [preferredInputChain, swapPositions, networks, address, matchesOutput]);
 
   const inputSupportsTrading = useMemo(() => {
     const networkConfig = networks.getByNetworkId(createChain(defaultInputChain));
@@ -175,26 +170,52 @@ export function useFormState({
   positions: FungiblePosition[];
   networks: Networks;
 }) {
-  const [userFormState, setUserFormState] = useSearchParamsObj<SwapFormState2>();
+  const [userFormState, setUserFormStateRaw] = useSearchParamsObj<SwapFormState2>();
+
+  const setUserFormState = useCallback(
+    (setStateAction: (state: Partial<SwapFormState2>) => Partial<SwapFormState2>) => {
+      setUserFormStateRaw((state) => dropUnsupportedSwapChains(setStateAction(state), networks));
+    },
+    [networks, setUserFormStateRaw],
+  );
+
+  // The URL (including a restored session route) and the last-used chain can
+  // carry a network that has since been removed from the backend. Drop that
+  // state so the defaults below take over instead of the form querying the
+  // dead chain (quotes, gas prices) forever.
+  const sanitizedUserFormState = useMemo(
+    () => dropUnsupportedSwapChains(userFormState, networks),
+    [userFormState, networks],
+  );
+
+  useEffect(() => {
+    if (sanitizedUserFormState !== userFormState) {
+      setUserFormStateRaw(() => sanitizedUserFormState);
+    }
+  }, [sanitizedUserFormState, userFormState, setUserFormStateRaw]);
 
   const { defaults: defaultFormState, outputDefaultPending } = useDefaultFormState({
     address,
     positions,
     networks,
-    inputChainId: userFormState.inputChain,
-    inputFungibleId: userFormState.inputFungibleId,
-    outputChainId: userFormState.outputChain,
-    outputFungibleId: userFormState.outputFungibleId,
+    inputChainId: sanitizedUserFormState.inputChain,
+    inputFungibleId: sanitizedUserFormState.inputFungibleId,
+    outputChainId: sanitizedUserFormState.outputChain,
+    outputFungibleId: sanitizedUserFormState.outputFungibleId,
   });
 
   const formState = useMemo(() => {
     return {
       ...defaultFormState,
-      ...userFormState,
+      ...sanitizedUserFormState,
     };
-  }, [defaultFormState, userFormState]);
+  }, [defaultFormState, sanitizedUserFormState]);
 
-  usePinDefaultInput({ userFormState, defaultFormState, setUserFormState });
+  usePinDefaultInput({
+    userFormState: sanitizedUserFormState,
+    defaultFormState,
+    setUserFormState,
+  });
 
   const handleChange = useCallback<HandleChangeFunction>(
     (key, value) => setUserFormState((state) => ({ ...state, [key]: value })),

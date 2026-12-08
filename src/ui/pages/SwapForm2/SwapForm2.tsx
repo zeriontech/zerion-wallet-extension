@@ -93,6 +93,7 @@ import {
 } from 'src/ui/components/NetworkFeeDialog2/getNetworkFeeForSpeed';
 import { getFeeProvenance } from 'src/modules/ethereum/transactions/gasPrices/provenance';
 import { useSwapQuote } from './useSwapQuote';
+import { isSwapChainSupported } from './swapChains';
 import { useFormState } from './useFormState';
 import { useFormPositions } from './useFormPositions';
 import { MiddleLine, ReverseButton } from './ReverseButton';
@@ -1007,15 +1008,15 @@ function SwapFormWrapper({ address, ready }: { address: string; ready: boolean }
   const { networks, isFetching } = useNetworks();
 
   useEffect(() => {
-    if (prepared || !isFetchedAfterMount) {
+    if (prepared || !isFetchedAfterMount || !networks) {
       return;
     }
-    if (lastUsedChain) {
+    if (lastUsedChain && isSwapChainSupported(networks, lastUsedChain)) {
       searchParams.set('inputChain', lastUsedChain);
       setSearchParams(searchParams, { replace: true });
     }
     setPrepared(true);
-  }, [isFetchedAfterMount, lastUsedChain, prepared, searchParams, setSearchParams]);
+  }, [isFetchedAfterMount, lastUsedChain, networks, prepared, searchParams, setSearchParams]);
 
   return isError ? (
     <SwapFormError onReload={() => refetch()} />
