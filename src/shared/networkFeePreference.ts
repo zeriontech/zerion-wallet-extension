@@ -7,8 +7,11 @@ import type {
   SavedCustomNetworkFee,
 } from 'src/shared/types/NetworkFeePreference';
 
-/** Picking Custom keeps it for 24 hours, then the saved preset applies again. */
-export const CUSTOM_NETWORK_FEE_TTL = 24 * 60 * 60 * 1000;
+/**
+ * How long an explicit network-fee pick stays in effect: a Custom entry or a
+ * non-default preset (Slow). Fast is the default and never expires.
+ */
+export const NETWORK_FEE_PREFERENCE_TTL = 24 * 60 * 60 * 1000;
 
 const PRESET_CONFIGURATION: Record<Exclude<NetworkFeeSpeed, 'custom'>, NetworkFeeConfiguration> = {
   fast: {
@@ -53,10 +56,13 @@ function toCustomNetworkFeeConfiguration(
 
 /**
  * Resolve the network-fee level to start a transaction with on `chainId`.
- * An active Custom entry wins while it is younger than 24 hours; otherwise the
- * last picked Fast/Slow preset applies. A Custom entry that was deactivated by
- * picking a preset is still returned alongside that preset (for up to 24 hours)
- * so the custom form can show the values the user entered.
+ * An active Custom entry wins while it is younger than 24 hours. Otherwise the
+ * last picked preset applies for 24 hours after it was picked; a non-default
+ * preset without a timestamp (records saved before presets expired) counts as
+ * expired, so the chain falls back to the default Fast. A Custom entry that
+ * was deactivated by picking a preset is still returned alongside that preset
+ * (for up to 24 hours) so the custom form can show the values the user
+ * entered.
  */
 export function resolveSavedNetworkFee(
   preferences: NetworkFeePreferences | undefined,
@@ -68,13 +74,16 @@ export function resolveSavedNetworkFee(
     return null;
   }
   const custom =
-    saved.custom && now - saved.custom.savedAt < CUSTOM_NETWORK_FEE_TTL
+    saved.custom && now - saved.custom.savedAt < NETWORK_FEE_PREFERENCE_TTL
       ? toCustomNetworkFeeConfiguration(saved.custom)
       : null;
   if (custom && saved.customActive !== false) {
     return custom;
   }
-  const preset = PRESET_CONFIGURATION[saved.preset];
+  const preset =
+    saved.presetSavedAt != null && now - saved.presetSavedAt < NETWORK_FEE_PREFERENCE_TTL
+      ? PRESET_CONFIGURATION[saved.preset]
+      : PRESET_CONFIGURATION.fast;
   if (custom) {
     return {
       ...preset,
@@ -124,6 +133,7 @@ export function withSavedNetworkFee(
       [chainId]: {
         ...current[chainId],
         preset: configuration.speed,
+        presetSavedAt: now,
         customActive: false,
       },
     };
