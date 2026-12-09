@@ -27,8 +27,8 @@ import InfoIcon from 'jsx:src/ui/assets/info.svg';
 import { formatPercent } from 'src/shared/units/formatPercent';
 import { noValueDash } from 'src/shared/typography';
 import { NetworkFeeLevelLabel } from 'src/ui/shared/NetworkFeeLevelLabel';
-import { getSlippageOptions } from 'src/ui/shared/forms/trading/getSlippageOptions';
 import { SlippageSettings } from '../SlippageSettings';
+import { getSlippageDisplay } from './slippageDisplay';
 import type { SwapFormState2 } from '../types';
 import { NetworkFeeDialog2 } from 'src/ui/components/NetworkFeeDialog2';
 import { formatNetworkFee } from 'src/ui/components/NetworkFeeDialog2/formatNetworkFee';
@@ -89,21 +89,6 @@ function ZerionFeeLabel() {
       </Tooltip>
     </TooltipProvider>
   );
-}
-
-function getSlippageDisplay(formState: SwapFormState2, quote: Quote2 | null): string {
-  const chain = createChain(formState.inputChain);
-  if (formState.slippage != null && formState.slippage !== 'auto') {
-    const { slippagePercent } = getSlippageOptions({
-      chain,
-      userSlippage: Number(formState.slippage),
-    });
-    return `${slippagePercent}%`;
-  }
-  if (quote?.finalSlippage != null) {
-    return `Auto \u00b7 ${quote.finalSlippage}%`;
-  }
-  return 'Auto';
 }
 
 export function QuoteDetails({
@@ -169,10 +154,6 @@ export function QuoteDetails({
 
   const isVisible = quotesQuery.isLoading || quote != null;
 
-  const isAutoSlippage = formState.slippage == null || formState.slippage === 'auto';
-  const showAutoSlippageInCollapsed =
-    isAutoSlippage && quote?.finalSlippage != null && quote.finalSlippage > 1;
-
   return (
     <MotionConfig transition={{ duration: 0.15 }}>
       {isVisible ? (
@@ -203,18 +184,6 @@ export function QuoteDetails({
                     )
                   }
                 />
-                {showAutoSlippageInCollapsed ? (
-                  <DetailRow
-                    label="Slippage"
-                    onClick={slippageDialog.openDialog}
-                    value={
-                      <HStack gap={4} alignItems="center">
-                        <UIText kind="small/accent">{getSlippageDisplay(formState, quote)}</UIText>
-                        <ChevronRightIcon className={detailRowStyles.detailLinkChevron} />
-                      </HStack>
-                    }
-                  />
-                ) : null}
               </VStack>
               <AnimatePresence initial={false}>
                 {isExpanded ? (
@@ -237,20 +206,18 @@ export function QuoteDetails({
                     >
                       <VStack gap={16}>
                         <div />
-                        {showAutoSlippageInCollapsed ? null : (
-                          <DetailRow
-                            label="Slippage"
-                            onClick={slippageDialog.openDialog}
-                            value={
-                              <HStack gap={4} alignItems="center">
-                                <UIText kind="small/accent">
-                                  {getSlippageDisplay(formState, quote)}
-                                </UIText>
-                                <ChevronRightIcon className={detailRowStyles.detailLinkChevron} />
-                              </HStack>
-                            }
-                          />
-                        )}
+                        <DetailRow
+                          label="Slippage"
+                          onClick={slippageDialog.openDialog}
+                          value={
+                            <HStack gap={4} alignItems="center">
+                              <UIText kind="small/accent">
+                                {getSlippageDisplay(formState, quote)}
+                              </UIText>
+                              <ChevronRightIcon className={detailRowStyles.detailLinkChevron} />
+                            </HStack>
+                          }
+                        />
                         {showNonce ? (
                           <React.Suspense
                             fallback={<DetailRow label="Nonce" value={noValueDash} />}
@@ -397,7 +364,11 @@ export function QuoteDetails({
             >
               <UIText
                 kind="caption/regular"
-                style={{ fontWeight: 600, color: 'var(--neutral-500)' }}
+                style={{
+                  fontFamily: "'Aeonik Pro Bold', 'Aeonik Pro', sans-serif",
+                  fontWeight: 700,
+                  color: 'var(--neutral-500)',
+                }}
               >
                 Details
               </UIText>
