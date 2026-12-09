@@ -1,6 +1,6 @@
 import type { NetworkFeeConfiguration } from 'src/shared/types/TransactionConfiguration';
 import {
-  CUSTOM_NETWORK_FEE_TTL,
+  NETWORK_FEE_PREFERENCE_TTL,
   resolveSavedNetworkFee,
   withSavedNetworkFee,
 } from './networkFeePreference';
@@ -42,9 +42,32 @@ describe('resolveSavedNetworkFee', () => {
     });
   });
 
+  it('returns a preset pick while it is younger than one day', () => {
+    const preferences = withSavedNetworkFee(undefined, CHAIN, averageConfiguration, NOW);
+    expect(
+      resolveSavedNetworkFee(preferences, CHAIN, NOW + NETWORK_FEE_PREFERENCE_TTL - 1),
+    ).toMatchObject({ speed: 'average' });
+  });
+
+  it('falls back to fast after the preset pick expires', () => {
+    const preferences = withSavedNetworkFee(undefined, CHAIN, averageConfiguration, NOW);
+    expect(
+      resolveSavedNetworkFee(preferences, CHAIN, NOW + NETWORK_FEE_PREFERENCE_TTL),
+    ).toMatchObject({ speed: 'fast' });
+  });
+
+  it('treats a preset pick without a timestamp as expired', () => {
+    const preferences = { [CHAIN]: { preset: 'average' as const } };
+    expect(resolveSavedNetworkFee(preferences, CHAIN, NOW)).toMatchObject({
+      speed: 'fast',
+    });
+  });
+
   it('returns a custom 1559 entry while it is younger than one day', () => {
     const preferences = withSavedNetworkFee(undefined, CHAIN, customConfiguration, NOW);
-    expect(resolveSavedNetworkFee(preferences, CHAIN, NOW + CUSTOM_NETWORK_FEE_TTL - 1)).toEqual({
+    expect(
+      resolveSavedNetworkFee(preferences, CHAIN, NOW + NETWORK_FEE_PREFERENCE_TTL - 1),
+    ).toEqual({
       speed: 'custom',
       custom1559GasPrice: {
         maxFee: 30_000_000_000,
@@ -64,21 +87,46 @@ describe('resolveSavedNetworkFee', () => {
   });
 
   it('falls back to the preset after the custom entry expires', () => {
-    const preferences = withSavedNetworkFee(
-      withSavedNetworkFee(undefined, CHAIN, averageConfiguration, NOW),
-      CHAIN,
-      customConfiguration,
-      NOW,
-    );
-    expect(resolveSavedNetworkFee(preferences, CHAIN, NOW + CUSTOM_NETWORK_FEE_TTL)).toMatchObject({
+    const preferences = {
+      [CHAIN]: {
+        preset: 'average' as const,
+        presetSavedAt: NOW,
+        custom: {
+          maxFee: 30_000_000_000,
+          priorityFee: 1_500_000_000,
+          savedAt: NOW - NETWORK_FEE_PREFERENCE_TTL,
+        },
+        customActive: true,
+      },
+    };
+    expect(resolveSavedNetworkFee(preferences, CHAIN, NOW)).toMatchObject({
       speed: 'average',
     });
+  });
+
+  it('falls back to fast when both the custom entry and the preset have expired', () => {
+    const preferences = {
+      [CHAIN]: {
+        preset: 'average' as const,
+        presetSavedAt: NOW,
+        custom: {
+          maxFee: 30_000_000_000,
+          priorityFee: 1_500_000_000,
+          savedAt: NOW,
+        },
+        customActive: true,
+      },
+    };
+    expect(
+      resolveSavedNetworkFee(preferences, CHAIN, NOW + NETWORK_FEE_PREFERENCE_TTL),
+    ).toMatchObject({ speed: 'fast' });
   });
 
   it('drops an unusable custom entry and uses the preset', () => {
     const preferences = {
       [CHAIN]: {
         preset: 'average' as const,
+        presetSavedAt: NOW,
         custom: { savedAt: NOW },
       },
     };
@@ -129,6 +177,7 @@ describe('withSavedNetworkFee', () => {
     const withPreset = withSavedNetworkFee(withCustom, CHAIN, averageConfiguration, NOW);
     expect(withPreset[CHAIN]).toMatchObject({
       preset: 'average',
+      presetSavedAt: NOW,
       customActive: false,
       custom: { savedAt: NOW },
     });
