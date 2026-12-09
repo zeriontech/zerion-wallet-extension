@@ -26,18 +26,38 @@ function makeQuote(error: { code: number; message: string; hint: number | null }
   } as unknown as Quote2;
 }
 
-function resolveButton(quote: Quote2) {
-  const common = {
+function makeExecutableQuote(): Quote2 {
+  return {
+    outputAmount: { currency: 'usd', quantity: '100', value: null, usdValue: null },
+    transactionSwap: { id: 'transaction' },
+    error: null,
+  } as unknown as Quote2;
+}
+
+function isDisabledFor(quote: Quote2 | null) {
+  return isDisabled({
     formState,
     quote,
-    state: 'idle' as const,
-    simulated: false,
+    state: 'idle',
+    signing: false,
     isCrossEcosystem: false,
     receiverEcosystemMismatch: false,
-  };
+  });
+}
+
+function resolveButton(quote: Quote2) {
   return {
-    label: resolveLabel({ ...common, quotesQuery, isCrossChain: false }),
-    disabled: isDisabled({ ...common, signing: false }),
+    label: resolveLabel({
+      formState,
+      quote,
+      quotesQuery,
+      state: 'idle',
+      simulated: false,
+      isCrossEcosystem: false,
+      receiverEcosystemMismatch: false,
+      isCrossChain: false,
+    }),
+    disabled: isDisabledFor(quote),
     linkTarget: resolveLinkTarget(quote),
   };
 }
@@ -79,15 +99,53 @@ describe('SwapButton label and disabled state', () => {
   });
 
   it('an executable quote without an error → enabled "Swap Now"', () => {
-    const quote = {
-      outputAmount: { currency: 'usd', quantity: '100', value: null, usdValue: null },
-      transactionSwap: { id: 'transaction' },
-      error: null,
-    } as unknown as Quote2;
-    expect(resolveButton(quote)).toEqual({
+    expect(resolveButton(makeExecutableQuote())).toEqual({
       label: 'Swap Now',
       disabled: false,
       linkTarget: null,
     });
+  });
+});
+
+describe('SwapButton after a completed simulation', () => {
+  function labelFor(quote: Quote2 | null) {
+    return resolveLabel({
+      formState,
+      quote,
+      quotesQuery,
+      state: 'idle',
+      simulated: true,
+      isCrossEcosystem: false,
+      receiverEcosystemMismatch: false,
+      isCrossChain: false,
+    });
+  }
+
+  it('an executable quote → enabled "Confirm Swap"', () => {
+    const quote = makeExecutableQuote();
+    expect(labelFor(quote)).toBe('Confirm Swap');
+    expect(isDisabledFor(quote)).toBe(false);
+  });
+
+  it('a replaced/absent quote → disabled, never enabled by `simulated`', () => {
+    expect(isDisabledFor(null)).toBe(true);
+  });
+
+  it('a quote that became an error → disabled "Unable to Swap"', () => {
+    const quote = makeQuote({ code: 1, message: 'Need more ETH', hint: 1 });
+    expect(labelFor(quote)).toBe('Unable to Swap');
+    expect(isDisabledFor(quote)).toBe(true);
+  });
+
+  it('a non-executable quote → disabled', () => {
+    const quote = {
+      outputAmount: { currency: 'usd', quantity: '100', value: null, usdValue: null },
+      transactionApprove: null,
+      transactionSwap: null,
+      intentSwap: null,
+      quoteId: '',
+      error: null,
+    } as unknown as Quote2;
+    expect(isDisabledFor(quote)).toBe(true);
   });
 });
