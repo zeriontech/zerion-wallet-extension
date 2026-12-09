@@ -109,6 +109,7 @@ describe('Zama claim quote returned for a dismissed claim', () => {
     ).toEqual({
       warning: null,
       unverified: false,
+      unverifiedReason: null,
       blocksAutoSign: false,
       dangerTitle: null,
     });

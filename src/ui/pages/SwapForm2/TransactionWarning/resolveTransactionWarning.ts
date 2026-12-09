@@ -15,21 +15,27 @@ import {
 import type {
   ResolvedTransactionWarning,
   SimulationResult,
+  UnverifiedReason,
   WarningContent,
   WarningVariant,
 } from 'src/ui/components/PreSignWarning/simulationWarningHelpers';
 
-export type { ResolvedTransactionWarning, SimulationResult, WarningContent, WarningVariant };
-
-const OUTPUT_MISMATCH_EPSILON = 0.01;
+export type {
+  ResolvedTransactionWarning,
+  SimulationResult,
+  UnverifiedReason,
+  WarningContent,
+  WarningVariant,
+};
 
 interface SimulatedOutput {
-  /** Sum of incoming transfers matching the output fungible. */
+  /**
+   * Sum of the incoming transfers of the output fungible. `null` when the
+   * simulation has no such transfer, so the received output can't be checked.
+   */
   actualQuantity: BigNumber | null;
-  /** Number of transfers that matched. */
-  matchCount: number;
-  /** True if we have an action with content/transfers we could inspect. */
-  inspectable: boolean;
+  /** True when the simulation returned an interpreted action. */
+  hasAction: boolean;
 }
 
 function readSimulatedOutput(
@@ -37,45 +43,29 @@ function readSimulatedOutput(
   outputFungibleId: string | undefined,
 ): SimulatedOutput {
   if (!result || !('data' in result) || !result.data) {
-    return { actualQuantity: null, matchCount: 0, inspectable: false };
+    return { actualQuantity: null, hasAction: false };
   }
-  const action = (result.data as { action?: unknown }).action as
-    | {
-        content?: {
-          transfers?: Array<{
-            direction: 'in' | 'out';
-            amount: { quantity: string } | null;
-            fungible: { id: string } | null;
-          }> | null;
-        } | null;
-      }
-    | null
-    | undefined;
+  // Both response variants carry a typed `action: AddressAction | null`.
+  const action = result.data.action;
   if (!action) {
-    return { actualQuantity: null, matchCount: 0, inspectable: false };
+    return { actualQuantity: null, hasAction: false };
   }
   const transfers = action.content?.transfers;
-  if (!transfers || transfers.length === 0) {
-    return { actualQuantity: null, matchCount: 0, inspectable: false };
-  }
-  if (!outputFungibleId) {
-    return { actualQuantity: null, matchCount: 0, inspectable: true };
+  if (!transfers || transfers.length === 0 || !outputFungibleId) {
+    return { actualQuantity: null, hasAction: true };
   }
   const incoming = transfers.filter(
     (t) => t.direction === 'in' && t.fungible != null && t.fungible.id === outputFungibleId,
   );
   if (incoming.length === 0) {
-    return { actualQuantity: null, matchCount: 0, inspectable: true };
+    return { actualQuantity: null, hasAction: true };
   }
+  // Several legs of the same token (e.g. aggregated routes) count together.
   const sum = incoming.reduce((acc, t) => {
     if (!t.amount) return acc;
     return acc.plus(new BigNumber(t.amount.quantity));
   }, new BigNumber(0));
-  return {
-    actualQuantity: sum,
-    matchCount: incoming.length,
-    inspectable: true,
-  };
+  return { actualQuantity: sum, hasAction: true };
 }
 
 /**
@@ -230,18 +220,20 @@ function resolveFormStateWarning({
  * Priority order (only one card may show):
  *   1. API severity warnings (Red > Orange > Yellow)
  *   2. simulation status === 'failed'
- *   3. Output mismatch (diff > max(1%, quote.finalSlippage), either direction)
+ *   3. Output mismatch: the simulated output is below `minimumOutputAmount`
  *   4. Existing form-state warnings (insufficient balance, no providers, etc.)
  *   5. Price impact (no card here; <PriceImpactWarning /> renders it)
  *
  * Price impact is known before simulation. It never replaces a card from
  * 1–4; it only supplies the danger title when none of 1–3 applies and blocks auto-sign.
  *
- * `unverified` is true whenever the simulation didn't return enough data to
- * inspect — Gray severity, missing action/transfers, no matching output
- * transfer, or multiple matching transfers.
+ * `unverified` is true only for a verdict about the check itself, matching
+ * iOS: the chain doesn't support simulations, a Gray severity, or a
+ * simulation that returned no interpreted action. A missing or multiple
+ * output transfer only makes the output check not checkable; it is not a
+ * verdict.
  *
- * See `GLOSSARY.md` → **Output mismatch**.
+ * See `GLOSSARY.md` → **Output mismatch**, **Unverified transaction**.
  */
 export function resolveTransactionWarning({
   quote,
@@ -267,37 +259,38 @@ export function resolveTransactionWarning({
   const warnings = readSimulationWarnings(simulationResult);
   const status = readSimulationStatus(simulationResult);
 
-  // --- Unverified detection (parallel to <UnverifiedWarning />) ---
-  const hasGraySeverity = warnings.some((w) => w.severity === 'Gray');
-
-  // The five edge cases for the output check, lifted to the unverified signal.
-  // We only consider them "unverified" once a simulation has been attempted —
-  // i.e., simulationResult is non-null. Pre-simulation, there's nothing to
-  // verify yet and the danger button isn't in play.
-  const isCrossChain =
+  const sameChain =
     Boolean(formState.inputChain) &&
     Boolean(formState.outputChain) &&
-    formState.inputChain !== formState.outputChain;
+    formState.inputChain === formState.outputChain;
   // simulate-signature may return no interpreted action for a valid intent; that alone is not "unverified".
   const intentQuote = quote != null && isIntentQuote(quote);
-  let unverifiedFromSimGaps = false;
-  if (simulationResult != null && formState.outputFungibleId) {
-    const out = readSimulatedOutput(simulationResult, formState.outputFungibleId);
-    // No action / no transfers / no matching transfer / multiple matches.
-    if (!out.inspectable) {
-      unverifiedFromSimGaps = !intentQuote;
-    } else if (out.matchCount === 0) {
-      // Cross-chain swaps land the output on the destination chain, so the
-      // source-chain simulation legitimately has no matching incoming transfer.
-      if (!isCrossChain) {
-        unverifiedFromSimGaps = true;
-      }
-    } else if (out.matchCount > 1) {
-      unverifiedFromSimGaps = true;
-    }
+  const simulatedOutput =
+    simulationResult != null && formState.outputFungibleId
+      ? readSimulatedOutput(simulationResult, formState.outputFungibleId)
+      : null;
+
+  // --- Unverified detection (parallel to <UnverifiedWarning />) ---
+  // The verdict is about the check, not about what the check found: a chain
+  // without simulation support, a Gray severity, or a supported chain whose
+  // simulation returned no interpreted action. A missing or multiple output
+  // transfer is not a verdict; it only makes the output check not checkable.
+  const hasGraySeverity = warnings.some((w) => w.severity === 'Gray');
+  let unverifiedReason: UnverifiedReason | null = null;
+  if (inputNetwork && !inputNetwork.flags.supportsSimulations) {
+    unverifiedReason = 'unsupported-network';
+  } else if (hasGraySeverity) {
+    unverifiedReason = 'unsupported-network';
+  } else if (
+    simulatedOutput &&
+    !simulatedOutput.hasAction &&
+    !intentQuote &&
+    pickHighestNonGray(warnings) == null
+  ) {
+    unverifiedReason = 'simulation-incomplete';
   }
 
-  const unverified = hasGraySeverity || unverifiedFromSimGaps;
+  const unverified = unverifiedReason != null;
 
   // --- TransactionWarning resolution, in priority order ---
 
@@ -311,6 +304,7 @@ export function resolveTransactionWarning({
         description: topSeverity.description || undefined,
       },
       unverified,
+      unverifiedReason,
       blocksAutoSign: true,
       dangerTitle: 'Proceed Anyway',
     };
@@ -326,40 +320,32 @@ export function resolveTransactionWarning({
           'The simulation reverted. Submitting this transaction will likely fail and waste gas.',
       },
       unverified,
+      unverifiedReason,
       blocksAutoSign: true,
       dangerTitle: 'Proceed Anyway',
     };
   }
 
-  // 3. Output mismatch (both directions). Threshold is the quote's
-  //    finalSlippage when available (the user has already accepted that much
-  //    drift), floored by OUTPUT_MISMATCH_EPSILON to absorb serialization
-  //    artifacts.
-  if (quote && formState.outputFungibleId && simulationResult) {
-    const out = readSimulatedOutput(simulationResult, formState.outputFungibleId);
-    if (out.inspectable && out.matchCount === 1 && out.actualQuantity != null) {
-      const quoted = new BigNumber(quote.outputAmount.quantity);
-      if (quoted.gt(0)) {
-        const diff = out.actualQuantity.minus(quoted).abs().div(quoted);
-        const slippageRatio = quote.finalSlippage != null ? quote.finalSlippage / 100 : 0;
-        const threshold = Math.max(OUTPUT_MISMATCH_EPSILON, slippageRatio);
-        if (diff.gt(threshold)) {
-          const description =
-            quote.finalSlippage != null
-              ? `The difference between the simulated and quoted output exceeds the ${quote.finalSlippage}% slippage tolerance.`
-              : 'The simulated result doesn’t match the quoted output. You may receive a different amount than shown.';
-          return {
-            warning: {
-              variant: 'error',
-              title: 'Output amount mismatch',
-              description,
-            },
-            unverified,
-            blocksAutoSign: true,
-            dangerTitle: 'Proceed Anyway',
-          };
-        }
-      }
+  // 3. Output below the guaranteed minimum. iOS and Android both compare the
+  //    summed simulated incoming amount against `minimumOutputAmount` — the
+  //    quote's floor, not its expected `outputAmount` — and warn only on a
+  //    strict `<`, so an exact-wei fill is fine. Same-chain only: a
+  //    cross-chain swap receives the output on the destination chain.
+  const minimumQuantity = quote?.minimumOutputAmount?.quantity;
+  if (sameChain && simulatedOutput?.actualQuantity != null && minimumQuantity) {
+    if (simulatedOutput.actualQuantity.lt(new BigNumber(minimumQuantity))) {
+      return {
+        warning: {
+          variant: 'error',
+          title: 'Output amount mismatch',
+          description:
+            'The simulated output is below the guaranteed minimum quoted for this swap. You may receive less than the quote promises.',
+        },
+        unverified,
+        unverifiedReason,
+        blocksAutoSign: true,
+        dangerTitle: 'Proceed Anyway',
+      };
     }
   }
 
@@ -376,6 +362,7 @@ export function resolveTransactionWarning({
   return {
     warning: formStateWarning,
     unverified,
+    unverifiedReason,
     // Form-state warnings don't block auto-sign — the button is already
     // disabled by quote.error / missing quote / etc. Unverified and price
     // impact do: the user confirms after seeing the simulation outcome.

@@ -14,9 +14,9 @@ A browser extension wallet supporting EVM and Solana. This document captures lan
 
 **Severity**: Backend-classified risk level attached to a simulation warning. Four values: `Red`, `Orange`, `Yellow`, `Gray`. Sourced from Blockaid. _Avoid_: Risk level, warning level
 
-**Unverified transaction**: A transaction we couldn't fully simulate or security-check. Today triggered by `Gray` severity; extended to include cases where simulation returned partial data (no action, no transfers, no transfer matching the expected output token, or multiple matching transfers). An **Intent Swap** is exempt from the no-action / no-transfers case only, since simulate-signature often returns no interpreted action for a valid intent; every other trigger still applies to it. Surfaced via `<UnverifiedWarning />`. _Avoid_: Unsimulated, unchecked
+**Unverified transaction**: A transaction whose security check could not be completed, which is a verdict about the check, not about what it found. Triggered by: the chain lacks simulation support (`network.flags.supportsSimulations === false`); the **Simulation** returned a `Gray` **Severity**; or, on a supported chain, the **Simulation** returned no **Address Action** while producing no warnings. An **Intent Swap** is exempt from the no-action case, since simulate-signature often returns no interpreted action for a valid intent. Surfaced via `<UnverifiedWarning />` as a blue card with copy for the unsupported-network and simulation-incomplete cases. _Avoid_: Unsimulated, unchecked
 
-**Output mismatch**: A divergence between the quoted `outputAmount` and the simulation's actual incoming transfer for the output token, measured relative to the quote. It is flagged in either direction (receiving more than quoted is also a mismatch) when the relative difference exceeds `max(1%, quote.finalSlippage)`: the user has already accepted `finalSlippage` of drift, and the 1% floor (`OUTPUT_MISMATCH_EPSILON = 0.01`) absorbs serialization artifacts. Surfaced via `<TransactionWarning>` as a red error. _Avoid_: Slippage warning, output drift, price impact (which is a separate, pre-simulation concept)
+**Output mismatch**: The summed simulated incoming transfers of the output token are strictly less than the Quote's guaranteed `minimumOutputAmount` (we ignore `outputAmount`, the expected value). Same-chain swaps only; the comparison is exact in the token's smallest unit, so a fill equal to the minimum passes. Receiving more than quoted is never a mismatch. Surfaced via `<TransactionWarning>` as a red error. _Avoid_: Slippage warning, output drift, price impact (which is a separate, pre-simulation concept)
 
 **Price impact**: A pre-simulation, quote-derived signal: the percentage difference between input fiat value and output fiat value. Distinct from output mismatch (which is post-simulation, quote-vs-actual). _Avoid_: Slippage, output mismatch
 
@@ -90,19 +90,19 @@ A browser extension wallet supporting EVM and Solana. This document captures lan
 
 - A **Quote** produces zero or more transactions (`transactionApprove`, `transactionSwap`).
 - A **Simulation** runs against a Quote's transactions and returns an **Address Action** + a list of warnings (each with a **Severity**).
-- An **Output mismatch** is detected by comparing the Quote's `outputAmount` against the matching incoming transfer in the simulated **Address Action**.
-- An **Unverified transaction** is the absence of evidence — either the **Simulation** said "Gray" or it didn't return enough data to run the **Output mismatch** check.
+- An **Output mismatch** is detected by summing the simulated incoming transfers of the output token and comparing them to the Quote's `minimumOutputAmount`.
+- An **Unverified transaction** is the absence of a completed check — the chain has no simulation support, the **Simulation** said "Gray", or it returned no interpreted action with no warnings. Missing or multiple output transfers only make the output check not checkable; they are not verdicts.
 - The **Unknown receiver** confirmation is interposed _after_ the **Simulation** and before signing, so that it can show the interpreted **Address Action**. It fires on both sign paths: the clean auto-sign, and the second tap / hold that a **Severity** warning forces. When the **Simulation** returned nothing, the confirmation still appears — with the receiver only and no detail rows.
 
 ## Example dialogue
 
-> **Dev:** "If the **Quote** says we'll get 100 USDC and the **Simulation** shows 99.5 USDC arriving, do we block the user?"
+> **Dev:** "If the **Quote** promises at least 100 USDC and the **Simulation** shows 99.5 USDC arriving, do we block the user?"
 >
-> **Domain expert:** "Yes — that's an **Output mismatch**. We've decided that any meaningful divergence is a problem, not just a >2% one. The **Quote** is what we promised; the **Simulation** is what's actually going to happen."
+> **Domain expert:** "Yes — that's an **Output mismatch**: the simulation is under the guaranteed minimum. If the quote promised 100 with a minimum of 99, then 99.5 is fine, and so is exactly 99."
 >
-> **Dev:** "What if the **Simulation** comes back with no transfers at all?"
+> **Dev:** "What if the **Simulation** comes back with no interpreted action at all?"
 >
-> **Domain expert:** "Then we treat it as an **Unverified transaction** — same UX as a `Gray` **Severity** warning. We can't see what's happening, so we don't auto-confirm; the user has to click again."
+> **Domain expert:** "Then we treat it as an **Unverified transaction** on a chain that supports simulations — we couldn't check it, so we don't auto-confirm; the user has to click again. On a chain that doesn't support simulations, the card says the network isn't supported instead."
 
 ### Address Book
 
