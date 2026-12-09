@@ -26,7 +26,7 @@ export function resolveLabel({
   if (state === 'simulating') {
     return 'Verifying Transaction';
   }
-  if (simulated) {
+  if (simulated && quote != null && isExecutableQuote(quote)) {
     return 'Confirm Swap';
   }
   if (!formState.outputFungibleId) {
@@ -60,7 +60,6 @@ export function isDisabled({
   quote,
   formState,
   state,
-  simulated,
   signing,
   isCrossEcosystem,
   receiverEcosystemMismatch,
@@ -68,20 +67,21 @@ export function isDisabled({
   quote: Quote2 | null;
   formState: SwapFormState2;
   state: ButtonState;
-  simulated: boolean;
   signing: boolean;
   isCrossEcosystem: boolean;
   receiverEcosystemMismatch: boolean;
 }) {
   if (signing) return true;
   if (state === 'simulating') return true;
-  if (simulated) return false;
   if (!formState.outputFungibleId) return true;
   if (!formState.inputAmount || Number(formState.inputAmount) === 0) return true;
   if (isCrossEcosystem && !formState.to) return true;
   if (isCrossEcosystem && receiverEcosystemMismatch) return true;
   if (!quote) return true;
   if (isNoWalletQuote(quote)) return false;
+  // A completed simulation never enables signing by itself: a refreshed or
+  // errored quote must re-simulate, so only an executable current quote can
+  // produce an enabled button.
   if (!isExecutableQuote(quote)) return true;
   return false;
 }

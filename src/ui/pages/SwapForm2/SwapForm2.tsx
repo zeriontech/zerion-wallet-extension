@@ -106,6 +106,8 @@ import { resolveTransactionWarning } from './TransactionWarning';
 import { UKDisclaimer } from './UKDisclaimer';
 import { USDisclaimer } from './USDisclaimer';
 import { SwapButton, type SimulationResult } from './SwapButton';
+import { buildSimulationTransactions } from './SwapButton/buildSimulationTransactions';
+import { isSimulationCurrent, type SimulationSnapshot } from './SwapButton/simulationSnapshot';
 import { TopUpWalletCTA } from './TopUpWalletCTA';
 import { resolveSwapTopUp } from './resolveSwapTopUp';
 import { ReadonlySignButton } from 'src/ui/components/HoldToSignButton';
@@ -441,22 +443,33 @@ function SwapFormComponent({
     currency: 'usd',
   });
 
-  const [simulationResult, setSimulationResult] = useState<SimulationResult>(null);
-  const [hasSimulated, setHasSimulated] = useState(false);
+  // The approve (if any) and swap to simulate/sign, with the local fee
+  // override applied. A new array means the simulation inputs changed.
+  const simulationTransactions = useMemo(
+    () => buildSimulationTransactions(quote, configuration, gasPrices ?? null),
+    [quote, configuration, gasPrices],
+  );
+
+  const [simulation, setSimulation] = useState<SimulationSnapshot | null>(null);
+  const simulationIsCurrent = isSimulationCurrent(simulation, {
+    quote,
+    transactions: simulationTransactions,
+  });
+  const simulationResult = simulation && simulationIsCurrent ? simulation.result : null;
 
   useEffect(() => {
-    setSimulationResult(null);
-    setHasSimulated(false);
+    setSimulation(null);
   }, [
     formState.inputAmount,
     formState.inputFungibleId,
     formState.outputFungibleId,
     formState.inputChain,
     formState.outputChain,
-    // Reset when the user switches quote provider (or the active quote is
-    // replaced) — the simulation is no longer comparable to the new quote's
-    // outputAmount and would falsely fire the output-mismatch check.
-    quote?.contractMetadata?.id,
+    // Any replacement of the selected quote resets the check: the 20s refetch,
+    // a refetch after QuoteExpiredError, or a provider switch. `mergeResponse`
+    // builds new quote objects on every refetch, so this fires even when the
+    // provider returns an identical quote.
+    quote,
   ]);
 
   const httpSource = useHttpClientSource();
@@ -476,8 +489,14 @@ function SwapFormComponent({
   );
 
   const { mutate: handleSignTransaction, ...signMutation } = useMutation({
-    mutationFn: async (result: SimulationResult) => {
+    mutationFn: async (snapshot: SimulationSnapshot) => {
       invariant(quote, 'Quote must exist to sign');
+      invariant(quote === snapshot.quote, 'Cannot sign a quote that was not simulated');
+      invariant(
+        simulationTransactions === snapshot.transactions,
+        'Cannot sign transactions that were not simulated',
+      );
+      const result = snapshot.result;
       invariant(wallet, 'Wallet must be loaded to sign');
       invariant(inputPosition, 'inputPosition must be defined');
       invariant(outputPosition, 'outputPosition must be defined');
@@ -806,8 +825,23 @@ function SwapFormComponent({
 
   const isUnverified = resolved.unverified;
 
-  const handleSimulationCompleted = (result: SimulationResult) => {
-    setSimulationResult(result);
+  const handleSimulationCompleted = (
+    result: SimulationResult,
+    simulatedInput: { quote: Quote2; transactions: MultichainTransaction[] },
+  ) => {
+    if (
+      !isSimulationCurrent(
+        { ...simulatedInput, result },
+        { quote, transactions: simulationTransactions },
+      )
+    ) {
+      // A quote refresh or a fee/gas rebuild landed while the simulation was
+      // in flight. Drop its verdict rather than attaching it to other inputs,
+      // and do not auto-sign: the button returns to its idle state.
+      setSimulation(null);
+      return;
+    }
+    setSimulation({ ...simulatedInput, result });
     // Re-resolve with the *fresh* result rather than relying on the state
     // we just scheduled — `simulationResult` is still stale on this render.
     const fresh = resolveTransactionWarning({
@@ -820,10 +854,9 @@ function SwapFormComponent({
       priceImpactNeedsConfirmation,
     });
     if (fresh.blocksAutoSign) {
-      setHasSimulated(true);
       return;
     }
-    handleSignTransaction(result);
+    handleSignTransaction({ ...simulatedInput, result });
   };
 
   const cancelToastRef = useRef<PopoverToastHandle>(null);
@@ -956,17 +989,22 @@ function SwapFormComponent({
           <SwapButton
             address={address}
             formState={formState}
-            configuration={configuration}
             quote={quote}
             quotesQuery={quotesQuery}
-            gasPrices={gasPrices ?? null}
-            simulated={hasSimulated}
+            transactions={simulationTransactions}
+            simulation={simulation}
             signing={signMutation.isLoading}
             isCrossEcosystem={isCrossEcosystem}
             receiverEcosystemMismatch={receiverEcosystemMismatch}
             isCrossChain={isCrossChain}
             onSimulationCompleted={handleSimulationCompleted}
-            onSign={() => handleSignTransaction(simulationResult)}
+            onSign={() => {
+              // Only the quote + transactions the current verdict belongs to
+              // may be signed; anything else re-simulates in SwapButton.
+              if (simulation && simulationIsCurrent) {
+                handleSignTransaction(simulation);
+              }
+            }}
             onCancel={handleCancel}
             dangerTitle={resolved.dangerTitle ?? undefined}
           />
