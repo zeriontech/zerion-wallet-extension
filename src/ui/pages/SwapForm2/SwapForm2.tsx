@@ -925,7 +925,9 @@ function SwapFormComponent({
           />
           <TransactionWarning warning={resolved.warning} />
           {showPriceImpactCallout ? <PriceImpactWarning priceImpact={priceImpact} /> : null}
-          {isUnverified ? <UnverifiedWarning /> : null}
+          {isUnverified ? (
+            <UnverifiedWarning reason={resolved.unverifiedReason ?? undefined} />
+          ) : null}
           <UKDisclaimer />
           <USDisclaimer />
         </VStack>
