@@ -1,1 +1,4 @@
-.pulseCircle { position: absolute; opacity: var(--cap-dot-opacity, 0); }
+.pulseCircle {
+  position: absolute;
+  opacity: var(--cap-dot-opacity, 0);
+}

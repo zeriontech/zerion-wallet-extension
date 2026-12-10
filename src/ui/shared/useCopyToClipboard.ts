@@ -1,11 +1,44 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { debounce } from 'moderndash';
 import { copy } from 'src/modules/copy-to-clipboard';
-export const useCopyToClipboard = ({ text, onSuccess = () => undefined }: { text?: string; onSuccess?: () => void }) => {
-  const value = useRef(text); value.current = text;
-  const callback = useRef(onSuccess); callback.current = onSuccess;
-  const [isSuccess, setSuccess] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const handleCopy = useCallback(() => { if (!value.current) return; copy(value.current); setSuccess(true); callback.current(); clearTimeout(timer.current); timer.current = setTimeout(() => setSuccess(false), 1000); }, []);
-  return { handleCopy, isSuccess };
+import { useEvent } from './useEvent';
+
+interface Params {
+  text?: string;
+  onSuccess?: () => void;
+}
+
+export const useCopyToClipboard = ({ text, onSuccess = () => null }: Params) => {
+  const textRef = useRef(text);
+  const onSuccessEvent = useEvent(onSuccess);
+
+  useEffect(() => {
+    textRef.current = text;
+  }, [text]);
+
+  const [isSuccess, setIsSuccess] = useState(false);
+
+  const cancelSuccessState = useMemo(
+    () =>
+      debounce(() => {
+        setIsSuccess(false);
+      }, 1000),
+    [],
+  );
+
+  const handleCopy = useCallback(() => {
+    if (!textRef.current) {
+      return;
+    }
+
+    copy(textRef.current);
+    setIsSuccess(true);
+    onSuccessEvent();
+    cancelSuccessState();
+  }, [cancelSuccessState, onSuccessEvent]);
+
+  return {
+    handleCopy,
+    isSuccess,
+  };
 };

@@ -1,24 +1,24 @@
-import BigNumber from 'bignumber.js';
+import type { TransactionInstruction } from '@solana/web3.js';
 import {
-  ComputeBudgetProgram,
   Connection,
   PublicKey,
-  SystemProgram,
   Transaction,
-  type TransactionInstruction,
+  SystemProgram,
+  ComputeBudgetProgram,
 } from '@solana/web3.js';
-import type { AddressPosition } from 'src/defi-sdk.types';
-import { createChain } from 'src/modules/networks/Chain';
-import type { NetworkInfo } from 'src/modules/networks/NetworkInfo';
-import { Networks } from 'src/modules/networks/Networks';
-import { getAddress } from 'src/modules/networks/asset';
 import {
-  createAssociatedTokenAccountInstruction,
-  createTransferInstruction,
   getAssociatedTokenAddress,
+  createTransferInstruction,
   getMintDecimals,
+  createAssociatedTokenAccountInstruction,
 } from 'src/modules/solana/splToken';
+import type { AddressPosition } from 'src/defi-sdk.types';
+import { Networks } from 'src/modules/networks/Networks';
+import type { NetworkInfo } from 'src/modules/networks/NetworkInfo';
+import { getAddress } from 'src/modules/networks/asset';
+import { createChain } from 'src/modules/networks/Chain';
 import { invariant } from 'src/shared/invariant';
+import BigNumber from 'bignumber.js';
 import { commonToBase } from 'src/shared/units/convert';
 import type { EmptyAddressPosition } from './EmptyAddressPosition';
 import type { SendFormState } from './SendFormState';
@@ -32,44 +32,112 @@ export async function buildSolanaTransfer(
   invariant(formState.to, 'Recipient address is missing');
   invariant(formState.tokenAssetCode, 'Token mint address is missing');
   invariant(formState.tokenValue, 'Token amount is missing');
-  const sender = new PublicKey(from);
-  const recipient = new PublicKey(formState.to);
-  const connection = new Connection(Networks.getNetworkRpcUrlInternal(network));
-  const latest = await connection.getLatestBlockhash();
-  const tx = new Transaction({ feePayer: sender, recentBlockhash: latest.blockhash });
-  if (Networks.isNativeAsset(position.asset, network)) {
+
+  const fromPubkey = new PublicKey(from);
+  const toPubkey = new PublicKey(formState.to);
+
+  const tx = new Transaction();
+  tx.feePayer = fromPubkey;
+
+  const rpcUrl = Networks.getNetworkRpcUrlInternal(network);
+  const connection = new Connection(rpcUrl);
+  const latestBlockhash = await connection.getLatestBlockhash();
+  tx.recentBlockhash = latestBlockhash.blockhash;
+
+  const isNativeAsset = Networks.isNativeAsset(position.asset, network);
+  if (isNativeAsset) {
+    // Convert SOL (in lamports)
     let lamports = BigInt(commonToBase(formState.tokenValue, 9).toFixed(0, BigNumber.ROUND_DOWN));
-    tx.add(SystemProgram.transfer({ fromPubkey: sender, toPubkey: recipient, lamports }));
-    if (position.quantity != null && lamports === BigInt(position.quantity)) {
-      const units = Math.max(500, Math.min(1_400_000, (await connection.simulateTransaction(tx)).value.unitsConsumed ?? 100_000) * 1.2);
-      const probe = new Transaction({ feePayer: sender, recentBlockhash: latest.blockhash }).add(
-        SystemProgram.transfer({ fromPubkey: sender, toPubkey: recipient, lamports }),
-        ComputeBudgetProgram.setComputeUnitLimit({ units }),
-        ComputeBudgetProgram.setComputeUnitPrice({ microLamports: Math.floor(100_000_000_000 / units) }),
+    const isSendingMax = position.quantity != null && lamports === BigInt(position.quantity);
+    tx.add(
+      SystemProgram.transfer({
+        fromPubkey,
+        toPubkey,
+        lamports,
+      }),
+    );
+    if (isSendingMax) {
+      const simulatedTx = await connection.simulateTransaction(tx);
+      const computeUnits = simulatedTx.value.unitsConsumed ?? 100_000;
+      const adjustedUnits = Math.max(Math.min(1_400_000, computeUnits * 1.2), 500);
+      const tempTx = new Transaction();
+      tempTx.feePayer = fromPubkey;
+      tempTx.recentBlockhash = latestBlockhash.blockhash;
+      tempTx.add(
+        SystemProgram.transfer({ fromPubkey, toPubkey, lamports }),
+        ComputeBudgetProgram.setComputeUnitLimit({ units: adjustedUnits }),
+        ComputeBudgetProgram.setComputeUnitPrice({
+          microLamports: Math.floor((100_000 / adjustedUnits) * 1000_000),
+        }),
       );
-      const fee = await probe.getEstimatedFee(connection);
-      if (fee && fee > 0) {
-        lamports -= BigInt(fee);
-        tx.instructions = [SystemProgram.transfer({ fromPubkey: sender, toPubkey: recipient, lamports })];
+      const estimatedFee = await tempTx.getEstimatedFee(connection);
+      if (estimatedFee != null && estimatedFee > 0) {
+        lamports = lamports - BigInt(estimatedFee);
+        // Replace the transfer instruction with the adjusted amount
+        tx.instructions = [
+          SystemProgram.transfer({
+            fromPubkey,
+            toPubkey,
+            lamports,
+          }),
+        ];
       }
     }
   } else {
-    const address = getAddress({ asset: position.asset, chain: createChain(network.id) });
-    invariant(address, 'Token implementation must be a solana address');
-    const mint = new PublicKey(address);
-    const source = getAssociatedTokenAddress(mint, sender);
-    const destination = getAssociatedTokenAddress(mint, recipient);
-    const instructions: TransactionInstruction[] = [];
-    if (!(await connection.getAccountInfo(destination))) {
-      instructions.push(createAssociatedTokenAccountInstruction({ payer: sender, associatedToken: destination, owner: recipient, mint }));
-    }
+    const tokenAddressInChain = getAddress({
+      asset: position.asset,
+      chain: createChain(network.id),
+    });
+    invariant(tokenAddressInChain, 'Token implementation must be a solana address');
+    const mint = new PublicKey(tokenAddressInChain);
+    const fromTokenAccount = getAssociatedTokenAddress(mint, fromPubkey);
+    const toTokenAccount = getAssociatedTokenAddress(mint, toPubkey);
+
+    const toTokenAccountInfo = await connection.getAccountInfo(toTokenAccount);
+
     const decimals = await getMintDecimals(connection, mint);
-    instructions.push(createTransferInstruction({ source, destination, owner: sender, amount: BigInt(commonToBase(formState.tokenValue, decimals).toFixed(0, BigNumber.ROUND_DOWN)) }));
+    const amount = commonToBase(formState.tokenValue, decimals);
+
+    const instructions: TransactionInstruction[] = [];
+
+    if (!toTokenAccountInfo) {
+      // If the recipient has never received this token, we must perform an additional step
+      instructions.push(
+        createAssociatedTokenAccountInstruction({
+          payer: fromPubkey,
+          associatedToken: toTokenAccount,
+          owner: toPubkey,
+          mint,
+        }),
+      );
+    }
+    instructions.push(
+      createTransferInstruction({
+        source: fromTokenAccount,
+        destination: toTokenAccount,
+        owner: fromPubkey,
+        amount: BigInt(amount.toFixed(0, BigNumber.ROUND_DOWN)),
+      }),
+    );
+
     tx.add(...instructions);
   }
-  const consumed = (await connection.simulateTransaction(tx)).value.unitsConsumed ?? 100_000;
-  const units = Math.max(500, Math.min(1_400_000, consumed * 1.2));
-  tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units }));
-  tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: Math.floor(100_000_000_000 / units) }));
-  return { tx, fee: await tx.getEstimatedFee(connection) };
+  const simulatedTransaction = await connection.simulateTransaction(tx);
+  const computeUnitsEsimation = simulatedTransaction.value.unitsConsumed ?? 100_000;
+  const adjustedComputeUnits = Math.max(Math.min(1_400_000, computeUnitsEsimation * 1.2), 500);
+
+  tx.add(
+    ComputeBudgetProgram.setComputeUnitLimit({
+      units: adjustedComputeUnits,
+    }),
+  ).add(
+    // priorityFee
+    ComputeBudgetProgram.setComputeUnitPrice({
+      microLamports: Math.floor((100_000 / adjustedComputeUnits) * 1000_000),
+    }),
+  );
+
+  const fee = await tx.getEstimatedFee(connection);
+
+  return { tx, fee };
 }

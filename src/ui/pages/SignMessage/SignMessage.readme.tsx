@@ -7,7 +7,11 @@ export const readme = {
   name: 'SignMessage',
   description: null,
   component: () => (
-    <MemoryRouter initialEntries={['/signMessage?origin=https%3A%2F%2Fapp.zerion.io&windowId=0&message=Hello%2C+world']}>
+    <MemoryRouter
+      initialEntries={[
+        '/signMessage?origin=https%3A%2F%2Fapp.zerion.io&windowId=0&message=Hello%2C+world',
+      ]}
+    >
       <SignMessage />
     </MemoryRouter>
   ),

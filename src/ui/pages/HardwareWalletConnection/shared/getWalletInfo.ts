@@ -1,12 +1,19 @@
 import { lookupAddressName } from 'src/modules/name-service';
-import { ZerionAPI } from 'src/modules/zerion-api/zerion-api.client';
+import { getHttpClientSource } from 'src/modules/zerion-api/getHttpClientSource';
+import { queryWalletPortfolio } from 'src/modules/zerion-api/hooks/useWalletPortfolio';
 
-export interface WalletInfo { portfolio: number; name: null | string }
+export interface WalletInfo {
+  portfolio: number;
+  name: null | string;
+}
 
 export async function getWalletInfo(address: string, currency: string): Promise<WalletInfo> {
-  const [name, response] = await Promise.all([
+  const [name, portfolioData] = await Promise.all([
     lookupAddressName(address),
-    ZerionAPI.walletGetPortfolio({ addresses: [address], currency }, { source: 'mainnet' }) as Promise<{ data: { totalValue: number } }>,
+    queryWalletPortfolio(
+      { addresses: [address], currency },
+      { source: await getHttpClientSource() },
+    ),
   ]);
-  return { name, portfolio: response.data.totalValue };
+  return { portfolio: portfolioData.data.totalValue, name };
 }

@@ -1,1 +1,3 @@
-export const getPerpIconUrl = (coin: string) => `https://app.hyperliquid.xyz/coins/${coin}.svg`;
+export function getPerpIconUrl(coin: string): string {
+  return `https://app.hyperliquid.xyz/coins/${coin}.svg`;
+}

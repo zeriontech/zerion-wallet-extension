@@ -1,1 +1,9 @@
-.link,.linkArrow,.modeSelector,.securityLink,.step,.steps,.typeLinkIcon { box-sizing: border-box; }
+.link,
+.linkArrow,
+.modeSelector,
+.securityLink,
+.step,
+.steps,
+.typeLinkIcon {
+  box-sizing: border-box;
+}

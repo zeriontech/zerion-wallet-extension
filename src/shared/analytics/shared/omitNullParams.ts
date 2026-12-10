@@ -1,3 +1,11 @@
+import { produce } from 'immer';
+
 export function omitNullParams<T extends object>(params: T): Partial<T> {
-  return Object.fromEntries(Object.entries(params).filter(([, value]) => value != null)) as Partial<T>;
+  return produce(params, (draft) => {
+    for (const key in draft) {
+      if (draft[key] == null) {
+        delete draft[key];
+      }
+    }
+  });
 }

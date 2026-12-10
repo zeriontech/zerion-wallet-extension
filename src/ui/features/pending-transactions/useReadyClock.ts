@@ -5,9 +5,6 @@ import { armReadyClock, watchReadyClock } from './readyClock';
 export function useReadyClock(unsigned: PendingAction[]): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => watchReadyClock(unsigned, setNow), [unsigned]);
-  useEffect(
-    () => armReadyClock(unsigned, now, () => setNow(Date.now())),
-    [unsigned, now],
-  );
+  useEffect(() => armReadyClock(unsigned, now, () => setNow(Date.now())), [unsigned, now]);
   return now;
 }

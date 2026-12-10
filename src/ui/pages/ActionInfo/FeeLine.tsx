@@ -4,9 +4,10 @@ import { formatCurrencyValue } from 'src/shared/units/formatCurrencyValue';
 import { formatTokenValue } from 'src/shared/units/formatTokenValue';
 
 export function FeeLine({ fee }: { fee: ActionFee }) {
-  const value = fee.amount.value == null
-    ? null
-    : formatCurrencyValue(fee.amount.value, 'en', fee.amount.currency);
+  const value =
+    fee.amount.value == null
+      ? null
+      : formatCurrencyValue(fee.amount.value, 'en', fee.amount.currency);
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 24 }}>
       <span>Network Fee</span>

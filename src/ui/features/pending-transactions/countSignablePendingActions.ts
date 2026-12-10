@@ -2,7 +2,9 @@ import type { PendingAction } from 'src/modules/zerion-api/requests/wallet-get-a
 
 export function countSignablePendingActions(items: PendingAction[], nowMs: number): number {
   return items.reduce(
-    (count, item) => count + Number(item.status === 'unsigned' && item.availableAt != null && item.availableAt <= nowMs),
+    (count, item) =>
+      count +
+      Number(item.status === 'unsigned' && item.availableAt != null && item.availableAt <= nowMs),
     0,
   );
 }

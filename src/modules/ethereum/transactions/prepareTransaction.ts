@@ -1,4 +1,77 @@
-import { valueToHex } from '../../../shared/units/valueToHex';
-import type { IncomingTransactionAA, SerializableTransactionRequest } from '../types/IncomingTransaction';
-const fields = ['from','to','nonce','data','value','chainId','type','accessList','gasLimit','gasPrice','maxPriorityFeePerGas','maxFeePerGas','customData','maxFeePerBlobGas','authorizationList'] as const;
-export function prepareTransaction(input: IncomingTransactionAA): SerializableTransactionRequest { const result: Record<string, unknown> = {}; for (const field of fields) if (input[field] !== undefined) result[field] = input[field]; if (input.gas) result.gasLimit = valueToHex(input.gas as string); if (input.value) result.value = valueToHex(input.value as string); if (typeof input.chainId === 'string') result.chainId = parseInt(input.chainId); if (typeof input.type === 'string') result.type = parseInt(input.type); if (input.authorizationList?.length) result.authorizationList = input.authorizationList.map((item) => ({ ...item, chainId: valueToHex(item.chainId), nonce: valueToHex(item.nonce), signature: typeof item.signature === 'string' || typeof item.signature.v !== 'bigint' ? item.signature : { ...item.signature, v: valueToHex(item.signature.v) } })); return result as SerializableTransactionRequest; }
+import type { SignatureLike } from 'ethers';
+import { valueToHex } from 'src/shared/units/valueToHex';
+import type {
+  IncomingTransaction,
+  IncomingTransactionAA,
+  SerializableTransactionRequest,
+} from '../types/IncomingTransaction';
+
+const knownFields: Array<keyof IncomingTransaction> = [
+  'from',
+  'to',
+  'nonce',
+  'data',
+  'value',
+  'chainId',
+  'type',
+  'accessList',
+  'gasLimit',
+  'gasPrice',
+  'maxPriorityFeePerGas',
+  'maxFeePerGas',
+  'customData',
+  'maxFeePerBlobGas',
+  'authorizationList',
+];
+
+/** Gets rid of BigInt values */
+function toSerializableSignature(signature: SignatureLike): SignatureLike {
+  if (typeof signature === 'string') {
+    return signature;
+  }
+  if (typeof signature.v === 'bigint') {
+    signature.v = valueToHex(signature.v);
+  }
+  return signature;
+}
+
+/** Gets rid of BigInt values */
+function toSerializableAuthorizationList(
+  list: NonNullable<IncomingTransaction['authorizationList']>,
+): NonNullable<IncomingTransaction['authorizationList']> {
+  return list.map((item) => ({
+    address: item.address,
+    chainId: valueToHex(item.chainId),
+    nonce: valueToHex(item.nonce),
+    signature: toSerializableSignature(item.signature),
+  }));
+}
+
+export function prepareTransaction(incomingTransaction: IncomingTransactionAA) {
+  const transaction: SerializableTransactionRequest = {};
+  for (const field of knownFields) {
+    const knownField = field as keyof IncomingTransactionAA;
+    if (incomingTransaction[knownField] !== undefined) {
+      // @ts-ignore
+      transaction[knownField] = incomingTransaction[knownField];
+    }
+  }
+  if (incomingTransaction.gas) {
+    transaction.gasLimit = valueToHex(incomingTransaction.gas);
+  }
+  if (incomingTransaction.value) {
+    transaction.value = valueToHex(incomingTransaction.value);
+  }
+  if (incomingTransaction.chainId && typeof incomingTransaction.chainId === 'string') {
+    transaction.chainId = parseInt(incomingTransaction.chainId);
+  }
+  if (incomingTransaction.type != null && typeof incomingTransaction.type === 'string') {
+    transaction.type = parseInt(incomingTransaction.type);
+  }
+  if (incomingTransaction.authorizationList?.length) {
+    transaction.authorizationList = toSerializableAuthorizationList(
+      incomingTransaction.authorizationList,
+    );
+  }
+  return transaction;
+}

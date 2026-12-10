@@ -1,22 +1,51 @@
-import { arrayBufferToBase64, arrayBufferToUtf8, base64ToArrayBuffer, utf8ToUint8Array } from './convert';
+import {
+  base64ToArrayBuffer,
+  arrayBufferToBase64,
+  arrayBufferToUtf8,
+  utf8ToUint8Array,
+} from './convert';
 import type { StableEncrypted } from './types';
 
-const iv = () => new Uint8Array(12);
-export async function stableEncrypt<T>(key: CryptoKey, value: T): Promise<string> {
-  const data = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv: iv() },
-    key,
-    utf8ToUint8Array(JSON.stringify(value)),
-  );
-  return JSON.stringify({ data: arrayBufferToBase64(data), version: 1 });
+const VERSION = 1;
+
+function getIV() {
+  return new Uint8Array(12);
 }
-export async function stableDecryptObject<T>(key: CryptoKey, value: StableEncrypted): Promise<T> {
-  const data = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: iv() },
+
+async function stableEncryptObject<T>(key: CryptoKey, obj: T): Promise<StableEncrypted> {
+  const dataJSON = JSON.stringify(obj);
+  const dataArray = utf8ToUint8Array(dataJSON);
+  const encryptedBuffer = await globalThis.crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: getIV() },
     key,
-    base64ToArrayBuffer(value.data),
+    dataArray,
   );
-  return JSON.parse(arrayBufferToUtf8(data)) as T;
+  return {
+    data: arrayBufferToBase64(encryptedBuffer),
+    version: VERSION,
+  };
 }
-export const stableDecrypt = <T>(key: CryptoKey, json: string) =>
-  stableDecryptObject<T>(key, JSON.parse(json) as StableEncrypted);
+
+export async function stableEncrypt<T>(key: CryptoKey, obj: T): Promise<string> {
+  const encrypted = await stableEncryptObject(key, obj);
+  return JSON.stringify(encrypted);
+}
+
+export async function stableDecryptObject<T>(
+  key: CryptoKey,
+  encrypted: StableEncrypted,
+): Promise<T> {
+  const encryptedBuffer = base64ToArrayBuffer(encrypted.data);
+  const decryptedBuffer = await globalThis.crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: getIV() },
+    key,
+    encryptedBuffer,
+  );
+  const decryptedString = arrayBufferToUtf8(decryptedBuffer);
+  return JSON.parse(decryptedString);
+}
+
+export async function stableDecrypt<T>(key: CryptoKey, json: string): Promise<T> {
+  const encrypted = JSON.parse(json) as StableEncrypted;
+  return stableDecryptObject(key, encrypted);
+}

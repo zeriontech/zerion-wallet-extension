@@ -1,4 +1,70 @@
-import { normalizedContains } from '../../../shared/normalizedContains';
-const contains = (value: string | null | undefined, query: string) => value != null && normalizedContains(value.toLowerCase(), query.toLowerCase());
-export function filterNetworksByQuery(query: string) { return (network: any) => [network.id, network.chainId, network.name, network.baseAsset?.name, network.baseAsset?.symbol, network.publicRpcUrl, network.explorer?.homeUrl].some((value) => contains(value, query)); }
-export function filterAndSortNetworksByQuery(networks: any[], query: string) { if (!query) return networks; const beginning: any[] = [], middle: any[] = [], other: any[] = [], seen = new Set<string>(), normalized = query.toLowerCase(); for (const network of networks) { if (seen.has(network.id)) continue; const target = network.name.toLowerCase().startsWith(normalized) || network.id.toLowerCase().startsWith(normalized) ? beginning : contains(network.name, query) || contains(network.id, query) ? middle : filterNetworksByQuery(query)(network) ? other : null; if (target) { target.push(network); seen.add(network.id); } } return [...beginning,...middle,...other]; }
+import { normalizedContains } from 'src/shared/normalizedContains';
+import type { NetworkInfo } from 'src/modules/networks/NetworkInfo';
+import { Networks } from 'src/modules/networks/Networks';
+
+function contains(str1?: string, str2?: string) {
+  if (str1 == null || str2 == null) {
+    return false;
+  }
+  return normalizedContains(str1.toLowerCase(), str2.toLowerCase());
+}
+
+export function filterNetworksByQuery(query: string) {
+  return (item: NetworkInfo) =>
+    contains(item.id, query) ||
+    (Networks.isEip155(item) && contains(Networks.getChainId(item), query)) ||
+    contains(item.name, query) ||
+    contains(item.baseAsset?.name, query) ||
+    contains(item.baseAsset?.symbol, query) ||
+    contains(item.publicRpcUrl, query) ||
+    contains(item.explorer?.homeUrl, query);
+}
+
+/**
+ * Filters and sorts networks by query with prioritized matching:
+ * 1. Networks with names or IDs starting with the query (highest priority)
+ * 2. Networks with the query anywhere in the name or ID (medium priority)
+ * 3. Networks matching other fields via filterNetworksByQuery (lowest priority)
+ */
+export function filterAndSortNetworksByQuery(
+  networks: NetworkInfo[],
+  query: string,
+): NetworkInfo[] {
+  if (!query) {
+    return networks;
+  }
+
+  const normalizedQuery = query.toLowerCase();
+  const startsWithMatches: NetworkInfo[] = [];
+  const nameContainsMatches: NetworkInfo[] = [];
+  const otherMatches: NetworkInfo[] = [];
+  const processedIds = new Set<string>();
+
+  for (const network of networks) {
+    // Skip if already processed
+    if (processedIds.has(network.id)) {
+      continue;
+    }
+
+    const networkName = network.name.toLowerCase();
+    const networkId = network.id.toLowerCase();
+
+    // Priority 1: Name or ID starts with query
+    if (networkName.startsWith(normalizedQuery) || networkId.startsWith(normalizedQuery)) {
+      startsWithMatches.push(network);
+      processedIds.add(network.id);
+    }
+    // Priority 2: Name or ID contains query (but doesn't start with it)
+    else if (contains(network.name, query) || contains(network.id, query)) {
+      nameContainsMatches.push(network);
+      processedIds.add(network.id);
+    }
+    // Priority 3: Other fields match
+    else if (filterNetworksByQuery(query)(network)) {
+      otherMatches.push(network);
+      processedIds.add(network.id);
+    }
+  }
+
+  return [...startsWithMatches, ...nameContainsMatches, ...otherMatches];
+}

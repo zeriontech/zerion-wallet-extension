@@ -1,1 +1,5 @@
-export function initializeSidepanel() {}
+import { initializeSidepanelCommands } from './sidepanel-commands.background';
+
+export function initializeSidepanel() {
+  initializeSidepanelCommands();
+}

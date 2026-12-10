@@ -1,31 +1,120 @@
-.amountFrame, .amountInputWrap { display: flex; justify-content: center; }
-.amountInput { border: 0; text-align: center; background: transparent; }
-.amountInput::placeholder { color: var(--neutral-500); }
-.amountMirror { position: absolute; visibility: hidden; }
-.amountLeadingSymbol { align-self: center; }
-.sideSelector, .percentRow, .controlGroupRow, .autoCloseRow { display: flex; gap: 8px; }
-.sideButton, .percentChip, .controlChip, .leverageChip { border-radius: 8px; }
-.sideButton:hover, .percentChip:hover, .controlChip:hover, .leverageChip:hover { opacity: .85; }
-.sideButtonLongActive { color: var(--positive-500); }
-.sideButtonShortActive { color: var(--negative-500); }
-.sideButtonLongActive:hover, .sideButtonShortActive:hover { opacity: 1; }
-.percentChipActive, .leverageChipActive, .leverageChipActive:hover { background: var(--neutral-300); }
-.borderedFrame { border: 1px solid var(--neutral-300); border-radius: 12px; }
-.borderedFrameButton, .rowAction { cursor: pointer; }
-.borderedFrameButton:hover, .rowAction:hover { background: var(--neutral-100); }
-.rowActionRight { margin-left: auto; }
-.detailRow { display: flex; justify-content: space-between; }
-.frameDivider { height: 1px; background: var(--neutral-200); }
-.pnlChip { border-radius: 4px; }
-.controlGroupBody, .statsList { display: grid; gap: 8px; }
-.controlGroupRowLeft { flex: 1; }
-.error { color: var(--negative-500); }
-.slider { width: 100%; }
-.slider::-webkit-slider-thumb { cursor: pointer; }
-.slider::-moz-range-thumb { cursor: pointer; }
-.autoCloseUnit { color: var(--neutral-600); }
-.autoCloseInput { text-align: right; }
-.autoCloseFooter, .absoluteFooter { position: sticky; bottom: 0; }
-.submitButton { width: 100%; }
-.submitButton:disabled { opacity: .5; }
-.submitButton:focus-visible { outline: 2px solid var(--primary); }
+.amountFrame,
+.amountInputWrap {
+  display: flex;
+  justify-content: center;
+}
+.amountInput {
+  border: 0;
+  text-align: center;
+  background: transparent;
+}
+.amountInput::placeholder {
+  color: var(--neutral-500);
+}
+.amountMirror {
+  position: absolute;
+  visibility: hidden;
+}
+.amountLeadingSymbol {
+  align-self: center;
+}
+.sideSelector,
+.percentRow,
+.controlGroupRow,
+.autoCloseRow {
+  display: flex;
+  gap: 8px;
+}
+.sideButton,
+.percentChip,
+.controlChip,
+.leverageChip {
+  border-radius: 8px;
+}
+.sideButton:hover,
+.percentChip:hover,
+.controlChip:hover,
+.leverageChip:hover {
+  opacity: 0.85;
+}
+.sideButtonLongActive {
+  color: var(--positive-500);
+}
+.sideButtonShortActive {
+  color: var(--negative-500);
+}
+.sideButtonLongActive:hover,
+.sideButtonShortActive:hover {
+  opacity: 1;
+}
+.percentChipActive,
+.leverageChipActive,
+.leverageChipActive:hover {
+  background: var(--neutral-300);
+}
+.borderedFrame {
+  border: 1px solid var(--neutral-300);
+  border-radius: 12px;
+}
+.borderedFrameButton,
+.rowAction {
+  cursor: pointer;
+}
+.borderedFrameButton:hover,
+.rowAction:hover {
+  background: var(--neutral-100);
+}
+.rowActionRight {
+  margin-left: auto;
+}
+.detailRow {
+  display: flex;
+  justify-content: space-between;
+}
+.frameDivider {
+  height: 1px;
+  background: var(--neutral-200);
+}
+.pnlChip {
+  border-radius: 4px;
+}
+.controlGroupBody,
+.statsList {
+  display: grid;
+  gap: 8px;
+}
+.controlGroupRowLeft {
+  flex: 1;
+}
+.error {
+  color: var(--negative-500);
+}
+.slider {
+  width: 100%;
+}
+.slider::-webkit-slider-thumb {
+  cursor: pointer;
+}
+.slider::-moz-range-thumb {
+  cursor: pointer;
+}
+.autoCloseUnit {
+  color: var(--neutral-600);
+}
+.autoCloseInput {
+  text-align: right;
+}
+.autoCloseFooter,
+.absoluteFooter {
+  position: sticky;
+  bottom: 0;
+}
+.submitButton {
+  width: 100%;
+}
+.submitButton:disabled {
+  opacity: 0.5;
+}
+.submitButton:focus-visible {
+  outline: 2px solid var(--primary);
+}

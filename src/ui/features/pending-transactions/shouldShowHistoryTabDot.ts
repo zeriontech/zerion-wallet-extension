@@ -12,5 +12,7 @@ export function shouldShowHistoryTabDot({
   unsigned: PendingAction[];
   nowMs: number;
 }): boolean {
-  return !isWatchlist && (localPendingCount > 0 || countSignablePendingActions(unsigned, nowMs) > 0);
+  return (
+    !isWatchlist && (localPendingCount > 0 || countSignablePendingActions(unsigned, nowMs) > 0)
+  );
 }

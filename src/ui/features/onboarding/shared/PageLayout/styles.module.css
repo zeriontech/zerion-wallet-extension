@@ -1,1 +1,4 @@
-.header,.headerContent { box-sizing: border-box; }
+.header,
+.headerContent {
+  box-sizing: border-box;
+}

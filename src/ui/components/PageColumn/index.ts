@@ -1,1 +1,1 @@
-export { PAGE_PADDING_INLINE, PageColumn } from './PageColumn';
+export { PageColumn, PAGE_PADDING_INLINE } from './PageColumn';

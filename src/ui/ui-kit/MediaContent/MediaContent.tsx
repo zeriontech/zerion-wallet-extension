@@ -1,14 +1,149 @@
 import React from 'react';
-import { Image, Audio, Video } from '../MediaFallback';
-type Value = { image_preview_url?: string; image_url?: string | null; audio_url?: string | null; video_url?: string | null; type: string };
-export const MediaError = ({ image = '🖼', src, style }: { image?: string; src?: string | null; style?: React.CSSProperties }) => <div title="Content failed to load" data-src={src} style={{ width: '100%', aspectRatio: '1', borderRadius: 8, background: 'linear-gradient(#faecff,#cbdaff)', display: 'grid', placeContent: 'center', fontSize: 32, ...style }}>{image}</div>;
-export function convertMediaContent(content: { imagePreviewUrl?: string | null; imageUrl?: string | null; audioUrl?: string | null; videoUrl?: string | null; type: string }): Value { return { image_preview_url: content.imagePreviewUrl ?? undefined, image_url: content.imageUrl, audio_url: content.audioUrl, video_url: content.videoUrl, type: content.type }; }
-export function MediaContent({ content, alt, errorStyle, forcePreview, renderUnsupportedContent, ...props }: { content?: Value; alt: string; errorStyle?: React.CSSProperties; renderLoading?(): React.ReactNode; style?: React.CSSProperties; className?: string; forcePreview?: boolean; onReady?(): void; renderUnsupportedContent?(): React.ReactNode }) {
-  const fallback = () => <MediaError style={errorStyle} />;
-  if (forcePreview && content?.image_preview_url) return <Image src={content.image_preview_url} alt={alt} renderError={fallback} {...props} />;
-  if (content?.type === 'video' && content.video_url) return <Video src={content.video_url} muted autoPlay loop playsInline renderError={fallback} {...props} />;
-  if (content?.type === 'audio' && content.audio_url) return <Audio src={content.audio_url} controls renderError={fallback} {...props} />;
-  const src = content?.image_url || content?.image_preview_url;
-  if (src) return <Image src={src} alt={alt} renderError={fallback} {...props} />;
-  return renderUnsupportedContent ? <>{renderUnsupportedContent()}</> : fallback();
+import { Image, Audio, Video } from 'src/ui/ui-kit/MediaFallback';
+
+export const MediaError = ({
+  image = '🖼',
+  src,
+  style,
+}: {
+  image?: string;
+  src?: string | null;
+  style?: React.CSSProperties;
+}) => (
+  <div
+    title="Content failed to load"
+    data-src={src}
+    style={{
+      width: '100%',
+      aspectRatio: '1',
+      borderRadius: 8,
+      backgroundImage: 'linear-gradient(180deg, #faecff 0%, #cbdaff 100%)',
+      display: 'grid',
+      placeContent: 'center',
+      marginLeft: 'auto',
+      marginRight: 'auto',
+      fontSize: 32,
+      ...style,
+    }}
+  >
+    <span style={{ userSelect: 'none', lineHeight: 1 }}>{image}</span>
+  </div>
+);
+
+interface MediaContentValue {
+  image_preview_url?: string;
+  image_url?: string | null;
+  audio_url?: string | null;
+  video_url?: string | null;
+  /**
+   * ZPI declares NFT media type as a plain string; values other than
+   * 'video' | 'image' | 'audio' fall through to renderUnsupportedContent
+   */
+  type: string;
+}
+
+export function convertMediaContent(content: {
+  imagePreviewUrl?: string | null;
+  imageUrl?: string | null;
+  audioUrl?: string | null;
+  videoUrl?: string | null;
+  type: string;
+}): MediaContentValue {
+  return {
+    image_preview_url: content.imagePreviewUrl ?? undefined,
+    image_url: content.imageUrl,
+    audio_url: content.audioUrl,
+    video_url: content.videoUrl,
+    type: content.type,
+  };
+}
+
+export function MediaContent({
+  content,
+  alt,
+  style,
+  errorStyle,
+  renderLoading,
+  className,
+  forcePreview,
+  onReady,
+  renderUnsupportedContent,
+}: {
+  content?: MediaContentValue;
+  alt: string;
+  errorStyle?: React.CSSProperties;
+  renderLoading?(): React.ReactNode;
+  style?: React.CSSProperties;
+  className?: string;
+  forcePreview?: boolean;
+  onReady?(): void;
+  renderUnsupportedContent?(): React.ReactNode;
+}) {
+  if (forcePreview && content?.image_preview_url) {
+    return (
+      <Image
+        // safari doesn't emit img onError for empty string src
+        src={content.image_preview_url || 'no-image'}
+        alt={alt}
+        style={style}
+        className={className}
+        renderError={() => <MediaError style={errorStyle} src={content.image_preview_url} />}
+        renderLoading={renderLoading}
+        onReady={onReady}
+      />
+    );
+  }
+  if (content?.type === 'video' && content?.video_url) {
+    return (
+      <Video
+        controls={false}
+        muted={true}
+        autoPlay={true}
+        width="100%"
+        loop={true}
+        playsInline={true}
+        style={style}
+        className={className}
+        renderError={() => <MediaError image="📹" style={errorStyle} src={content.video_url} />}
+        renderLoading={renderLoading}
+        onReady={onReady}
+      >
+        <source src={content.video_url} />
+        Sorry, your browser doesn't support embedded videos.
+      </Video>
+    );
+  }
+  if (content?.type === 'audio' && content?.audio_url) {
+    return (
+      <Audio
+        src={content.audio_url || ''}
+        controls={true}
+        autoPlay={false}
+        style={style}
+        className={className}
+        renderError={() => <MediaError image="🎵" style={errorStyle} src={content.audio_url} />}
+        renderLoading={renderLoading}
+        onReady={onReady}
+      />
+    );
+  }
+  if (content?.image_url || content?.image_preview_url) {
+    const imageSrc = content.image_url || content.image_preview_url || 'no-image';
+    return (
+      <Image
+        // safari doesn't emit img onError for empty string src
+        src={imageSrc}
+        alt={alt}
+        style={style}
+        className={className}
+        renderError={() => <MediaError style={errorStyle} src={imageSrc} />}
+        renderLoading={renderLoading}
+        onReady={onReady}
+      />
+    );
+  }
+  if (renderUnsupportedContent) {
+    return <>{renderUnsupportedContent()}</>;
+  }
+  return <MediaError image="🖼️" style={errorStyle} src={null} />;
 }

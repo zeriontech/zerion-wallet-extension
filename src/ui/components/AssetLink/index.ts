@@ -1,1 +1,1 @@
-export { AssetAnchor, AssetLink } from './AssetLink';
+export { AssetLink, AssetAnchor } from './AssetLink';

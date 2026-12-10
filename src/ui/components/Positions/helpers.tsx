@@ -20,24 +20,26 @@ export const positionTypeToStringMap: Record<PositionType, string> = {
   investment: 'Investment',
 };
 
-export const getPositionBalance = (
-  position: Pick<GroupedFungiblePosition, 'convertedQuantity'>,
-) => new BigNumber(position.convertedQuantity || 0);
+export const getPositionBalance = (position: Pick<GroupedFungiblePosition, 'convertedQuantity'>) =>
+  new BigNumber(position.convertedQuantity || 0);
 
 export function getFullPositionsValue(
   positions?: Pick<GroupedFungiblePosition, 'value' | 'type'>[] | null,
 ) {
-  return positions?.reduce(
-    (total, position) =>
-      total + getPositionValue(position) * (position.type === 'loan' ? -1 : 1),
-    0,
-  ) ?? 0;
+  return (
+    positions?.reduce(
+      (total, position) => total + getPositionValue(position) * (position.type === 'loan' ? -1 : 1),
+      0,
+    ) ?? 0
+  );
 }
 
 export function getGrossPositionsValue(
   positions?: Pick<GroupedFungiblePosition, 'value'>[] | null,
 ) {
-  return positions?.reduce((total, position) => total + Math.abs(getPositionValue(position)), 0) ?? 0;
+  return (
+    positions?.reduce((total, position) => total + Math.abs(getPositionValue(position)), 0) ?? 0
+  );
 }
 
 export function sortPositionsByValue<T extends Pick<GroupedFungiblePosition, 'value'>>(
@@ -62,7 +64,11 @@ export function filterDisplayableApps(apps: AppPortfolio[]): AppPortfolio[] {
         ...group,
         fungiblePositions: group.fungiblePositions.filter(isDisplayablePosition),
       }));
-      return { ...app, groups, value: getFullPositionsValue(groups.flatMap((group) => group.fungiblePositions)) };
+      return {
+        ...app,
+        groups,
+        value: getFullPositionsValue(groups.flatMap((group) => group.fungiblePositions)),
+      };
     })
     .filter((app) => app.groups.some((group) => group.fungiblePositions.length));
 }
@@ -106,10 +112,12 @@ export function addressPositionsToApps(
   const fungiblePositions = positions.map((position) =>
     addressPositionToGroupedPosition(position, chain),
   );
-  return [{
-    app: { id: DEFAULT_APP_ID, name: DEFAULT_APP_NAME, iconUrl: null, url: null },
-    percentageAllocation: 100,
-    value: getFullPositionsValue(fungiblePositions),
-    groups: [{ name: DEFAULT_NAME, fungiblePositions }],
-  }];
+  return [
+    {
+      app: { id: DEFAULT_APP_ID, name: DEFAULT_APP_NAME, iconUrl: null, url: null },
+      percentageAllocation: 100,
+      value: getFullPositionsValue(fungiblePositions),
+      groups: [{ name: DEFAULT_NAME, fungiblePositions }],
+    },
+  ];
 }

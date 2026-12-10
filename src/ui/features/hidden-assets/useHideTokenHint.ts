@@ -7,14 +7,19 @@ export function useHideTokenHint() {
   const client = useQueryClient();
   const { hasSeenHideTokenHint, isReady } = useHiddenFungibleIds();
   const mutation = useMutation({
-    mutationFn: () => walletPort.request('setGlobalPreferences', { preferences: { hasSeenHideTokenHint: true } }),
+    mutationFn: () =>
+      walletPort.request('setGlobalPreferences', { preferences: { hasSeenHideTokenHint: true } }),
     onMutate: async () => {
       await client.cancelQueries({ queryKey: GLOBAL_PREFERENCES_QUERY_KEY });
       const previous = client.getQueryData<GlobalPreferences>(GLOBAL_PREFERENCES_QUERY_KEY);
-      client.setQueryData<GlobalPreferences>(GLOBAL_PREFERENCES_QUERY_KEY, (value) => value ? { ...value, hasSeenHideTokenHint: true } : value);
+      client.setQueryData<GlobalPreferences>(GLOBAL_PREFERENCES_QUERY_KEY, (value) =>
+        value ? { ...value, hasSeenHideTokenHint: true } : value,
+      );
       return { previous };
     },
-    onError: (_error, _variables, context) => { if (context?.previous) client.setQueryData(GLOBAL_PREFERENCES_QUERY_KEY, context.previous); },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) client.setQueryData(GLOBAL_PREFERENCES_QUERY_KEY, context.previous);
+    },
     onSettled: () => client.invalidateQueries({ queryKey: GLOBAL_PREFERENCES_QUERY_KEY }),
   });
   return { hasSeenHideTokenHint, isReady, markSeen: mutation.mutate };

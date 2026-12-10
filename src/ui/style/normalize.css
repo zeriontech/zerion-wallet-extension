@@ -1,1 +1,26 @@
-*,*::before,*::after{box-sizing:border-box}html,body,#root{min-height:100%;margin:0}button,input,textarea,select{font:inherit}img,svg,video{max-width:100%}button,a{touch-action:manipulation}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+img,
+svg,
+video {
+  max-width: 100%;
+}
+button,
+a {
+  touch-action: manipulation;
+}

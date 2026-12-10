@@ -1,1 +1,7 @@
-.badge{border-radius:999px;padding:2px 6px}.badgeContent{display:inline-flex}
+.badge {
+  border-radius: 999px;
+  padding: 2px 6px;
+}
+.badgeContent {
+  display: inline-flex;
+}

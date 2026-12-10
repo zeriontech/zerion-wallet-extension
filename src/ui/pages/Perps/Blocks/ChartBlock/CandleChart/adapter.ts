@@ -36,7 +36,8 @@ _adapters._date.override({
     const fixed = unitMs[unit];
     if (fixed) return time + amount * fixed;
     const date = new Date(time);
-    if (unit === 'month' || unit === 'quarter') date.setMonth(date.getMonth() + amount * (unit === 'quarter' ? 3 : 1));
+    if (unit === 'month' || unit === 'quarter')
+      date.setMonth(date.getMonth() + amount * (unit === 'quarter' ? 3 : 1));
     else date.setFullYear(date.getFullYear() + amount);
     return date.getTime();
   },

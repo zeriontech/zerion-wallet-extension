@@ -1,31 +1,42 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useCurrency } from 'src/modules/currency/useCurrency';
-import type { IncomingTransaction } from 'src/modules/ethereum/types/IncomingTransaction';
-import type { NetworkInfo } from 'src/modules/networks/NetworkInfo';
-import { useTransactionGetSend } from 'src/modules/zerion-api/hooks/useTransactionGetSend';
-import { useHttpClientSource } from 'src/modules/zerion-api/hooks/useHttpClientSource';
-import type { FungiblePosition } from 'src/modules/zerion-api/requests/wallet-get-simple-positions';
-import type { Amount } from 'src/modules/zerion-api/types/Amount';
-import type { NetworkFeeType } from 'src/modules/zerion-api/types/NetworkFeeType';
-import type { TransactionPrepareError } from 'src/modules/zerion-api/types/TransactionPrepareError';
 import { isEthereumAddress } from 'src/shared/isEthereumAddress';
-import type { MultichainTransaction } from 'src/shared/types/MultichainTransaction';
+import { usePreferences } from 'src/ui/features/preferences/usePreferences';
+import { useHttpClientSource } from 'src/modules/zerion-api/hooks/useHttpClientSource';
+import { useTransactionGetSend } from 'src/modules/zerion-api/hooks/useTransactionGetSend';
+import type { FungiblePosition } from 'src/modules/zerion-api/requests/wallet-get-simple-positions';
+import type { NetworkInfo } from 'src/modules/networks/NetworkInfo';
+import type { NetworkFeeType } from 'src/modules/zerion-api/types/NetworkFeeType';
+import type { Amount } from 'src/modules/zerion-api/types/Amount';
+import type { TransactionPrepareError } from 'src/modules/zerion-api/types/TransactionPrepareError';
 import type { Quote2, TransactionEVM, TransactionMultichainBackend } from 'src/shared/types/Quote';
+import type { IncomingTransaction } from 'src/modules/ethereum/types/IncomingTransaction';
+import type { MultichainTransaction } from 'src/shared/types/MultichainTransaction';
 import { valueToHex } from 'src/shared/units/valueToHex';
 import { fungiblePositionToAddressPosition } from 'src/ui/shared/requests/shared/fungiblePositionToAddressPosition';
-import { usePreferences } from 'src/ui/features/preferences/usePreferences';
-import { getSendParams } from './shared/getSendParams';
-import { hexlifyTransactionData } from './shared/hexlifyTransactionData';
-import { isAmountEntered } from './shared/amount';
+import { CLEARED_NETWORK_FEE_OVERRIDES } from 'src/ui/shared/forms/networkFeeConfiguration';
 import { prepareSendData } from './shared/prepareSendData';
-import { resolveNftRequestAmount } from './shared/nftRequestAmount';
-import { selectCurrentSendResponse } from './shared/selectCurrentSendResponse';
+import { isAmountEntered } from './shared/amount';
+import { getSendParams } from './shared/getSendParams';
 import { toLegacySendFormState } from './shared/toLegacySendFormState';
+import { hexlifyTransactionData } from './shared/hexlifyTransactionData';
 import type { SendFormState2 } from './types';
+import { selectCurrentSendResponse } from './shared/selectCurrentSendResponse';
+import { resolveNftRequestAmount } from './shared/nftRequestAmount';
 
 export { selectCurrentSendResponse };
+
+/**
+ * A quote-shaped view of a prepared send. Both the backend and the local prep
+ * paths are normalized to this single shape inside the hook so SendForm2 can
+ * reuse SwapForm2's quote-typed network-fee dialog and helpers with no
+ * special-casing. `transactionSwap` carries the **backend** `TransactionEVM`
+ * (field names `gas`/`maxFee`/`maxPriorityFee`); the client `IncomingTransaction`
+ * conversion happens once, at sign time. `networkFee.amount.value` may be null.
+ */
 export type SendQuote = Pick<Quote2, 'networkFee' | 'transactionSwap'>;
+
 export interface SendTransactionResult {
   network: NetworkInfo | null;
   sendQuote: SendQuote | null;
@@ -33,36 +44,62 @@ export interface SendTransactionResult {
   error: TransactionPrepareError | null;
 }
 
-const hex = (value: string | number | null | undefined) => value == null || value === '' ? null : valueToHex(value);
+const toHex = (value: number | string | null | undefined): string | null => {
+  if (value == null || value === '') {
+    return null;
+  }
+  return valueToHex(value);
+};
 
-function backendEvm(tx: IncomingTransaction): TransactionEVM {
+/**
+ * Adapt the local prep path's client `IncomingTransaction` to the backend
+ * `TransactionEVM` field names (`gasLimit`→`gas`, `maxFeePerGas`→`maxFee`,
+ * `maxPriorityFeePerGas`→`maxPriorityFee`), so the local path is
+ * indistinguishable from the backend path downstream. Numbers are hex-encoded
+ * to match the backend's string-hex convention.
+ */
+function toBackendEvm(tx: IncomingTransaction): TransactionEVM {
   return {
-    type: tx.type == null ? '0x0' : valueToHex(tx.type),
+    type: tx.type != null ? valueToHex(tx.type) : '0x0',
     from: tx.from ?? '',
     to: tx.to ?? '',
-    nonce: tx.nonce == null ? '0x0' : valueToHex(tx.nonce),
-    chainId: tx.chainId == null ? '0x0' : valueToHex(tx.chainId),
-    gas: hex(tx.gasLimit ?? tx.gas) ?? '0x0',
-    gasPrice: hex(tx.gasPrice),
-    maxFee: hex(tx.maxFeePerGas),
-    maxPriorityFee: hex(tx.maxPriorityFeePerGas),
-    value: hex(tx.value) ?? '0x0',
+    nonce: tx.nonce != null ? valueToHex(tx.nonce) : '0x0',
+    chainId: tx.chainId != null ? valueToHex(tx.chainId) : '0x0',
+    gas: toHex(tx.gasLimit ?? tx.gas) ?? '0x0',
+    gasPrice: toHex(tx.gasPrice),
+    maxFee: toHex(tx.maxFeePerGas),
+    maxPriorityFee: toHex(tx.maxPriorityFeePerGas),
+    value: toHex(tx.value) ?? '0x0',
     data: typeof tx.data === 'string' ? tx.data : '0x',
     customData: null,
   };
 }
 
-function backendTransaction(tx: MultichainTransaction<IncomingTransaction>): TransactionMultichainBackend {
-  return tx.evm ? { evm: backendEvm(tx.evm), solana: null } : { evm: null, solana: tx.solana ?? null };
+function toBackendTransaction(tx: MultichainTransaction): TransactionMultichainBackend {
+  if (tx.evm) {
+    return { evm: toBackendEvm(tx.evm), solana: null };
+  }
+  return { evm: null, solana: tx.solana ?? null };
 }
 
-function quoteFee(value: NetworkFeeType | null, currency: string): SendQuote['networkFee'] {
-  return value ? {
-    free: value.free,
-    gasUsed: value.gasUsed ?? null,
-    amount: value.amount ? { ...value.amount, currency } : null,
-    fungible: value.fungible,
-  } : null;
+/**
+ * Build `sendQuote.networkFee` from a backend/local `NetworkFeeType` by
+ * injecting the active `currency` into `.amount` so it satisfies `Amount`.
+ * `value` is preserved (may be null — SendDetails recomputes fiat locally).
+ */
+function toQuoteNetworkFee(
+  networkFee: NetworkFeeType | null,
+  currency: string,
+): SendQuote['networkFee'] {
+  if (!networkFee) {
+    return null;
+  }
+  return {
+    free: networkFee.free,
+    gasUsed: networkFee.gasUsed ?? null,
+    amount: networkFee.amount ? { ...networkFee.amount, currency } : null,
+    fungible: networkFee.fungible,
+  };
 }
 
 export function useSendTransaction({
@@ -89,25 +126,167 @@ export function useSendTransaction({
   const { currency } = useCurrency();
   const source = useHttpClientSource();
   const { preferences } = usePreferences();
-  const nftMode = Boolean(formState.nftId);
-  const amount = nftMode ? resolveNftRequestAmount(formState.nftAmount, nftAmountEditable) : resolvedInputAmount;
-  const data = preferences?.configurableTransactionData && formState.data && isEthereumAddress(address) && !nftMode ? hexlifyTransactionData(formState.data) : undefined;
-  const params = useMemo(() => getSendParams({ currency, chain: formState.inputChain, from: address, to: formState.to ?? '', assetId: formState.nftId ?? formState.inputFungibleId ?? '', amount, isNftMode: nftMode, position, data }), [address, amount, currency, data, formState.inputChain, formState.inputFungibleId, formState.nftId, formState.to, nftMode, position]);
-  const validAmount = nftMode ? amount != null : Boolean(params.max || isAmountEntered(amount));
-  const ready = Boolean(address && formState.inputChain && formState.to && params.assetId && validAmount && !exceedsBalance && network);
+
+  const isNftMode = Boolean(formState.nftId);
+
+  // Custom transaction data — gated behind the Developer Tools "Custom Data"
+  // toggle, EVM senders only, and token mode only (the field isn't rendered for
+  // NFT sends, so a leftover value must never be attached invisibly). Stored raw
+  // (as typed) in the URL form state so the editor round-trips; hexlified here
+  // at the backend boundary so the API (and the local prep path) always receive
+  // a valid hex string. Fed to the backend `get-send` `data` param and injected
+  // into the local prep path so both send routes carry it identically.
+  const customData = useMemo(() => {
+    if (
+      !preferences?.configurableTransactionData ||
+      !isEthereumAddress(address) ||
+      isNftMode ||
+      !formState.data
+    ) {
+      return undefined;
+    }
+    return hexlifyTransactionData(formState.data);
+  }, [preferences?.configurableTransactionData, address, isNftMode, formState.data]);
+
+  const assetId = formState.nftId ?? formState.inputFungibleId;
+
+  const effectiveAmount = isNftMode
+    ? resolveNftRequestAmount(formState.nftAmount, nftAmountEditable)
+    : resolvedInputAmount;
+
+  const sendParams = useMemo(
+    () =>
+      getSendParams({
+        currency,
+        chain: formState.inputChain,
+        from: address,
+        to: formState.to ?? '',
+        assetId: assetId ?? '',
+        amount: effectiveAmount ?? null,
+        isNftMode,
+        position,
+        data: customData,
+      }),
+    [
+      currency,
+      formState.inputChain,
+      address,
+      formState.to,
+      assetId,
+      effectiveAmount,
+      isNftMode,
+      position,
+      customData,
+    ],
+  );
+
+  // Token mode prepares a send for any entered amount, including `0`; NFT mode
+  // requires a positive integer, which `resolveNftRequestAmount` already enforces.
+  const amountGatePasses = isNftMode
+    ? effectiveAmount != null
+    : Boolean(sendParams.max) || isAmountEntered(effectiveAmount);
+
+  const baseGatesPass = Boolean(
+    address &&
+    formState.inputChain &&
+    formState.to &&
+    assetId &&
+    amountGatePasses &&
+    !exceedsBalance &&
+    network,
+  );
+
   const useBackend = Boolean(network?.flags.supportsSending);
-  const backend = useTransactionGetSend(params, { source }, { enabled: enabledParam && ready && useBackend, suspense: false });
-  const addressPosition = useMemo(() => position ? fungiblePositionToAddressPosition(position) : null, [position]);
-  const legacy = useMemo(() => ({ ...toLegacySendFormState(formState, resolvedInputAmount), data, nonce: undefined, networkFeeSpeed: undefined, maxPriorityFee: undefined, maxFee: undefined, gasPrice: undefined, gasLimit: undefined }), [data, formState, resolvedInputAmount]);
-  const localEnabled = enabledParam && ready && !useBackend && Boolean(addressPosition);
-  const local = useQuery({ enabled: localEnabled, queryKey: ['prepareSendData/SendForm2', address, addressPosition, legacy], queryFn: () => prepareSendData(address, addressPosition, legacy), staleTime: 20000, retry: 1 });
-  const response = selectCurrentSendResponse(backend.data, backend.isPreviousData);
-  const result = useMemo<SendTransactionResult | undefined>(() => {
-    if (amountEditPending || !ready) return undefined;
-    if (useBackend) return response ? { network, sendQuote: { transactionSwap: response.transactionSend, networkFee: quoteFee(response.networkFee, currency) }, inputAmount: response.inputAmount, error: response.error } : undefined;
-    if (!local.data) return undefined;
-    return { network: local.data.network, sendQuote: { transactionSwap: local.data.transaction ? backendTransaction(local.data.transaction) : null, networkFee: quoteFee(local.data.networkFee, currency) }, inputAmount: null, error: null };
-  }, [amountEditPending, currency, local.data, network, ready, response, useBackend]);
-  const backendEnabled = enabledParam && ready && useBackend;
-  return { data: result, isLoading: amountEditPending || (useBackend ? backendEnabled && backend.isLoading : localEnabled && local.isLoading), isFetching: useBackend ? backend.isFetching : local.isFetching };
+
+  const backendQuery = useTransactionGetSend(
+    sendParams,
+    { source },
+    {
+      enabled: enabledParam && baseGatesPass && useBackend,
+      suspense: false,
+    },
+  );
+
+  // Local fallback path — only fires when the network exists and does NOT
+  // support backend-based sending. Mirrors the prior hook behavior.
+  const addressPosition = useMemo(
+    () => (position ? fungiblePositionToAddressPosition(position) : null),
+    [position],
+  );
+
+  // Gas overrides are applied at sign time (via applyConfiguration), not in the
+  // prep query — strip them here so the local path stays gas-unapplied and
+  // matches the backend path's shape. `data` is replaced with the gated,
+  // hexlified value so the local `prepareSendData` merge stays consistent with
+  // the backend param (and never carries a raw, non-hex string).
+  const legacyFormState = useMemo(() => {
+    const base = toLegacySendFormState(formState, resolvedInputAmount);
+    return {
+      ...base,
+      ...CLEARED_NETWORK_FEE_OVERRIDES,
+      nonce: undefined,
+      data: sendParams.data,
+    };
+  }, [formState, resolvedInputAmount, sendParams.data]);
+
+  const localEnabled = enabledParam && baseGatesPass && !useBackend && Boolean(addressPosition);
+
+  const localQuery = useQuery({
+    enabled: localEnabled,
+    suspense: false,
+    queryKey: ['prepareSendData/SendForm2', address, addressPosition, legacyFormState],
+    queryFn: () => prepareSendData(address, addressPosition, legacyFormState),
+    staleTime: 20000,
+    retry: 1,
+  });
+
+  const backendResponse = selectCurrentSendResponse(backendQuery.data, backendQuery.isPreviousData);
+
+  const data = useMemo<SendTransactionResult | undefined>(() => {
+    if (amountEditPending || !baseGatesPass) return undefined;
+    if (useBackend) {
+      if (!backendResponse) return undefined;
+      const { transactionSend, networkFee, inputAmount, error } = backendResponse;
+      return {
+        network,
+        sendQuote: {
+          transactionSwap: transactionSend,
+          networkFee: toQuoteNetworkFee(networkFee, currency),
+        },
+        inputAmount,
+        error,
+      };
+    }
+    if (!localQuery.data) return undefined;
+    const local = localQuery.data;
+    return {
+      network: local.network,
+      sendQuote: {
+        transactionSwap: local.transaction ? toBackendTransaction(local.transaction) : null,
+        networkFee: toQuoteNetworkFee(local.networkFee, currency),
+      },
+      inputAmount: null,
+      error: null,
+    };
+  }, [
+    amountEditPending,
+    baseGatesPass,
+    useBackend,
+    backendResponse,
+    localQuery.data,
+    network,
+    currency,
+  ]);
+
+  const backendEnabled = enabledParam && baseGatesPass && useBackend;
+
+  return {
+    data,
+    isLoading:
+      amountEditPending ||
+      (useBackend
+        ? backendEnabled && backendQuery.isLoading
+        : localEnabled && localQuery.isLoading),
+    isFetching: useBackend ? backendQuery.isFetching : localQuery.isFetching,
+  };
 }

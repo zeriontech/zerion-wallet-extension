@@ -1,1 +1,28 @@
-.label{position:relative;display:block}.input{position:absolute;opacity:0}.decoration,.circle{display:block;width:20px;height:20px;border:1px solid var(--neutral-500);border-radius:50%}.input:checked+.decoration{border:6px solid var(--primary)}.cardDecoration{position:relative}.checkedCircle{display:none}.input:checked+.cardDecoration .checkedCircle{display:block}
+.label {
+  position: relative;
+  display: block;
+}
+.input {
+  position: absolute;
+  opacity: 0;
+}
+.decoration,
+.circle {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--neutral-500);
+  border-radius: 50%;
+}
+.input:checked + .decoration {
+  border: 6px solid var(--primary);
+}
+.cardDecoration {
+  position: relative;
+}
+.checkedCircle {
+  display: none;
+}
+.input:checked + .cardDecoration .checkedCircle {
+  display: block;
+}

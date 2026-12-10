@@ -1,3 +1,11 @@
-.headerContainer { position: sticky; top: 0; }
-.header { display: flex; align-items: center; }
-.defaultHeader { justify-content: space-between; }
+.headerContainer {
+  position: sticky;
+  top: 0;
+}
+.header {
+  display: flex;
+  align-items: center;
+}
+.defaultHeader {
+  justify-content: space-between;
+}

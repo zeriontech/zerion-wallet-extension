@@ -1,6 +1,19 @@
-import { useEffect, useState } from 'react';
+import { debounce } from 'moderndash';
+import { useEffect, useRef, useState } from 'react';
+
 export function useStaleTime(value: unknown, staleTime: number) {
   const [isStale, setIsStale] = useState(false);
-  useEffect(() => { setIsStale(false); const timer = setTimeout(() => setIsStale(true), staleTime); return () => clearTimeout(timer); }, [value, staleTime]);
+
+  const debouncedRef = useRef<() => void>();
+  if (!debouncedRef.current) {
+    debouncedRef.current = debounce(() => {
+      setIsStale(true);
+    }, staleTime);
+  }
+
+  useEffect(() => {
+    setIsStale(false);
+    debouncedRef.current?.();
+  }, [value]);
   return { isStale };
 }

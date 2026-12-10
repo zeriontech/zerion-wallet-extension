@@ -1,7 +1,14 @@
 import React from 'react';
 import type { BlockchainType } from 'src/shared/wallet/classifiers';
 
-export function NetworkBalance({ value, standard = 'evm', selectedChain, dappChain, onChange, showAllNetworksOption = true }: {
+export function NetworkBalance({
+  value,
+  standard = 'evm',
+  selectedChain,
+  dappChain,
+  onChange,
+  showAllNetworksOption = true,
+}: {
   value: React.ReactNode | null;
   standard?: BlockchainType;
   selectedChain: string | null;
@@ -10,5 +17,15 @@ export function NetworkBalance({ value, standard = 'evm', selectedChain, dappCha
   showAllNetworksOption?: boolean;
 }) {
   const chain = selectedChain || dappChain;
-  return <header data-standard={standard}><button disabled={standard === 'solana'} onClick={() => showAllNetworksOption && onChange(null)}>{chain || 'All Networks'}</button>{value}</header>;
+  return (
+    <header data-standard={standard}>
+      <button
+        disabled={standard === 'solana'}
+        onClick={() => showAllNetworksOption && onChange(null)}
+      >
+        {chain || 'All Networks'}
+      </button>
+      {value}
+    </header>
+  );
 }

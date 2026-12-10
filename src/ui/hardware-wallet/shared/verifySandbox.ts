@@ -6,6 +6,8 @@ export async function verifySandbox() {
   try {
     port.initialize();
     await port.request('uiGetCurrentWallet', undefined);
-  } catch { return null; }
+  } catch {
+    return null;
+  }
   throw new Error('Ledger code is not sandboxed!');
 }

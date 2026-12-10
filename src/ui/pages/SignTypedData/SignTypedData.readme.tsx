@@ -14,7 +14,11 @@ export const readme = {
   name: 'SignTypedData',
   description: null,
   component: () => (
-    <MemoryRouter initialEntries={[`/signTypedData?${new URLSearchParams({ origin: 'https://app.zerion.io', windowId: '0', typedDataRaw: data })}`]}>
+    <MemoryRouter
+      initialEntries={[
+        `/signTypedData?${new URLSearchParams({ origin: 'https://app.zerion.io', windowId: '0', typedDataRaw: data })}`,
+      ]}
+    >
       <SignTypedData />
     </MemoryRouter>
   ),

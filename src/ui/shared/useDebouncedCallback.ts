@@ -1,8 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
+import { debounce } from 'moderndash';
+
 export function useDebouncedCallback<T, K>(callback: (...args: T[]) => K, delay: number) {
-  const callbackRef = useRef(callback);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-  callbackRef.current = callback;
-  useEffect(() => () => clearTimeout(timer.current), []);
-  return (...args: T[]) => { clearTimeout(timer.current); timer.current = setTimeout(() => callbackRef.current(...args), delay); };
+  const debouncedCallback = useMemo(() => debounce(callback, delay), [callback, delay]);
+  useEffect(() => {
+    return debouncedCallback.cancel;
+  }, [debouncedCallback.cancel]);
+  return debouncedCallback;
 }

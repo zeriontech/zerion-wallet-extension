@@ -1,2 +1,10 @@
 import type { BlockchainType } from 'src/shared/wallet/classifiers';
-export const getEcosystemLabel = (ecosystem: BlockchainType): string => ecosystem === 'evm' ? 'Ethereum' : 'Solana';
+
+export function getEcosystemLabel(ecosystem: BlockchainType): string {
+  switch (ecosystem) {
+    case 'solana':
+      return 'Solana';
+    case 'evm':
+      return 'Ethereum';
+  }
+}

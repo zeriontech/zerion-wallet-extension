@@ -12,8 +12,8 @@ function hasPremium(meta: WalletMeta, address: string | undefined) {
   const membership = meta.membership.premium;
   return Boolean(
     membership &&
-      (membership.plan !== 'Restricted' ||
-        (address !== undefined && normalizeAddress(meta.address) === address)),
+    (membership.plan !== 'Restricted' ||
+      (address !== undefined && normalizeAddress(meta.address) === address)),
   );
 }
 
@@ -26,9 +26,10 @@ function useStatus(addresses: string[], normalizedAddress?: string) {
     staleTime: 600_000,
   });
   const isPremium = useMemo(
-    () => ((walletsMetaQuery.data ?? []) as WalletMeta[]).some((meta) =>
-      hasPremium(meta, normalizedAddress),
-    ),
+    () =>
+      ((walletsMetaQuery.data ?? []) as WalletMeta[]).some((meta) =>
+        hasPremium(meta, normalizedAddress),
+      ),
     [normalizedAddress, walletsMetaQuery.data],
   );
   return { isPremium, walletsMetaQuery };

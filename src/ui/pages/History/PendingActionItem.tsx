@@ -9,13 +9,29 @@ export function isPendingAction(value: object): value is PendingAction {
 function pendingLabel(item: PendingAction, nowMs: number) {
   if (item.status === 'pending') return 'Pending';
   if (item.availableAt == null) return 'Not ready yet';
-  return item.availableAt > nowMs ? `Ready to sign ${dayjs(item.availableAt).from(nowMs)}` : 'Ready to sign';
+  return item.availableAt > nowMs
+    ? `Ready to sign ${dayjs(item.availableAt).from(nowMs)}`
+    : 'Ready to sign';
 }
 
 export function PendingStatusLine({ item, nowMs }: { item: PendingAction; nowMs: number }) {
   return <span>{pendingLabel(item, nowMs)}</span>;
 }
 
-export function PendingActionItem({ item, nowMs, actions }: { item: PendingAction; nowMs: number; actions?: React.ReactNode }) {
-  return <div data-action-id={item.id}><strong>{item.type.displayValue}</strong><PendingStatusLine item={item} nowMs={nowMs} />{actions}</div>;
+export function PendingActionItem({
+  item,
+  nowMs,
+  actions,
+}: {
+  item: PendingAction;
+  nowMs: number;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <div data-action-id={item.id}>
+      <strong>{item.type.displayValue}</strong>
+      <PendingStatusLine item={item} nowMs={nowMs} />
+      {actions}
+    </div>
+  );
 }

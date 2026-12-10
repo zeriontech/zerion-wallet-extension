@@ -31,8 +31,12 @@ function Step({
         <NavigationTitle title={null} documentTitle={title} />
         <VStack gap={32} className={styles.onboardingStep}>
           <VStack gap={0}>
-            <UIText kind="headline/h3" color="var(--neutral-800)">Welcome to</UIText>
-            <UIText kind="headline/hero" className={styles.gradientText}>{title}</UIText>
+            <UIText kind="headline/h3" color="var(--neutral-800)">
+              Welcome to
+            </UIText>
+            <UIText kind="headline/hero" className={styles.gradientText}>
+              {title}
+            </UIText>
           </VStack>
           <img
             alt=""
@@ -46,7 +50,9 @@ function Step({
         </VStack>
       </PageColumn>
       <PageStickyFooter>
-        <Button kind="primary" as={Link} to={next}>{button}</Button>
+        <Button kind="primary" as={Link} to={next}>
+          {button}
+        </Button>
         <PageBottom />
       </PageStickyFooter>
     </>
@@ -54,19 +60,49 @@ function Step({
 }
 
 const steps = [
-  ['', 'Rewards', 'Unlock exclusive rewards by completing quests using Zerion Wallet', 'rewards', '/xp-drop/onboarding/quests', 'Continue'],
-  ['/quests', 'Quests', 'Each quest brings you closer to more XP and higher Levels', 'quests', '/xp-drop/onboarding/new-home-for-dna', 'Continue'],
-  ['/new-home-for-dna', 'New Home for DNA', 'All DNA on the wallet will be merged, stats combined and moved to the Zero Network', 'dna', '/xp-drop/onboarding/levels', 'Continue'],
-  ['/levels', 'Levels', 'Higher levels unlock unique quests, perks and rewards', 'levels', '/xp-drop/onboarding/scoring', 'Check Your Level'],
+  [
+    '',
+    'Rewards',
+    'Unlock exclusive rewards by completing quests using Zerion Wallet',
+    'rewards',
+    '/xp-drop/onboarding/quests',
+    'Continue',
+  ],
+  [
+    '/quests',
+    'Quests',
+    'Each quest brings you closer to more XP and higher Levels',
+    'quests',
+    '/xp-drop/onboarding/new-home-for-dna',
+    'Continue',
+  ],
+  [
+    '/new-home-for-dna',
+    'New Home for DNA',
+    'All DNA on the wallet will be merged, stats combined and moved to the Zero Network',
+    'dna',
+    '/xp-drop/onboarding/levels',
+    'Continue',
+  ],
+  [
+    '/levels',
+    'Levels',
+    'Higher levels unlock unique quests, perks and rewards',
+    'levels',
+    '/xp-drop/onboarding/scoring',
+    'Check Your Level',
+  ],
 ] as const;
 
 export function XpDropOnboarding() {
   return (
     <Routes>
       {steps.map(([path, title, text, image, next, button]) => (
-        <Route key={path} path={path || '/'} element={
-          <Step title={title} text={text} image={image} next={next} button={button} />
-        } />
+        <Route
+          key={path}
+          path={path || '/'}
+          element={<Step title={title} text={text} image={image} next={next} button={button} />}
+        />
       ))}
       <Route path="/scoring" element={<XpDropScoring />} />
     </Routes>

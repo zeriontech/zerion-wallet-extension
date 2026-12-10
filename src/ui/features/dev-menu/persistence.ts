@@ -1,7 +1,25 @@
 import type { DevMenuState } from './store-types';
-const KEY = 'dev-menu-overrides';
+
+const STORAGE_KEY = 'dev-menu-overrides';
+
 export function retrieve(): Partial<DevMenuState> | null {
-  try { const value = JSON.parse(localStorage.getItem(KEY) ?? 'null'); return value && typeof value === 'object' ? value : null; }
-  catch { return null; }
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      return parsed as Partial<DevMenuState>;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
-export function save(state: DevMenuState) { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { return; } }
+
+export function save(state: DevMenuState) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // ignore
+  }
+}

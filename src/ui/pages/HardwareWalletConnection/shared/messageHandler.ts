@@ -4,8 +4,8 @@ import { isRpcResponse, isRpcResult } from 'src/shared/custom-rpc';
 
 class MessageHandler {
   emitter = createNanoEvents<{
-    message: (value: unknown) => void;
-    postMessage: (request: RpcRequest) => void;
+    message: (msg: unknown) => void;
+    postMessage: (msg: RpcRequest) => void;
   }>();
 
   constructor() {
@@ -20,14 +20,21 @@ class MessageHandler {
     window.removeEventListener('message', this.handleMessage);
   }
 
-  request<T>(request: RpcRequest, destination: Window): Promise<T> {
-    destination.postMessage(request, '*');
-    return new Promise<T>((resolve, reject) => {
-      const unsubscribe = this.emitter.on('message', (response) => {
-        if (!isRpcResponse(response) || response.id !== request.id) return;
-        unsubscribe();
-        if (isRpcResult<T>(response)) resolve(response.result);
-        else reject(response.error);
+  request<T>(request: RpcRequest, contentWindow: Window): Promise<T> {
+    const { id } = request;
+    contentWindow.postMessage(request, '*');
+    return new Promise((resolve, reject) => {
+      const unlisten = this.emitter.on('message', (msg) => {
+        if (isRpcResponse(msg)) {
+          if (id === msg.id) {
+            if (isRpcResult(msg)) {
+              resolve(msg.result as T);
+            } else {
+              reject(msg.error);
+            }
+            unlisten();
+          }
+        }
       });
     });
   }

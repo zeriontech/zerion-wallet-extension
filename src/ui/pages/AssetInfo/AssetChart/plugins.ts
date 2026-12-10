@@ -9,7 +9,12 @@ export function drawDotPlugin({ getTheme }: { getTheme: () => Theme }): Plugin<'
     id: 'drawDot',
     afterDraw(chart) {
       const active = chart.getActiveElements()[0];
-      if (!active || !chart.ctx || ('raw' in active.element && (active.element.raw as ParsedAssetChartPoint)?.extra)) return;
+      if (
+        !active ||
+        !chart.ctx ||
+        ('raw' in active.element && (active.element.raw as ParsedAssetChartPoint)?.extra)
+      )
+        return;
       const { x, y } = active.element.tooltipPosition(false);
       const ctx = chart.ctx;
       ctx.save();
@@ -67,8 +72,12 @@ export function drawCapPointPlugin({ getTheme }: { getTheme: () => Theme }): Plu
       if (!point || !marker) return;
       const rising = (points?.at(0)?.y || 0) <= (points?.at(-1)?.y || 0);
       const color = rising
-        ? isLight(getTheme()) ? '#1fc260' : '#31b566'
-        : isLight(getTheme()) ? '#ff4a4a' : '#ff5c5c';
+        ? isLight(getTheme())
+          ? '#1fc260'
+          : '#31b566'
+        : isLight(getTheme())
+          ? '#ff4a4a'
+          : '#ff5c5c';
       marker.style.setProperty('--pulse-color', color);
       marker.style.setProperty('--pulse-x', `${point.x}px`);
       marker.style.setProperty('--pulse-y', `${point.y}px`);

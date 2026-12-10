@@ -1,1 +1,10 @@
-.backButton,.cardsLeft,.cardsRight,.heading,.noReferralActivity,.panel,.referralCode,.titleContainer { box-sizing: border-box; }
+.backButton,
+.cardsLeft,
+.cardsRight,
+.heading,
+.noReferralActivity,
+.panel,
+.referralCode,
+.titleContainer {
+  box-sizing: border-box;
+}

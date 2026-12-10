@@ -1,11 +1,11 @@
-import ky from 'ky';
 import { debounce } from 'moderndash';
+import ky from 'ky';
 import { PROXY_URL } from 'src/env/config';
 import type { ConfigPlugin } from '../ConfigPlugin';
 import { registerPromise } from '../pluginSystem';
 import type { RemoteConfig } from '../types';
 
-const defaults: RemoteConfig = {
+const defaultConfig: RemoteConfig = {
   extension_wallet_name_flags: {},
   extension_uninstall_link: '',
   extension_loyalty_enabled: true,
@@ -13,45 +13,74 @@ const defaults: RemoteConfig = {
   zerion_fee_learn_more_link: '',
   fee_comparison_config: [],
   premium_page_feedback_link: '',
-  quotes_refetch_interval: 20_000,
-  tx_polling_preferences: { interval_ms: 1_000, max_attempts: 60 },
-  swap_form_balance_pulling_params: { interval_ms: 1_000, max_attempts: 10 },
+  quotes_refetch_interval: 20000,
+  tx_polling_preferences: {
+    interval_ms: 1000,
+    max_attempts: 60,
+  },
+  swap_form_balance_pulling_params: {
+    interval_ms: 1000,
+    max_attempts: 10,
+  },
 };
 
-const keys = Object.keys(defaults) as (keyof RemoteConfig)[];
+const knownKeys = Object.keys(defaultConfig) as (keyof RemoteConfig)[];
 
-export async function fetchRemoteConfig<Key extends keyof RemoteConfig>(selected: Key[]) {
-  const search = new URLSearchParams(selected.map((key) => ['key', key]));
+export async function fetchRemoteConfig<T extends keyof RemoteConfig>(keys: T[]) {
+  const params = new URLSearchParams(keys.map((key) => ['key', key]));
   return ky
-    .get(new URL(`remote-config?${search}`, PROXY_URL), { timeout: 30_000, retry: 2 })
-    .json<Pick<RemoteConfig, Key>>();
+    .get(new URL(`remote-config?${params.toString()}`, PROXY_URL), {
+      timeout: 30000,
+      retry: 2,
+    })
+    .json<Pick<RemoteConfig, T>>();
 }
 
-let current: Partial<RemoteConfig> | undefined;
-let resolveReady: (() => void) | undefined;
+let remoteConfig: RemoteConfig | undefined;
 
-function hasKnownValue(value: Partial<RemoteConfig> | undefined) {
-  return Boolean(value && keys.some((key) => key in value));
+let markReady: (() => void) | undefined;
+
+function isEmptyConfig(maybeConfig: Partial<RemoteConfig>) {
+  if (!maybeConfig) {
+    return true;
+  }
+  for (const knownKey of knownKeys) {
+    if (knownKey in maybeConfig) {
+      return false;
+    }
+  }
+  return true;
 }
+
+const REFRESH_RATE = 1000 * 60 * 5;
 
 export const firebase: ConfigPlugin & { refresh(): void } = {
   onRegister() {
-    registerPromise(
-      'firebaseRemoteConfig',
-      new Promise<void>((resolve) => {
-        resolveReady = resolve;
-      }),
-    );
+    const promise = new Promise<void>((resolve) => {
+      markReady = resolve;
+    });
+    registerPromise('firebaseRemoteConfig', promise);
   },
+
   initialize() {
-    void fetchRemoteConfig(keys).then((value) => {
-      current = value;
-      resolveReady?.();
+    fetchRemoteConfig(knownKeys).then((config) => {
+      remoteConfig = config;
+      markReady?.();
     });
   },
-  refresh: debounce(() => firebase.initialize(), 300_000),
+
+  refresh: debounce(() => firebase.initialize(), REFRESH_RATE),
+
   get(key: keyof RemoteConfig) {
+    /**
+     * As a side effect of this getter, we refetch the config value.
+     * The refresh() method is designed to be make actual fetch
+     * no more than once every {REFRESH_RATE}, so it's ok to call it every time inside this getter
+     * By doing this, we make the remoteConfig "eventually up-to-date"
+     */
     firebase.refresh();
-    return { value: (hasKnownValue(current) ? current : defaults)[key] };
+    const config = remoteConfig && !isEmptyConfig(remoteConfig) ? remoteConfig : defaultConfig;
+    const value = config[key];
+    return { value };
   },
 };

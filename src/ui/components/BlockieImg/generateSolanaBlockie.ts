@@ -1,38 +1,54 @@
-function stringSeed(value: string) {
-  let result = 0;
-  for (const character of value) result = ((result << 5) - result + character.charCodeAt(0)) | 0;
-  return result;
-}
-
 export function generateSolanaBlockie(address: string, size: number): HTMLCanvasElement {
-  const pixelRatio = window.devicePixelRatio;
+  const blocksCount = 8;
+  const scale = (size / blocksCount) * window.devicePixelRatio;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size * pixelRatio;
-  const context = canvas.getContext('2d')!;
-  context.scale((size / 8) * pixelRatio, (size / 8) * pixelRatio);
-  let seed = stringSeed(address);
-  const random = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed & 0xffffff) / 0x1000000;
-  };
-  const colors = [80, 70, 60, 90].map(
-    (saturation, index) => `hsl(${Math.floor(random() * 360)}, ${saturation}%, ${60 - index * 10 + (index === 3 ? 40 : 0)}%)`,
-  );
-  context.fillStyle = colors[Math.floor(random() * colors.length)];
-  context.fillRect(0, 0, 8, 8);
-  const foreground = colors[Math.floor(random() * colors.length)];
-  for (let x = 0; x < 8; x++) {
-    for (let y = 0; y < 8; y++) {
-      if (random() > 0.5) {
-        context.fillStyle = foreground;
-        context.beginPath();
-        context.arc(x + 0.5, y + 0.5, 0.4, 0, Math.PI * 2);
-        context.fill();
+  canvas.width = canvas.height = size * window.devicePixelRatio;
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(scale, scale);
+
+  function hashCode(str: string): number {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      hash = (hash << 5) - hash + str.charCodeAt(i);
+      hash |= 0;
+    }
+    return hash;
+  }
+
+  function pseudoRandom(seed: string): () => number {
+    let value = hashCode(seed);
+    return function () {
+      value = (value * 16807) % 2147483647;
+      return (value & 0xffffff) / 0x1000000;
+    };
+  }
+
+  const rand = pseudoRandom(address);
+  const colors = [
+    `hsl(${Math.floor(rand() * 360)}, 80%, 60%)`,
+    `hsl(${Math.floor(rand() * 360)}, 70%, 50%)`,
+    `hsl(${Math.floor(rand() * 360)}, 60%, 40%)`,
+    `hsl(${Math.floor(rand() * 360)}, 90%, 70%)`,
+  ];
+  const bgColor = colors[Math.floor(rand() * colors.length)];
+  const fgColor = colors[Math.floor(rand() * colors.length)];
+
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, blocksCount, blocksCount);
+
+  for (let x = 0; x < blocksCount; x++) {
+    for (let y = 0; y < blocksCount; y++) {
+      if (rand() > 0.5) {
+        ctx.fillStyle = fgColor;
+        ctx.beginPath();
+        ctx.arc(x + 0.5, y + 0.5, 0.4, 0, Math.PI * 2);
+        ctx.fill();
       } else {
-        context.fillStyle = `rgba(255, 255, 255, ${random() * 0.3 + 0.2})`;
-        context.fillRect(x, y, 1, 1);
+        ctx.fillStyle = `rgba(255, 255, 255, ${rand() * 0.3 + 0.2})`;
+        ctx.fillRect(x, y, 1, 1);
       }
     }
   }
+
   return canvas;
 }

@@ -1,4 +1,55 @@
-import { sendRpcRequest } from '../../../../shared/custom-rpc/rpc-request';
+import { createChain } from 'src/modules/networks/Chain';
+import { sendRpcRequest } from 'src/shared/custom-rpc/rpc-request';
+import { Networks } from 'src/modules/networks/Networks';
+import type { NetworkInfo } from 'src/modules/networks/NetworkInfo';
+import type { ZerionApiClient } from 'src/modules/zerion-api/zerion-api-bare';
 import type { ChainGasPrice } from './types';
-export async function fetchGasPriceFromNode(network: any): Promise<ChainGasPrice> { const url = network.rpcUrlInternal || network.publicRpcUrl || network.rpcUrls?.[0]; if (!url) throw new Error(`RPC URL is missing from network config for ${network.id}`); const { result } = await sendRpcRequest<string>(url, { method: 'eth_gasPrice', params: null }); const classic = Number(result), value = { classic, eip1559: null, optimistic: null, eta: null }; return { average: value, fast: value }; }
-export async function fetchGasPrice({ network, source, apiClient }: { network: any; source: 'testnet' | 'mainnet'; apiClient: any }) { try { const response = await apiClient.getGasPrices({ chain: network.id }, { source }); if (!response.data) throw new Error('unable to get gas prices from api'); return response.data; } catch { return fetchGasPriceFromNode(network); } }
+
+export async function fetchGasPriceFromNode(network: NetworkInfo): Promise<ChainGasPrice> {
+  const url = Networks.getNetworkRpcUrlInternal(network);
+  if (!url) {
+    throw new Error(`RPC URL is missing from network config for ${network.id}`);
+  }
+
+  const { result } = await sendRpcRequest<string>(url, {
+    method: 'eth_gasPrice',
+    params: null,
+  });
+  const gasPrice = Number(result);
+  return {
+    average: {
+      classic: gasPrice,
+      eip1559: null,
+      optimistic: null,
+      eta: null,
+    },
+    fast: {
+      classic: gasPrice,
+      eip1559: null,
+      optimistic: null,
+      eta: null,
+    },
+  };
+}
+
+export async function fetchGasPrice({
+  network,
+  source,
+  apiClient,
+}: {
+  network: NetworkInfo;
+  source: 'testnet' | 'mainnet';
+  apiClient: ZerionApiClient;
+}) {
+  try {
+    const response = await apiClient.getGasPrices({ chain: createChain(network.id) }, { source });
+    const chainGasPrices = response.data;
+    if (chainGasPrices) {
+      return chainGasPrices;
+    } else {
+      throw new Error('unable to get gas prices from api');
+    }
+  } catch {
+    return fetchGasPriceFromNode(network);
+  }
+}

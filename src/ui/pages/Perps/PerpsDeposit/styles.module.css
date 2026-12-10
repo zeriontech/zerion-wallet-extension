@@ -1,13 +1,52 @@
-.root { min-height: 100%; }
-.formContainer { display: grid; gap: 8px; }
-.inputCard, .outputCard { padding: 16px; border-radius: 12px; background: var(--neutral-100); }
-.outputCard { display: flex; align-items: center; gap: 8px; }
-.outputIconWrapper { position: relative; }
-.outputIcon { width: 32px; height: 32px; }
-.outputChainBadge { position: absolute; right: -4px; bottom: -4px; }
-.disclosure { text-align: center; }
-.absoluteFooter { position: sticky; bottom: 0; }
-.errorBox { color: var(--negative-500); }
-.skeleton, .skeletonCircle, .skeletonButton { background: var(--neutral-200); }
-.skeletonCircle { border-radius: 50%; }
-.skeletonButton { min-height: 48px; border-radius: 12px; }
+.root {
+  min-height: 100%;
+}
+.formContainer {
+  display: grid;
+  gap: 8px;
+}
+.inputCard,
+.outputCard {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--neutral-100);
+}
+.outputCard {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.outputIconWrapper {
+  position: relative;
+}
+.outputIcon {
+  width: 32px;
+  height: 32px;
+}
+.outputChainBadge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+}
+.disclosure {
+  text-align: center;
+}
+.absoluteFooter {
+  position: sticky;
+  bottom: 0;
+}
+.errorBox {
+  color: var(--negative-500);
+}
+.skeleton,
+.skeletonCircle,
+.skeletonButton {
+  background: var(--neutral-200);
+}
+.skeletonCircle {
+  border-radius: 50%;
+}
+.skeletonButton {
+  min-height: 48px;
+  border-radius: 12px;
+}

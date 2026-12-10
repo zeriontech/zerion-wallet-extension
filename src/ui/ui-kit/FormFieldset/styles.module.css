@@ -1,1 +1,14 @@
-.container{margin:0;padding:12px;border:1px solid var(--neutral-300);border-radius:12px}.unstyled{margin:0;padding:0;border:0}.hoverable:hover{border-color:var(--neutral-500)}
+.container {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--neutral-300);
+  border-radius: 12px;
+}
+.unstyled {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.hoverable:hover {
+  border-color: var(--neutral-500);
+}

@@ -1,4 +1,17 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { emitter } from '../../events';
-export function ProgrammaticNavigationHelper() { const navigate = useNavigate(); useEffect(() => emitter.on('navigationRequest', ({ pathname }: { pathname: string }) => navigate(pathname)), [navigate]); return null; }
+
+/**
+ * TODO: migrate to {const router = createBrowserRouter(...) + <RouterProvider router={router} />}:
+ * https://reactrouter.com/en/main/upgrading/v6-data
+ */
+export function ProgrammaticNavigationHelper() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    return emitter.on('navigationRequest', ({ pathname }) => {
+      navigate({ pathname });
+    });
+  }, [navigate]);
+  return null;
+}

@@ -1,41 +1,92 @@
 import { Networks } from 'src/modules/networks/Networks';
 import type { NetworkInfo } from 'src/modules/networks/NetworkInfo';
+import type { BlockchainType } from 'src/shared/wallet/classifiers';
 import { isEthereumAddress } from 'src/shared/isEthereumAddress';
 import { isSolanaAddress } from 'src/modules/solana/shared';
-import type { BlockchainType } from 'src/shared/wallet/classifiers';
 
-const networkKind = (network: NetworkInfo | null | undefined): BlockchainType | null => {
-  try { return network ? Networks.getEcosystem(network) : null; } catch { return null; }
-};
-const addressKind = (address: string | null | undefined): BlockchainType | null =>
-  address ? (isEthereumAddress(address) ? 'evm' : isSolanaAddress(address) ? 'solana' : null) : null;
+function tryGetEcosystem(network: NetworkInfo | null | undefined): BlockchainType | null {
+  if (!network) return null;
+  try {
+    return Networks.getEcosystem(network);
+  } catch {
+    return null;
+  }
+}
+
+function tryGetAddressEcosystem(address: string | null | undefined): BlockchainType | null {
+  if (!address) return null;
+  if (isEthereumAddress(address)) return 'evm';
+  if (isSolanaAddress(address)) return 'solana';
+  return null;
+}
 
 export interface CrossEcosystemState {
+  /** True only when both ecosystems are positively classified and differ. */
   isCrossEcosystem: boolean;
+  /**
+   * True only inside a Cross-ecosystem swap, when `to` is set, classifiable,
+   * and its ecosystem differs from the output network's ecosystem.
+   */
   receiverEcosystemMismatch: boolean;
+  /**
+   * Output network's ecosystem when known (whether or not cross-ecosystem).
+   * Useful for warning copy and quote-gating logic.
+   */
   outputEcosystem: BlockchainType | null;
 }
 
-export function getCrossEcosystemState({ inputNetwork, outputNetwork, to }: {
+/**
+ * Pure helper that classifies the form's ecosystem state.
+ *
+ * Fails open: when either side can't be classified (unknown network /
+ * unrecognized address), the form behaves as if same-ecosystem — no special
+ * gating, no mismatch warning. The backend remains the final authority.
+ */
+export function getCrossEcosystemState({
+  inputNetwork,
+  outputNetwork,
+  to,
+}: {
   inputNetwork: NetworkInfo | null | undefined;
   outputNetwork: NetworkInfo | null | undefined;
   to: string | null | undefined;
 }): CrossEcosystemState {
-  const input = networkKind(inputNetwork);
-  const outputEcosystem = networkKind(outputNetwork);
-  const isCrossEcosystem = input != null && outputEcosystem != null && input !== outputEcosystem;
-  const receiver = addressKind(to);
-  return {
-    isCrossEcosystem,
-    outputEcosystem,
-    receiverEcosystemMismatch: Boolean(isCrossEcosystem && receiver && receiver !== outputEcosystem),
-  };
+  const inputEcosystem = tryGetEcosystem(inputNetwork);
+  const outputEcosystem = tryGetEcosystem(outputNetwork);
+
+  const isCrossEcosystem =
+    inputEcosystem != null && outputEcosystem != null && inputEcosystem !== outputEcosystem;
+
+  let receiverEcosystemMismatch = false;
+  if (isCrossEcosystem && to && outputEcosystem) {
+    const toEcosystem = tryGetAddressEcosystem(to);
+    if (toEcosystem != null && toEcosystem !== outputEcosystem) {
+      receiverEcosystemMismatch = true;
+    }
+  }
+
+  return { isCrossEcosystem, receiverEcosystemMismatch, outputEcosystem };
 }
 
-export function isReceiverReadyForQuote({ isCrossEcosystem, outputEcosystem, to }: {
+/**
+ * Whether the cross-ecosystem `to` is usable for a quote request.
+ *
+ * Inside a Cross-ecosystem swap, `to` must be both present and classifiable
+ * as the output ecosystem. Unknown classifications block quote fetching
+ * (treated like a mismatch for gating), even though they don't surface a
+ * mismatch warning.
+ */
+export function isReceiverReadyForQuote({
+  isCrossEcosystem,
+  outputEcosystem,
+  to,
+}: {
   isCrossEcosystem: boolean;
   outputEcosystem: BlockchainType | null;
   to: string | null | undefined;
 }): boolean {
-  return !isCrossEcosystem || Boolean(to && addressKind(to) === outputEcosystem);
+  if (!isCrossEcosystem) return true;
+  if (!to) return false;
+  const toEcosystem = tryGetAddressEcosystem(to);
+  return toEcosystem != null && toEcosystem === outputEcosystem;
 }

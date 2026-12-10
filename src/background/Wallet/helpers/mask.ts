@@ -1,19 +1,30 @@
 import { produce } from 'immer';
+import type { WalletGroup } from '../model/types';
 import type { BareWallet } from '../model/BareWallet';
 import type { ExternallyOwnedAccount } from '../model/AccountContainer';
-import type { WalletGroup } from '../model/types';
 
-export function maskWallet<T extends ExternallyOwnedAccount | BareWallet>(wallet: T): T {
-  return produce(wallet, (copy) => {
-    if ('privateKey' in copy) {
-      copy.privateKey = '<privateKey>';
-      if (copy.mnemonic) copy.mnemonic.phrase = '<phrase>';
+function maskMnemonic(mnemonic: BareWallet['mnemonic']): BareWallet['mnemonic'] {
+  return mnemonic ? { phrase: '<phrase>', path: mnemonic.path } : null;
+}
+
+/** TODO: rename to "removeSensitiveValues"? or something better? */
+export function maskWallet<T extends ExternallyOwnedAccount | BareWallet>(wallet: T) {
+  return produce(wallet, (draft) => {
+    if ('privateKey' in draft) {
+      draft.privateKey = '<privateKey>';
+      draft.mnemonic = maskMnemonic(draft.mnemonic);
     }
   });
 }
+
 export function maskWalletGroup(group: WalletGroup) {
-  return produce(group, (copy) => {
-    copy.walletContainer.wallets = copy.walletContainer.wallets.map(maskWallet);
+  return produce(group, (draft) => {
+    draft.walletContainer.wallets = draft.walletContainer.wallets.map((wallet) =>
+      maskWallet(wallet),
+    );
   });
 }
-export function maskWalletGroups(groups: WalletGroup[]) { return groups.map(maskWalletGroup); }
+
+export function maskWalletGroups(groups: WalletGroup[]): WalletGroup[] {
+  return groups.map((group) => maskWalletGroup(group));
+}

@@ -1,2 +1,19 @@
-export type SidepanelMessageRequest = { type: 'open' | 'close'; windowId: number | null };
-export function isSidepanelMessageRequest(value: unknown): value is SidepanelMessageRequest { const item = value as SidepanelMessageRequest; return Boolean(item && (item.type === 'open' || item.type === 'close') && 'windowId' in item); }
+import { isObj } from '../isObj';
+
+interface IsSidepanelOpenRequest {
+  method: 'is-sidepanel-open';
+  params: { windowId: number | null };
+}
+
+interface CloseSidepanelRequest {
+  method: 'close-sidepanel';
+  params: { windowId: number | null };
+}
+
+export type SidepanelMessageRequest = {
+  payload: IsSidepanelOpenRequest | CloseSidepanelRequest;
+};
+
+export function isSidepanelMessageRequest(x: unknown): x is SidepanelMessageRequest {
+  return isObj(x) && isObj(x.payload) && 'method' in x.payload;
+}

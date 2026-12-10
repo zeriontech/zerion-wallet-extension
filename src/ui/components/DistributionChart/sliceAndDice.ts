@@ -10,19 +10,34 @@ export function buildDistributionItems(
   const items = raw.filter(({ value }) => value > 0);
   const total = items.reduce((sum, { value }) => sum + value, 0);
   if (!total) return [];
-  const visible = items.filter(({ value }) => value / total >= othersThreshold).sort((a, b) => b.value - a.value);
+  const visible = items
+    .filter(({ value }) => value / total >= othersThreshold)
+    .sort((a, b) => b.value - a.value);
   const hidden = items.filter(({ value }) => value / total < othersThreshold);
-  if (hidden.length) visible.push({ id: '__others__', label: 'Others', value: hidden.reduce((sum, item) => sum + item.value, 0), isOthers: true });
+  if (hidden.length)
+    visible.push({
+      id: '__others__',
+      label: 'Others',
+      value: hidden.reduce((sum, item) => sum + item.value, 0),
+      isOthers: true,
+    });
   return visible;
 }
 
 function aspect(areas: number[], side: number) {
   const sum = areas.reduce((a, b) => a + b, 0);
   if (!sum) return Infinity;
-  return Math.max((side ** 2 * Math.max(...areas)) / sum ** 2, sum ** 2 / (side ** 2 * Math.min(...areas)));
+  return Math.max(
+    (side ** 2 * Math.max(...areas)) / sum ** 2,
+    sum ** 2 / (side ** 2 * Math.min(...areas)),
+  );
 }
 
-export function computeTiles(items: DistributionItem[], width: number, height: number): DistributionTile[] {
+export function computeTiles(
+  items: DistributionItem[],
+  width: number,
+  height: number,
+): DistributionTile[] {
   const total = items.reduce((sum, item) => sum + item.value, 0);
   if (total <= 0 || width <= 0 || height <= 0) return [];
   const pending = items.map((item) => ({ item, area: (item.value / total) * width * height }));
@@ -55,7 +70,11 @@ export function computeTiles(items: DistributionItem[], width: number, height: n
   while (pending.length) {
     const next = pending[0];
     const areas = row.map(({ area }) => area);
-    if (!row.length || aspect([...areas, next.area], Math.min(box.w, box.h)) <= aspect(areas, Math.min(box.w, box.h))) row.push(pending.shift()!);
+    if (
+      !row.length ||
+      aspect([...areas, next.area], Math.min(box.w, box.h)) <= aspect(areas, Math.min(box.w, box.h))
+    )
+      row.push(pending.shift()!);
     else place();
   }
   place();

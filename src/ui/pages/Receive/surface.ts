@@ -1,9 +1,26 @@
 import type { CSSProperties } from 'react';
 import { useStore } from 'src/shared/store/useStore';
 import { Theme, themeStore } from 'src/ui/features/appearance';
-import { QUEST_BACKGROUND_COLOR, QUEST_GRADIENT_OPACITY, QUEST_PATTERN_OPACITY } from 'src/ui/shared/questBackground';
+import {
+  QUEST_BACKGROUND_COLOR,
+  QUEST_GRADIENT_OPACITY,
+  QUEST_PATTERN_OPACITY,
+} from 'src/ui/shared/questBackground';
 
-const values = {
+/**
+ * The frosted-glass rows and the tinted background need two different alpha
+ * ramps rather than one: on light the glass lifts toward white, on dark it
+ * settles into a white haze, and a single value can't do both. None of the
+ * theme's own custom properties covers that, so the pairs are declared here.
+ *
+ * The web app resolves the same pairs in CSS, because its `useTheme()` settles
+ * in an effect and a dialog opened in dark mode would paint one light frame
+ * first. Here `themeStore` is populated synchronously at module load, so
+ * reading it during render is already correct on the first paint — and a CSS
+ * media query wouldn't work anyway, since the dark class name is hashed by the
+ * CSS-modules pipeline and can't be named from another stylesheet.
+ */
+const SURFACE_VARIABLES = {
   [Theme.light]: {
     '--quest-background-color': QUEST_BACKGROUND_COLOR.light,
     '--quest-gradient-opacity': QUEST_GRADIENT_OPACITY.light,
@@ -24,6 +41,8 @@ const values = {
   },
 } as Record<Theme, CSSProperties>;
 
+/** Applied once, on the element that wraps both the tint and the content. */
 export function useReceiveSurfaceVariables() {
-  return values[useStore(themeStore).theme];
+  const { theme } = useStore(themeStore);
+  return SURFACE_VARIABLES[theme];
 }

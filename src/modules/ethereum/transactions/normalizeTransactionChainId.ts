@@ -1,3 +1,6 @@
-import { normalizeChainId } from '../../../shared/normalizeChainId';
+import { normalizeChainId } from 'src/shared/normalizeChainId';
 import type { IncomingTransaction } from '../types/IncomingTransaction';
-export const normalizeTransactionChainId = (transaction: IncomingTransaction) => transaction.chainId ? normalizeChainId(transaction.chainId) : null;
+
+export function normalizeTransactionChainId(transaction: IncomingTransaction) {
+  return transaction.chainId ? normalizeChainId(transaction.chainId) : null;
+}

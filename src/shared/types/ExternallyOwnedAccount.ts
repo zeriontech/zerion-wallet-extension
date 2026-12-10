@@ -1,1 +1,1 @@
-export type { ExternallyOwnedAccount } from '../../background/Wallet/model/AccountContainer';
+export type { ExternallyOwnedAccount } from 'src/background/Wallet/model/AccountContainer';

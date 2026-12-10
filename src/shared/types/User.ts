@@ -1,3 +1,14 @@
-export type Passkey = { id: string; publicKey: string };
-export interface User { id: string; passwordHash?: string; passkey?: Passkey }
-export interface PublicUser { id: string; hasPassword?: boolean; hasPasskey?: boolean }
+export type Passkey = {
+  encryptedPassword: string;
+  salt: string;
+  id: string;
+};
+export interface User {
+  id: string;
+  salt: string;
+  passkey?: Passkey | null;
+}
+
+export interface PublicUser {
+  id: User['id'];
+}

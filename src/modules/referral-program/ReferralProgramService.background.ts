@@ -1,77 +1,84 @@
 import { ethers } from 'ethers';
 import { emitter } from 'src/background/events';
-import { INTERNAL_ORIGIN, INTERNAL_SYMBOL_CONTEXT } from 'src/background/constants';
-import { ZerionAPI } from 'src/modules/zerion-api/zerion-api.background';
-import { isSolanaAddress } from 'src/modules/solana/shared';
-import { getError } from 'src/shared/errors/getError';
-import { invariant } from 'src/shared/invariant';
-import { isEthereumAddress } from 'src/shared/isEthereumAddress';
-import { normalizeAddress } from 'src/shared/normalizeAddress';
+import { isSignerContainer } from 'src/shared/types/validators';
 import type { Wallet } from 'src/shared/types/Wallet';
 import type { WalletContainer } from 'src/shared/types/WalletContainer';
-import { isSignerContainer } from 'src/shared/types/validators';
+import { invariant } from 'src/shared/invariant';
+import { ZerionAPI } from 'src/modules/zerion-api/zerion-api.background';
+import { normalizeAddress } from 'src/shared/normalizeAddress';
+import { INTERNAL_ORIGIN, INTERNAL_SYMBOL_CONTEXT } from 'src/background/constants';
+import { getError } from 'src/shared/errors/getError';
+import { isSolanaAddress } from 'src/modules/solana/shared';
+import { isEthereumAddress } from 'src/shared/isEthereumAddress';
 import { getReferralSignerAddresses } from './getReferralSignerAddresses';
-import {
-  readSavedReferrerData,
-  saveReferrerData,
-} from './storage';
+import { readSavedReferrerData, saveReferrerData } from './storage';
 
-interface ReferrerData {
-  referralCode: string;
-  [key: string]: unknown;
-}
-
-interface ReferralApi {
-  checkReferral(input: { referralCode: string }): Promise<{ data: ReferrerData }>;
-  referWallet(input: {
-    address: string;
-    referralCode: string;
-    signature: string;
-  }): Promise<unknown>;
+interface Options {
+  getWallet: () => Wallet;
 }
 
 class ReferralProgramService {
-  private getWallet: (() => Wallet) | null = null;
+  private options: Options | null = null;
 
-  initialize(options: { getWallet: () => Wallet }) {
-    this.getWallet = options.getWallet;
-    emitter.on('walletCreated', ({ walletContainer }) => {
-      void this.applyReferralCodeToWallet({ walletContainer });
-    });
+  initialize(options: Options) {
+    this.options = options;
+
+    // TODO: Add extra referral code logic:
+    //
+    // 1. When importing multiple wallets, if there's no referral code saved locally,
+    // check if any of the imported wallets have a referral code.
+    // Use the code that appears in the majority of the imported wallets.
+    //
+    // 2. When importing a single wallet, if it has a referral code and
+    // there's no code already saved locally, save its referral code.
+
+    emitter.on('walletCreated', this.applyReferralCodeToWallet.bind(this));
   }
 
-  async signReferralMessage(input: { address: string; referralCode: string }) {
-    invariant(this.getWallet, "Options aren't expected to become null");
-    const wallet = this.getWallet();
-    const address = normalizeAddress(input.address);
-    const message = `${address} -> ${input.referralCode}`;
-    try {
+  async signReferralMessage({ address, referralCode }: { address: string; referralCode: string }) {
+    invariant(this.options, "Options aren't expected to become null");
+
+    const walletFacade = this.options.getWallet();
+
+    const normalizedAddress = normalizeAddress(address);
+    const message = `${normalizedAddress} -> ${referralCode}`;
+
+    /**
+     * Calls appropriate `walletFacade` method based on whether
+     * signer is an ethereum or a solana address
+     */
+    async function signHelper({ address, message }: { address: string; message: string }) {
+      const CLIENT_SCOPE = 'Referral Program';
       if (isSolanaAddress(address)) {
-        const result = await wallet.solana_signMessageWithAddress({
+        const { signatureSerialized } = await walletFacade.solana_signMessageWithAddress({
           params: {
             signerAddress: address,
             messageHex: ethers.hexlify(ethers.toUtf8Bytes(message)),
             initiator: INTERNAL_ORIGIN,
-            clientScope: 'Referral Program',
+            clientScope: CLIENT_SCOPE,
           },
           context: { origin: INTERNAL_ORIGIN },
         });
-        return result.signatureSerialized;
-      }
-      if (isEthereumAddress(address)) {
-        return await wallet.signMessage({
+        return signatureSerialized;
+      } else if (isEthereumAddress(address)) {
+        return walletFacade.signMessage({
           params: {
             signerAddress: address,
             message,
             messageContextParams: {
               initiator: INTERNAL_ORIGIN,
-              clientScope: 'Referral Program',
+              clientScope: CLIENT_SCOPE,
             },
           },
           context: { origin: INTERNAL_ORIGIN },
         });
+      } else {
+        throw new Error(`Unexpected address types: ${address}`);
       }
-      throw new Error(`Unexpected address types: ${address}`);
+    }
+    try {
+      const signature = await signHelper({ address, message });
+      return signature;
     } catch (error) {
       emitter.emit('globalError', {
         name: 'signing_error',
@@ -81,14 +88,22 @@ class ReferralProgramService {
     }
   }
 
-  async signAndSendReferWalletMessage(input: {
+  async signAndSendReferWalletMessage({
+    address,
+    referralCode,
+  }: {
     address: string;
     referralCode: string;
   }) {
-    const signature = await this.signReferralMessage(input);
+    const signature = await this.signReferralMessage({
+      address,
+      referralCode,
+    });
+
     try {
-      return (ZerionAPI as typeof ZerionAPI & ReferralApi).referWallet({
-        ...input,
+      return ZerionAPI.referWallet({
+        address,
+        referralCode,
         signature,
       });
     } catch (error) {
@@ -100,38 +115,53 @@ class ReferralProgramService {
     }
   }
 
-  async applyReferralCodeToAllWallets(input: {
+  async applyReferralCodeToAllWallets({
+    referralCode,
+    eligibleAddresses,
+  }: {
     referralCode: string;
     eligibleAddresses: string[];
   }) {
-    invariant(this.getWallet, "Options aren't expected to become null");
-    const response = await (ZerionAPI as typeof ZerionAPI & ReferralApi).checkReferral({
-      referralCode: input.referralCode,
+    invariant(this.options, "Options aren't expected to become null");
+    const walletFacade = this.options.getWallet();
+
+    const checkReferralResponse = await ZerionAPI.checkReferral({
+      referralCode,
     });
-    const groups = await this.getWallet().uiGetWalletGroups({
+    const checkedReferrer = checkReferralResponse.data;
+    const walletGroups = await walletFacade.uiGetWalletGroups({
       context: INTERNAL_SYMBOL_CONTEXT,
     });
-    const eligible = new Set(input.eligibleAddresses.map(normalizeAddress));
-    const addresses = getReferralSignerAddresses(groups).filter((address) =>
+
+    const eligible = new Set(eligibleAddresses.map(normalizeAddress));
+    const ownedEligibleAddresses = getReferralSignerAddresses(walletGroups).filter((address) =>
       eligible.has(normalizeAddress(address)),
     );
+
     await Promise.allSettled(
-      addresses.map((address) =>
-        this.signAndSendReferWalletMessage({ address, referralCode: input.referralCode }),
+      ownedEligibleAddresses.map((address) =>
+        this.signAndSendReferWalletMessage({ address, referralCode }),
       ),
     );
-    await saveReferrerData(response.data);
-    return response.data;
+
+    await saveReferrerData(checkedReferrer);
+
+    return checkedReferrer;
   }
 
-  async applyReferralCodeToWallet(input: { walletContainer: WalletContainer }) {
-    const referrer = await readSavedReferrerData();
-    if (!isSignerContainer(input.walletContainer) || !referrer?.referralCode) return;
+  async applyReferralCodeToWallet({ walletContainer }: { walletContainer: WalletContainer }) {
+    const currentReferrer = await readSavedReferrerData();
+    const referralCode = currentReferrer?.referralCode;
+
+    if (!isSignerContainer(walletContainer) || !referralCode) {
+      return;
+    }
+
     await Promise.allSettled(
-      input.walletContainer.wallets.map(({ address }) =>
+      walletContainer.wallets.map((wallet) =>
         this.signAndSendReferWalletMessage({
-          address,
-          referralCode: referrer.referralCode,
+          address: wallet.address,
+          referralCode,
         }),
       ),
     );

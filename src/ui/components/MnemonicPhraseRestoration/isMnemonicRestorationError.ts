@@ -1,3 +1,5 @@
 import { getError } from 'src/shared/errors/getErrorBase';
 
-export const isMnemonicRestorationError = (error: unknown) => getError(error).name === 'OperationError';
+export function isMnemonicRestorationError(err: unknown): boolean {
+  return getError(err).name === 'OperationError';
+}

@@ -2,23 +2,23 @@ import type { SendFormState2 } from '../types';
 import type { SendFormState } from './SendFormState';
 
 export function toLegacySendFormState(
-  state: SendFormState2,
+  s: SendFormState2,
   resolvedInputAmount: string | null,
 ): SendFormState {
   return {
-    type: state.nftId ? 'nft' : 'token',
-    to: state.to,
-    tokenChain: state.inputChain,
-    tokenAssetCode: state.inputFungibleId,
+    type: s.nftId ? 'nft' : 'token',
+    to: s.to,
+    tokenChain: s.inputChain,
+    tokenAssetCode: s.inputFungibleId,
     tokenValue: resolvedInputAmount ?? undefined,
-    nftId: state.nftId,
-    nftAmount: state.nftAmount ?? '',
-    data: state.data,
-    gasLimit: state.gasLimit,
-    networkFeeSpeed: state.networkFeeSpeed,
-    maxFee: state.maxFee,
-    maxPriorityFee: state.maxPriorityFee,
-    gasPrice: state.gasPrice,
-    nonce: state.nonce,
+    nftId: s.nftId,
+    nftAmount: s.nftAmount ?? '',
+    data: s.data,
+    gasLimit: s.gasLimit,
+    networkFeeSpeed: s.networkFeeSpeed,
+    maxFee: s.maxFee,
+    maxPriorityFee: s.maxPriorityFee,
+    gasPrice: s.gasPrice,
+    nonce: s.nonce,
   };
 }

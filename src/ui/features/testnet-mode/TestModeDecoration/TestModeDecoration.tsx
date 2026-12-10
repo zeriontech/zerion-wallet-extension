@@ -25,7 +25,7 @@ function Decoration() {
   const sidepanel = urlContext.windowType === 'sidepanel';
   const visible = !dialogWindow || enabled;
   useBodyStyle(useMemo(() => ({ ['--technical-panel-bottom-height' as string]: '40px' }), []));
-  useBodyStyle(useMemo(() => visible ? { paddingBottom: '36px' } : {}, [visible]));
+  useBodyStyle(useMemo(() => (visible ? { paddingBottom: '36px' } : {}), [visible]));
   if (!visible) return null;
   const setEnabled = (on: boolean) => setPreferences({ testnetMode: { on } });
   return (
@@ -33,27 +33,31 @@ function Decoration() {
       {!dialogWindow && !shortcutsDisabled && preferences?.testnetMode ? (
         <KeyboardShortcut combination="t" onKeyDown={() => setEnabled(!enabled)} />
       ) : null}
-      <div style={{
-        pointerEvents: 'none',
-        position: 'fixed',
-        width: 'var(--body-width)',
-        maxWidth: 'var(--body-max-width)',
-        inset: '0 auto 0 auto',
-        zIndex: 'var(--over-layout-index)',
-        display: 'grid',
-        alignItems: 'end',
-        padding: enabled ? (sidepanel ? 4 : '4px 4px 2px') : 0,
-        borderRadius: 'var(--sidepanel-border-radius)',
-        background: enabled
-          ? 'linear-gradient(45deg, cyan, #003aff, #ff00e4, #00ffbc)'
-          : undefined,
-      }}>
-        <div style={{
-          pointerEvents: 'auto',
-          backgroundColor: enabled ? 'var(--primary-200)' : 'var(--neutral-100)',
-          border: '2px solid var(--neutral-300)',
-          padding: 4,
-        }}>
+      <div
+        style={{
+          pointerEvents: 'none',
+          position: 'fixed',
+          width: 'var(--body-width)',
+          maxWidth: 'var(--body-max-width)',
+          inset: '0 auto 0 auto',
+          zIndex: 'var(--over-layout-index)',
+          display: 'grid',
+          alignItems: 'end',
+          padding: enabled ? (sidepanel ? 4 : '4px 4px 2px') : 0,
+          borderRadius: 'var(--sidepanel-border-radius)',
+          background: enabled
+            ? 'linear-gradient(45deg, cyan, #003aff, #ff00e4, #00ffbc)'
+            : undefined,
+        }}
+      >
+        <div
+          style={{
+            pointerEvents: 'auto',
+            backgroundColor: enabled ? 'var(--primary-200)' : 'var(--neutral-100)',
+            border: '2px solid var(--neutral-300)',
+            padding: 4,
+          }}
+        >
           <HStack gap={8} justifyContent="center" alignItems="center">
             <UIText kind="small/accent" color="var(--primary)" as="label" htmlFor={checkboxId}>
               {dialogWindow ? 'Testnets' : 'Testnet Mode'}
@@ -66,7 +70,10 @@ function Decoration() {
               />
             ) : null}
             {!dialogWindow ? (
-              <UnstyledButton title="What is Testnet Mode?" onClick={() => help.current?.showModal()}>
+              <UnstyledButton
+                title="What is Testnet Mode?"
+                onClick={() => help.current?.showModal()}
+              >
                 ?
               </UnstyledButton>
             ) : null}
@@ -81,10 +88,12 @@ function Decoration() {
         />
         <Spacer height={16} />
         <UIText kind="small/regular">
-          Testnet Mode allows you to access test networks. To disable the Testnet Mode switch, go
-          to <TextLink to="/settings/developer-tools" onClick={() => help.current?.close()}>
+          Testnet Mode allows you to access test networks. To disable the Testnet Mode switch, go to{' '}
+          <TextLink to="/settings/developer-tools" onClick={() => help.current?.close()}>
             Settings → Developer Tools
-          </TextLink>, or <UnstyledButton onClick={() => setPreferences({ testnetMode: null })}>
+          </TextLink>
+          , or{' '}
+          <UnstyledButton onClick={() => setPreferences({ testnetMode: null })}>
             Disable it now completely.
           </UnstyledButton>
         </UIText>

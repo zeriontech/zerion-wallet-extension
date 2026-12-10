@@ -1,13 +1,75 @@
 import EventEmitter from 'events';
-import type { IJsonRpcConnection, JsonRpcPayload, JsonRpcResult } from '@walletconnect/jsonrpc-utils';
+import type {
+  IJsonRpcConnection,
+  JsonRpcPayload,
+  JsonRpcResult,
+} from '@walletconnect/jsonrpc-utils';
 import { isJsonRpcError, isJsonRpcResponse } from '@walletconnect/jsonrpc-utils';
-import { formatJsonRpcRequestPatched } from '../../shared/custom-rpc/formatJsonRpcRequestPatched';
+import type { ExtractChannelMethods, RPCApi } from 'src/ui/shared/channels.types';
+import type { Wallet } from 'src/shared/types/Wallet';
+import { formatJsonRpcRequestPatched } from 'src/shared/custom-rpc/formatJsonRpcRequestPatched';
+
 export class Connection extends EventEmitter implements IJsonRpcConnection {
-  public events = new EventEmitter(); connected = false; connecting = false;
-  constructor(public broadcastChannel: BroadcastChannel) { super(); broadcastChannel.addEventListener('message', (message) => { const data = message.data; if (data?.type === 'ethereumEvent' || data?.type === 'walletEvent') this.emit(data.type, { event: data.event, value: data.value }); else this.emit('payload', data); }); }
-  rpcRequest = (method: string, params: unknown) => this.send(formatJsonRpcRequestPatched(method, params || []));
-  async open() { this.connected = true; }
-  async close() {}
-  send<Result = unknown>(payload: JsonRpcPayload): Promise<Result> { this.broadcastChannel.postMessage(payload); return this.getPromise(payload.id); }
-  getPromise<T>(id: number): Promise<T> { return new Promise((resolve, reject) => { const handler = (event: MessageEvent<JsonRpcResult>) => { if (event.data.id !== id || !isJsonRpcResponse(event.data)) return; this.broadcastChannel.removeEventListener('message', handler); if (isJsonRpcError(event.data)) reject(event.data.error); else resolve(event.data.result as T); }; this.broadcastChannel.addEventListener('message', handler); }); }
+  public events = new EventEmitter();
+
+  broadcastChannel: BroadcastChannel;
+  connected = false;
+  connecting = false;
+
+  constructor(broadcastChannel: BroadcastChannel) {
+    super();
+
+    this.broadcastChannel = broadcastChannel;
+    this.broadcastChannel.addEventListener('message', (event) => {
+      if (event.data?.type === 'ethereumEvent') {
+        this.emit('ethereumEvent', {
+          event: event.data.event,
+          value: event.data.value,
+        });
+      } else if (event.data?.type === 'walletEvent') {
+        this.emit('walletEvent', {
+          event: event.data.event,
+          value: event.data.value,
+        });
+      } else {
+        this.emit('payload', event.data);
+      }
+    });
+  }
+
+  rpcRequest = (async (method: string, params: unknown) => {
+    return this.send(formatJsonRpcRequestPatched(method, params || []));
+  }) as RPCApi<ExtractChannelMethods<Wallet['publicEthereumController']>>['request'];
+
+  async open() {
+    return Promise.resolve().then(() => {
+      this.connected = true;
+    });
+  }
+
+  async close() {
+    return Promise.resolve();
+  }
+
+  send<Result = unknown>(payload: JsonRpcPayload): Promise<Result> {
+    this.broadcastChannel.postMessage(payload);
+    return this.getPromise<Result>(payload.id);
+  }
+
+  getPromise<T>(id: number): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const handler = (event: MessageEvent<JsonRpcResult>) => {
+        const { data } = event;
+        if (data.id === id && isJsonRpcResponse(data)) {
+          if (isJsonRpcError(data)) {
+            reject(data.error);
+          } else {
+            resolve(data.result);
+          }
+          this.broadcastChannel.removeEventListener('message', handler);
+        }
+      };
+      this.broadcastChannel.addEventListener('message', handler);
+    });
+  }
 }

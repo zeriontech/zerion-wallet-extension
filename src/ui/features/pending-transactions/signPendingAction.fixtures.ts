@@ -51,22 +51,26 @@ function makeRow({
     refund: null,
     transaction: null,
     content: {
-      transfers: [{
-        direction: 'out',
-        amount: { currency: 'usd', quantity: '12.5', value: 12.5, usdValue: 12.5 },
-        fungible: null,
-        nft: null,
-      }],
+      transfers: [
+        {
+          direction: 'out',
+          amount: { currency: 'usd', quantity: '12.5', value: 12.5, usdValue: 12.5 },
+          fungible: null,
+          nft: null,
+        },
+      ],
       approvals: null,
     },
-    acts: [{
-      type,
-      label: null,
-      content: null,
-      rate: null,
-      status: '',
-      transaction: { chain, hash, explorerUrl: null },
-    }],
+    acts: [
+      {
+        type,
+        label: null,
+        content: null,
+        rate: null,
+        status: '',
+        transaction: { chain, hash, explorerUrl: null },
+      },
+    ],
     availableAt,
   };
   return normalizePendingList([row], status)[0];

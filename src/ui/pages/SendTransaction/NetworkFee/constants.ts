@@ -5,6 +5,8 @@ export const NETWORK_SPEED_TO_TITLE: Record<NetworkFeeSpeed, string> = {
   average: 'Slow',
   custom: 'Custom',
 };
+
+/** Open point: bashalex/Igor prefer amount-only for Fast; Yura's mock keeps the grey label. */
 export const SHOW_FAST_LEVEL_LABEL = true;
 
 export function getNetworkFeeLevelColor(speed: NetworkFeeSpeed): string {

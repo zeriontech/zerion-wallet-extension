@@ -1,13 +1,27 @@
-import React, { useEffect, useState } from 'react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
 
 export function useRenderDelay(delay: number) {
-  const [ready, setReady] = useState(false);
+  const [render, setRender] = useState(false);
+
   useEffect(() => {
-    const timer = setTimeout(() => setReady(true), delay);
-    return () => clearTimeout(timer);
+    const timerId = setTimeout(() => setRender(true), delay);
+    return () => {
+      clearTimeout(timerId);
+    };
   }, [delay]);
-  return ready;
+  return render;
 }
-export function DelayedRender({ children, delay = 500 }: React.PropsWithChildren<{ delay?: number }>) {
-  return useRenderDelay(delay) ? <>{children}</> : null;
+
+export function DelayedRender({
+  children,
+  delay = 500,
+}: React.PropsWithChildren<{ delay?: number }>) {
+  const render = useRenderDelay(delay);
+
+  if (render) {
+    return children as JSX.Element;
+  } else {
+    return null;
+  }
 }

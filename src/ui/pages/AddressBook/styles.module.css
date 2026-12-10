@@ -1,1 +1,7 @@
-.row { width: 100%; margin-block: 4px; border: 2px solid var(--neutral-200); border-radius: 20px; background: var(--white); }
+.row {
+  width: 100%;
+  margin-block: 4px;
+  border: 2px solid var(--neutral-200);
+  border-radius: 20px;
+  background: var(--white);
+}

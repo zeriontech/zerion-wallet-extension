@@ -1,1 +1,5 @@
-export { SegmentedControlGroup, SegmentedControlRadio, SegmentedControlLink } from './SegmentedControl';
+export {
+  SegmentedControlGroup,
+  SegmentedControlRadio,
+  SegmentedControlLink,
+} from './SegmentedControl';

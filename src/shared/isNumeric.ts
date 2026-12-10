@@ -1,1 +1,3 @@
-export function isNumeric(value: number | string) { return !Array.isArray(value) && value !== '' && !Number.isNaN(Number(value)); }
+export function isNumeric(n: number | string) {
+  return !Number.isNaN(Number(n) - parseFloat(n as string));
+}

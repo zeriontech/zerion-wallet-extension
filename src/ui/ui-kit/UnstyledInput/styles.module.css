@@ -1,1 +1,13 @@
-.input{appearance:none;width:auto;padding:0;border:0;outline:0;background:none;color:inherit;font:inherit}
+.input {
+  display: block;
+  border: none;
+  padding: 0;
+  outline: none;
+  background-color: transparent;
+  font-size: inherit;
+  font-family: inherit;
+  font-weight: inherit;
+  font-style: inherit;
+  line-height: inherit;
+  width: 100%;
+}

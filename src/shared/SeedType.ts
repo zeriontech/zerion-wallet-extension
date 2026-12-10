@@ -1,1 +1,1 @@
-export { SeedType } from '../background/Wallet/model/SeedType';
+export { SeedType } from 'src/background/Wallet/model/SeedType';

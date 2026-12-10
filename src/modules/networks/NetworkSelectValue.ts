@@ -1,1 +1,3 @@
-export enum NetworkSelectValue { All = 'All' }
+export enum NetworkSelectValue {
+  All = 'All',
+}

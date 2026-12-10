@@ -1,17 +1,39 @@
-export const utf8ToUint8Array = (value: string) => new TextEncoder().encode(value);
-export const uint8ArrayToUtf8 = (value: Uint8Array) => new TextDecoder().decode(value);
-export const arrayBufferToUtf8 = (value: ArrayBuffer) => uint8ArrayToUtf8(new Uint8Array(value));
-
-export function base64ToUint8Array(value: string) {
-  return Uint8Array.from(globalThis.atob(value), (char) => char.charCodeAt(0));
+export function utf8ToUint8Array(str: string) {
+  return new TextEncoder().encode(str);
 }
 
-export function uint8ArrayToBase64(value: Uint8Array) {
-  let binary = '';
-  for (const byte of value) binary += String.fromCharCode(byte);
-  return globalThis.btoa(binary);
+export function uint8ArrayToUtf8(array: Uint8Array) {
+  return new TextDecoder().decode(array);
 }
 
-export const arrayBufferToBase64 = (value: ArrayBuffer | Uint8Array) =>
-  uint8ArrayToBase64(value instanceof Uint8Array ? value : new Uint8Array(value));
-export const base64ToArrayBuffer = (value: string) => base64ToUint8Array(value).buffer;
+export function arrayBufferToUtf8(buffer: ArrayBuffer) {
+  const bytes = new Uint8Array(buffer);
+  return uint8ArrayToUtf8(bytes);
+}
+
+export function base64ToUint8Array(base64: string) {
+  const binary = globalThis.atob(base64);
+  const array = new Uint8Array(binary.length);
+  for (let i = 0; i < array.length; i++) {
+    array[i] = binary.charCodeAt(i);
+  }
+  return array;
+}
+
+export function uint8ArrayToBase64(array: Uint8Array) {
+  let str = '';
+  const length = array.byteLength;
+  for (let i = 0; i < length; i++) {
+    str += String.fromCharCode(array[i]);
+  }
+  return globalThis.btoa(str);
+}
+
+export function arrayBufferToBase64(buffer: ArrayBuffer | Uint8Array) {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  return uint8ArrayToBase64(bytes);
+}
+
+export function base64ToArrayBuffer(base64: string) {
+  return base64ToUint8Array(base64).buffer;
+}

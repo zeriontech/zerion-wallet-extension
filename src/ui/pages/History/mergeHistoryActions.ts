@@ -40,7 +40,12 @@ function sameId(a?: string | null, b?: string | null) {
   return a.startsWith('0x') && b.startsWith('0x') ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 
-function superseded(local: MergeRow, indexed: MergeRow[], pending: MergeRow[], unsigned: MergeRow[]) {
+function superseded(
+  local: MergeRow,
+  indexed: MergeRow[],
+  pending: MergeRow[],
+  unsigned: MergeRow[],
+) {
   const allHashes = [...indexed, ...pending, ...unsigned].flatMap((row) =>
     transactions(row).map((transaction) => transaction.hash),
   );
@@ -75,17 +80,24 @@ export function filterPendingRows(
 ): PendingAction[] {
   return rows.filter((row) => {
     if (hiddenIds.has(row.pendingActionId)) return false;
-    if (chain && !transactions(row).some((transaction) => transaction.chain.id === chain)) return false;
+    if (chain && !transactions(row).some((transaction) => transaction.chain.id === chain))
+      return false;
     if (searchQuery && !matchesSearch(searchQuery, row)) return false;
-    return !actionTypes?.length ||
+    return (
+      !actionTypes?.length ||
       actionTypes.includes(row.type.value) ||
-      row.acts.some((act) => actionTypes.includes(act.type.value));
+      row.acts.some((act) => actionTypes.includes(act.type.value))
+    );
   });
 }
 
 function loadedHash(row: MergeRow, loaded: MergeRow[]) {
-  const hashes = loaded.flatMap((item) => transactions(item).map((transaction) => transaction.hash));
-  return transactions(row).some((transaction) => hashes.some((hash) => sameId(hash, transaction.hash)));
+  const hashes = loaded.flatMap((item) =>
+    transactions(item).map((transaction) => transaction.hash),
+  );
+  return transactions(row).some((transaction) =>
+    hashes.some((hash) => sameId(hash, transaction.hash)),
+  );
 }
 
 function timestamp<L extends LocalHistoryRow>(entry: PendingListEntry<L>) {
@@ -93,7 +105,9 @@ function timestamp<L extends LocalHistoryRow>(entry: PendingListEntry<L>) {
 }
 
 function entryKey<L extends LocalHistoryRow>(entry: PendingListEntry<L>) {
-  return entry.kind === 'local' ? `local:${entry.action.id}` : `remote:${entry.item.pendingActionId}`;
+  return entry.kind === 'local'
+    ? `local:${entry.action.id}`
+    : `remote:${entry.item.pendingActionId}`;
 }
 
 function sortEntries<L extends LocalHistoryRow>(entries: PendingListEntry<L>[]) {
@@ -130,7 +144,7 @@ export function mergeHistoryActions<L extends LocalHistoryRow>({
     ? local.filter((row) => {
         const hasIdentity = transactions(row).some((tx) => tx.sender != null && tx.nonce != null);
         const timestampOkay =
-          row.status === 'pending' || (!(contentFiltered || !hasIdentity) || newest < row.timestamp);
+          row.status === 'pending' || !(contentFiltered || !hasIdentity) || newest < row.timestamp;
         return timestampOkay && !superseded(row, indexed, pending, unsigned);
       })
     : [];
@@ -140,7 +154,9 @@ export function mergeHistoryActions<L extends LocalHistoryRow>({
   const remoteUnsigned = filterPendingRows(unsigned, filters, hiddenIds).filter(
     (row) => !loadedHash(row, indexed),
   );
-  const localPending = keptLocal.filter((row) => row.status === 'pending' && !superseded(row, indexed, pending, unsigned));
+  const localPending = keptLocal.filter(
+    (row) => row.status === 'pending' && !superseded(row, indexed, pending, unsigned),
+  );
   const toRemote = (item: PendingAction): PendingListEntry<L> => ({ kind: 'remote', item });
   const mergedPending = [
     ...sortEntries(remoteUnsigned.map(toRemote)),

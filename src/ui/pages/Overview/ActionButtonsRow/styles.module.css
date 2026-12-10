@@ -1,4 +1,12 @@
-.actionButton { display: grid; }
-.actionButtonPrimary { color: var(--primary); }
-.icon { width: 24px; }
-.list { display: flex; }
+.actionButton {
+  display: grid;
+}
+.actionButtonPrimary {
+  color: var(--primary);
+}
+.icon {
+  width: 24px;
+}
+.list {
+  display: flex;
+}

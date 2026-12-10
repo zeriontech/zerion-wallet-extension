@@ -1,1 +1,6 @@
-export { DisableWalletProviderSettingsItem, PausedBanner, PausedHeader, usePausedData } from './PauseInjection';
+export {
+  DisableWalletProviderSettingsItem,
+  PausedBanner,
+  PausedHeader,
+  usePausedData,
+} from './PauseInjection';

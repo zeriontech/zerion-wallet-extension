@@ -1,1 +1,4 @@
-export interface ValidationResult { valid: boolean; message: string }
+export interface ValidationResult {
+  valid: boolean;
+  message: string;
+}

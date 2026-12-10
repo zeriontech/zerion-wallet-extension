@@ -1,2 +1,6 @@
 import React from 'react';
-export function PageBottom() { return <div style={{ height: 16 }} aria-hidden />; }
+import { Spacer } from 'src/ui/ui-kit/Spacer';
+
+export function PageBottom() {
+  return <Spacer height={24} />;
+}

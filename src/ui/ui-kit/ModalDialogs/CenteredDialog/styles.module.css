@@ -1,1 +1,29 @@
-.dialog{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);border:0;border-radius:20px}.appear{animation:appear .15s ease-out}@keyframes appear{from{opacity:0}}
+@keyframes appear {
+  from {
+    transform: scale(0.98);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.appear {
+  will-change: transform, opacity;
+  animation: appear 150ms;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.dialog::backdrop {
+  animation: fadeIn 150ms linear;
+  background: rgba(0, 0, 0, 0.6);
+}

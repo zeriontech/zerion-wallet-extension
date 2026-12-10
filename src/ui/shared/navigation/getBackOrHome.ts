@@ -1,6 +1,13 @@
 export function getBackOrHome(home = '/'): number | string {
-  const navigation = 'navigation' in window ? window.navigation : null;
-  if (!navigation) return -1;
-  const entries = navigation.entries();
-  return entries.length === 1 || entries[0] === navigation.currentEntry ? home : -1;
+  if ('navigation' in window) {
+    const { currentEntry } = window.navigation;
+    const entries = window.navigation.entries();
+    if (entries.length === 1 || entries[0] === currentEntry) {
+      return home;
+    } else {
+      return -1;
+    }
+  } else {
+    return -1;
+  }
 }

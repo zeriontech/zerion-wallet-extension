@@ -1,2 +1,15 @@
-.pulse { animation: pulse 1.4s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: .45; } }
+@keyframes pulse-color {
+  from {
+    color: var(--black);
+  }
+  50% {
+    color: var(--neutral-500);
+  }
+  to {
+    color: var(--black);
+  }
+}
+
+.pulse {
+  animation: pulse-color 1.25s infinite;
+}

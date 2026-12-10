@@ -2,7 +2,8 @@ export interface StableEncrypted {
   data: string;
   version: number;
 }
+
 export interface Encrypted extends StableEncrypted {
-  iv: string;
   salt: string;
+  iv: string;
 }

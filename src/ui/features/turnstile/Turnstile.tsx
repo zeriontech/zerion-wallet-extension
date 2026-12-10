@@ -48,10 +48,11 @@ function ChallengeDialog() {
 export function TurnstileTokenHandler() {
   const [open, setOpen] = useState(false);
   useEffect(
-    () => emitter.on('openTurnstile', () => {
-      setOpen(true);
-      walletPort.request('trackUiEvent', { name: 'cloudflareChallengeIssued' });
-    }),
+    () =>
+      emitter.on('openTurnstile', () => {
+        setOpen(true);
+        walletPort.request('trackUiEvent', { name: 'cloudflareChallengeIssued' });
+      }),
     [],
   );
   useEffect(() => emitter.on('turnstileClosed', () => setOpen(false)), []);

@@ -1,13 +1,47 @@
-.amountInput { border: 0; text-align: center; }
-.amountInput::placeholder, .usdLabel { color: var(--neutral-500); }
-.maxButton { border-radius: 8px; }
-.maxButton:disabled { opacity: .5; }
-.maxButton:not(:disabled):hover { background: var(--neutral-200); }
-.amountFieldset, .destinationCard { padding: 16px; border-radius: 12px; }
-.absoluteFooter { position: sticky; bottom: 0; }
-.destinationRow, .destinationAddressRow { display: flex; justify-content: space-between; }
-.destinationLabel { color: var(--neutral-600); }
-.destinationName { font-weight: 600; }
-.destinationAddressHead, .destinationAddressTail { font-family: monospace; }
-.error { color: var(--negative-500); }
-.skeleton { background: var(--neutral-200); }
+.amountInput {
+  border: 0;
+  text-align: center;
+}
+.amountInput::placeholder,
+.usdLabel {
+  color: var(--neutral-500);
+}
+.maxButton {
+  border-radius: 8px;
+}
+.maxButton:disabled {
+  opacity: 0.5;
+}
+.maxButton:not(:disabled):hover {
+  background: var(--neutral-200);
+}
+.amountFieldset,
+.destinationCard {
+  padding: 16px;
+  border-radius: 12px;
+}
+.absoluteFooter {
+  position: sticky;
+  bottom: 0;
+}
+.destinationRow,
+.destinationAddressRow {
+  display: flex;
+  justify-content: space-between;
+}
+.destinationLabel {
+  color: var(--neutral-600);
+}
+.destinationName {
+  font-weight: 600;
+}
+.destinationAddressHead,
+.destinationAddressTail {
+  font-family: monospace;
+}
+.error {
+  color: var(--negative-500);
+}
+.skeleton {
+  background: var(--neutral-200);
+}

@@ -6,5 +6,19 @@ import { getColor, getSign } from './helpers';
 
 export function AssetTitleAndChart({ asset, address }: { asset: Asset; address: string }) {
   const change = asset.meta.relativeChange1d;
-  return <section data-address={address}><h1>{asset.meta.price == null ? 'Price Not Tracked' : formatPriceValue(asset.meta.price, 'en', 'USD')}</h1>{change == null ? null : <p style={{ color: getColor(change) }}>{getSign(change)}{formatPercent(Math.abs(change), 'en')}%</p>}</section>;
+  return (
+    <section data-address={address}>
+      <h1>
+        {asset.meta.price == null
+          ? 'Price Not Tracked'
+          : formatPriceValue(asset.meta.price, 'en', 'USD')}
+      </h1>
+      {change == null ? null : (
+        <p style={{ color: getColor(change) }}>
+          {getSign(change)}
+          {formatPercent(Math.abs(change), 'en')}%
+        </p>
+      )}
+    </section>
+  );
 }

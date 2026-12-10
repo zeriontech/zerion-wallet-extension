@@ -1,52 +1,87 @@
-type Item = {
+interface CacheItem {
   promise: Promise<unknown>;
+  requested: number;
   timestamp: number | null;
-  status: 'fulfilled' | 'rejected' | null;
+  status: 'fulfilled' | 'rejected' | null; // null for in-progress
   rejectedCount: number;
   fulfilledCount: number;
-  staleTime: Delay;
-  retryTime: Delay;
-};
-type Delay = number | ((count: number, item: Item) => number);
-type Options = { staleTime?: Delay; retryTime?: Delay };
+  staleTime: number | ((fulfilledCount: number, item: CacheItem) => number);
+  retryTime: number | ((rejectedCount: number, item: CacheItem) => number);
+}
+
+interface Options {
+  staleTime?: CacheItem['staleTime'];
+  retryTime?: CacheItem['retryTime'];
+}
 
 export class RequestCache {
   static staleTime = 30000;
   static retryTime = 0;
-  private map = new Map<string, Item>();
+  private map = new Map<string, CacheItem>();
 
-  async get<T>(key: string, getter: () => Promise<T>, options: Options = {}): Promise<T> {
-    const previous = this.map.get(key);
-    if (previous && !this.isStale(previous)) return previous.promise as Promise<T>;
-    const item: Item = {
-      promise: getter(),
+  private static isStale(item: CacheItem) {
+    if (!item.timestamp) {
+      return false; // request still in progress, so do not make another one
+    }
+    if (item.status === 'rejected') {
+      const { retryTime: retryTimeOption } = item;
+      const retryTime =
+        typeof retryTimeOption === 'function'
+          ? retryTimeOption(item.rejectedCount, item)
+          : retryTimeOption;
+      return (item.timestamp || Infinity) + retryTime < Date.now();
+    } else {
+      const { staleTime: staleTimeOption } = item;
+      const staleTime =
+        typeof staleTimeOption === 'function'
+          ? staleTimeOption(item.fulfilledCount, item)
+          : staleTimeOption;
+      return (item.timestamp || Infinity) + staleTime < Date.now();
+    }
+  }
+
+  private handlePromiseSettle(key: string, status: 'fulfilled' | 'rejected') {
+    const item = this.map.get(key);
+    if (item) {
+      item.status = status;
+      item.timestamp = Date.now();
+      item.rejectedCount += status === 'rejected' ? 1 : 0;
+      item.fulfilledCount += status === 'fulfilled' ? 1 : 0;
+    }
+  }
+
+  private create(
+    key: string,
+    getter: () => Promise<unknown>,
+    { staleTime, retryTime }: Options = {},
+    oldItem?: CacheItem,
+  ): CacheItem {
+    const promise = getter();
+
+    promise.then(
+      () => this.handlePromiseSettle(key, 'fulfilled'),
+      () => this.handlePromiseSettle(key, 'rejected'),
+    );
+    return {
+      promise,
+      staleTime: staleTime ?? oldItem?.staleTime ?? RequestCache.staleTime,
+      retryTime: retryTime ?? oldItem?.retryTime ?? RequestCache.retryTime,
       timestamp: null,
       status: null,
-      rejectedCount: previous?.rejectedCount ?? 0,
-      fulfilledCount: previous?.fulfilledCount ?? 0,
-      staleTime: options.staleTime ?? previous?.staleTime ?? RequestCache.staleTime,
-      retryTime: options.retryTime ?? previous?.retryTime ?? RequestCache.retryTime,
+      requested: Date.now(),
+      rejectedCount: oldItem?.rejectedCount ?? 0,
+      fulfilledCount: oldItem?.fulfilledCount ?? 0,
     };
-    this.map.set(key, item);
-    item.promise.then(() => this.settled(key, 'fulfilled'), () => this.settled(key, 'rejected'));
-    return item.promise as Promise<T>;
   }
 
-  private isStale(item: Item) {
-    if (!item.timestamp) return false;
-    const rejected = item.status === 'rejected';
-    const option = rejected ? item.retryTime : item.staleTime;
-    const count = rejected ? item.rejectedCount : item.fulfilledCount;
-    const delay = typeof option === 'function' ? option(count, item) : option;
-    return item.timestamp + delay < Date.now();
-  }
-
-  private settled(key: string, status: 'fulfilled' | 'rejected') {
+  async get<T>(key: string, getter: () => Promise<T>, options?: Options): Promise<T> {
     const item = this.map.get(key);
-    if (!item) return;
-    item.status = status;
-    item.timestamp = Date.now();
-    if (status === 'rejected') item.rejectedCount++;
-    else item.fulfilledCount++;
+    if (item && !RequestCache.isStale(item)) {
+      return item.promise as Promise<T>;
+    } else {
+      const newEntry = this.create(key, getter, options, item);
+      this.map.set(key, newEntry);
+      return newEntry.promise as Promise<T>;
+    }
   }
 }

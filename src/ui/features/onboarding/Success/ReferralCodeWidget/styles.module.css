@@ -1,1 +1,5 @@
-.gradientText,.referralCodeForm,.referralCodeInput { box-sizing: border-box; }
+.gradientText,
+.referralCodeForm,
+.referralCodeInput {
+  box-sizing: border-box;
+}

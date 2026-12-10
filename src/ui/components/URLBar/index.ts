@@ -1,1 +1,1 @@
-export { NAVIGATION_BAR_HEIGHT, URLBar } from './URLBar';
+export { URLBar, NAVIGATION_BAR_HEIGHT } from './URLBar';

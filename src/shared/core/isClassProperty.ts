@@ -1,5 +1,7 @@
 export function isClassProperty<T, K extends keyof T>(object: T, method: string | K): method is K {
-  let cursor: object | null = object as object;
-  while (cursor) { if (Object.prototype.hasOwnProperty.call(cursor, method)) return true; cursor = Object.getPrototypeOf(cursor); }
-  return false;
+  const prototype = Object.getPrototypeOf(object);
+  return (
+    Object.prototype.hasOwnProperty.call(object, method) ||
+    Object.prototype.hasOwnProperty.call(prototype, method)
+  );
 }

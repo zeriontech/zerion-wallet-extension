@@ -1,26 +1,67 @@
 import { useEffect } from 'react';
 
-export interface InputAsset { inputChain?: string; inputFungibleId?: string }
-
-export function getInputDefaultsToPin(current: InputAsset, defaults: InputAsset): InputAsset | null {
-  const result: InputAsset = {};
-  if (current.inputChain == null && defaults.inputChain != null) result.inputChain = defaults.inputChain;
-  if (current.inputFungibleId == null && defaults.inputFungibleId != null) result.inputFungibleId = defaults.inputFungibleId;
-  return Object.keys(result).length ? result : null;
+/** The asset a form spends, as its two form-state keys: chain and fungible id */
+export interface InputAsset {
+  inputChain?: string;
+  inputFungibleId?: string;
 }
 
-export function usePinDefaultInput<State extends InputAsset>({ userFormState, defaultFormState, setUserFormState }: {
+/**
+ * The input defaults that are not in the URL yet. `null` when there is
+ * nothing to pin. Never returns a key the URL already has.
+ */
+export function getInputDefaultsToPin(
+  userFormState: InputAsset,
+  defaultFormState: InputAsset,
+): InputAsset | null {
+  const pinInputChain = userFormState.inputChain == null && defaultFormState.inputChain != null;
+  const pinInputFungibleId =
+    userFormState.inputFungibleId == null && defaultFormState.inputFungibleId != null;
+  if (!pinInputChain && !pinInputFungibleId) {
+    return null;
+  }
+  return {
+    ...(pinInputChain ? { inputChain: defaultFormState.inputChain } : null),
+    ...(pinInputFungibleId ? { inputFungibleId: defaultFormState.inputFungibleId } : null),
+  };
+}
+
+/**
+ * Writes the default input (chain and token) into the URL once, so the
+ * displayed asset stays the same for the session. Defaults are recomputed
+ * from balances on every refetch; without pinning, a new balance snapshot can
+ * change which asset is selected while the user is looking at the form.
+ * Only the input is pinned: outputs keep following fresh data.
+ *
+ * `userFormState` is what the URL holds; `setUserFormState` must be a stable
+ * function (the one returned by `useSearchParamsObj` is).
+ */
+export function usePinDefaultInput<State extends InputAsset>({
+  userFormState,
+  defaultFormState,
+  setUserFormState,
+}: {
   userFormState: Partial<State>;
   defaultFormState: InputAsset;
   setUserFormState: (update: (state: Partial<State>) => Partial<State>) => void;
 }) {
-  const { inputChain, inputFungibleId } = userFormState;
-  const { inputChain: defaultChain, inputFungibleId: defaultFungible } = defaultFormState;
+  const userInputChain = userFormState.inputChain;
+  const userInputFungibleId = userFormState.inputFungibleId;
+  const defaultInputChain = defaultFormState.inputChain;
+  const defaultInputFungibleId = defaultFormState.inputFungibleId;
   useEffect(() => {
-    const values = getInputDefaultsToPin(
-      { inputChain, inputFungibleId },
-      { inputChain: defaultChain, inputFungibleId: defaultFungible },
+    const toPin = getInputDefaultsToPin(
+      { inputChain: userInputChain, inputFungibleId: userInputFungibleId },
+      { inputChain: defaultInputChain, inputFungibleId: defaultInputFungibleId },
     );
-    if (values) setUserFormState((old) => ({ ...old, ...values }));
-  }, [inputChain, inputFungibleId, defaultChain, defaultFungible, setUserFormState]);
+    if (toPin) {
+      setUserFormState((state) => ({ ...state, ...toPin }));
+    }
+  }, [
+    userInputChain,
+    userInputFungibleId,
+    defaultInputChain,
+    defaultInputFungibleId,
+    setUserFormState,
+  ]);
 }

@@ -4,7 +4,12 @@ import type { FungiblePosition } from 'src/modules/zerion-api/requests/wallet-ge
 import { getConfidentialUnderlyingFungibleId } from 'src/ui/features/confidential-balances/confidentialUnderlying';
 import { isZeroAmount } from './amount';
 
-function amountMatchesBalance(amount: string, position: FungiblePosition): boolean {
+// A typed zero is never a max-send. On a zero-balance position (the synthetic
+// one built for a token the wallet doesn't hold — the calldata-claim case)
+// `0` would otherwise equal the balance and flip the request to `max=true`,
+// which the backend answers with an insufficient-balance error instead of a
+// valid zero-value transaction.
+function isMaxAmount(amount: string, position: FungiblePosition) {
   if (isZeroAmount(amount)) return false;
   try {
     return new BigNumber(amount).eq(position.amount.quantity);
@@ -13,6 +18,7 @@ function amountMatchesBalance(amount: string, position: FungiblePosition): boole
   }
 }
 
+/** Confidential wrappers always send the exact amount and never custom data: the backend rejects `max` and `data` for them */
 export function getSendParams({
   currency,
   chain,
@@ -34,12 +40,13 @@ export function getSendParams({
   position: FungiblePosition | null;
   data: string | undefined;
 }): Params {
-  const confidential = getConfidentialUnderlyingFungibleId(
-    chain,
-    position?.fungible.implementations[chain]?.address,
-  ) !== undefined;
+  const isConfidential =
+    getConfidentialUnderlyingFungibleId(
+      chain,
+      position?.fungible.implementations[chain]?.address,
+    ) !== undefined;
   const max = Boolean(
-    !isNftMode && !confidential && amount && position && amountMatchesBalance(amount, position),
+    !isNftMode && !isConfidential && amount && position && isMaxAmount(amount, position),
   );
   return {
     currency,
@@ -48,7 +55,7 @@ export function getSendParams({
     to,
     assetId,
     amount: max ? undefined : (amount ?? undefined),
-    max: max || undefined,
-    data: confidential ? undefined : data,
+    max: max ? true : undefined,
+    data: isConfidential ? undefined : data,
   };
 }

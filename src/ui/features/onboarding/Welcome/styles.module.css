@@ -1,1 +1,17 @@
-.create,.createIcon,.createImg,.featureImg,.hardware,.hardwareIcon,.hardwareImg,.import,.importIcon,.importImg,.link,.option,.secondaryIcon,.subtitle,.title { box-sizing: border-box; }
+.create,
+.createIcon,
+.createImg,
+.featureImg,
+.hardware,
+.hardwareIcon,
+.hardwareImg,
+.import,
+.importIcon,
+.importImg,
+.link,
+.option,
+.secondaryIcon,
+.subtitle,
+.title {
+  box-sizing: border-box;
+}

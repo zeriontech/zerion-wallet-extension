@@ -1,1 +1,4 @@
-.faqButton,.faqIcon { box-sizing: border-box; }
+.faqButton,
+.faqIcon {
+  box-sizing: border-box;
+}

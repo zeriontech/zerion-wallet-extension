@@ -37,7 +37,9 @@ export function XpDropScoring() {
       <VStack gap={24}>
         <div className={styles.progressCounter}>
           <CircleSpinner size="56px" trackColor="var(--white)" />
-          <UIText kind="headline/h2" className={styles.progressCounterValue}>{counter}</UIText>
+          <UIText kind="headline/h2" className={styles.progressCounterValue}>
+            {counter}
+          </UIText>
         </div>
         <VStack gap={0}>
           <UIText kind="headline/hero">Checking Criteria</UIText>

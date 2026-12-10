@@ -1,1 +1,5 @@
-.chartFeatureCard,.featureCard,.invitationBanner { box-sizing: border-box; }
+.chartFeatureCard,
+.featureCard,
+.invitationBanner {
+  box-sizing: border-box;
+}

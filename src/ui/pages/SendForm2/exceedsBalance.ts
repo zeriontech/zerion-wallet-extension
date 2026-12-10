@@ -12,11 +12,15 @@ export function exceedsBalance({
   inputPrice: number | null;
   balanceQuantity: string | null;
 }): boolean {
-  if (balanceQuantity == null) return false;
+  if (balanceQuantity == null) {
+    return false;
+  }
   const amount = formState.nftId
     ? (formState.nftAmount ?? '1')
-    : formState.inputAmount
-      ? resolveTokenValue(formState.inputAmount, formState.inputKind ?? 'token', inputPrice)
-      : null;
-  return Boolean(amount && isAmountEntered(amount) && new BigNumber(amount).gt(balanceQuantity));
+    : formState.inputAmount &&
+      resolveTokenValue(formState.inputAmount, formState.inputKind ?? 'token', inputPrice);
+  if (!amount || !isAmountEntered(amount)) {
+    return false;
+  }
+  return new BigNumber(amount).gt(balanceQuantity);
 }

@@ -1,7 +1,8 @@
 import { dnaServicePort } from 'src/ui/shared/channels';
 
 export function initDnaApi() {
-  void dnaServicePort.request('tryRegisterAction');
+  // dnaServicePort.request('developerOnly_resetActionQueue');
+  dnaServicePort.request('tryRegisterAction');
 }
 
 export async function updateAddressDnaInfo(address: string) {

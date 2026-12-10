@@ -1,11 +1,15 @@
+import { memoize } from 'moderndash';
+
 export class Chain {
-  constructor(public value: string) {}
-  toString() { return this.value; }
+  value: string;
+
+  constructor(value: string) {
+    this.value = value;
+  }
+
+  toString() {
+    return this.value;
+  }
 }
 
-const chains = new Map<string, Chain>();
-export const createChain = (value: string) => {
-  let chain = chains.get(value);
-  if (!chain) chains.set(value, (chain = new Chain(value)));
-  return chain;
-};
+export const createChain = memoize((chain: string) => new Chain(chain));

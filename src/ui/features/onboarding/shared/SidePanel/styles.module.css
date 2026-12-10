@@ -1,1 +1,5 @@
-.sidePanel,.sidePanelBackdrop,.sidePanelCloseButton { box-sizing: border-box; }
+.sidePanel,
+.sidePanelBackdrop,
+.sidePanelCloseButton {
+  box-sizing: border-box;
+}

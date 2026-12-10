@@ -28,14 +28,8 @@ export function lookupTransactionIdentity(
   };
 }
 
-function enrich<T extends RowTransaction | null>(
-  transaction: T,
-  identity: TransactionIdentity,
-): T {
-  if (
-    transaction?.chain.id === identity.chainId &&
-    isSameTxHash(transaction.hash, identity.hash)
-  ) {
+function enrich<T extends RowTransaction | null>(transaction: T, identity: TransactionIdentity): T {
+  if (transaction?.chain.id === identity.chainId && isSameTxHash(transaction.hash, identity.hash)) {
     return { ...transaction, sender: identity.sender, nonce: identity.nonce };
   }
   return transaction;
@@ -47,9 +41,10 @@ export function withTransactionIdentity<T extends LocalAddressAction>(action: T)
   return {
     ...action,
     transaction: enrich(action.transaction, identity),
-    acts: action.acts?.map((act) => ({
-      ...act,
-      transaction: enrich(act.transaction, identity),
-    })) ?? null,
+    acts:
+      action.acts?.map((act) => ({
+        ...act,
+        transaction: enrich(act.transaction, identity),
+      })) ?? null,
   };
 }

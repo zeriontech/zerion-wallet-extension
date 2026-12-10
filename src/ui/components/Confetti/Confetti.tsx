@@ -14,7 +14,10 @@ export function useTapStreak(target: number, onUnlock: () => void) {
     if (count.current >= target) {
       count.current = 0;
       callback.current();
-    } else timer.current = setTimeout(() => { count.current = 0; }, 600);
+    } else
+      timer.current = setTimeout(() => {
+        count.current = 0;
+      }, 600);
   }, [target]);
 }
 
@@ -24,7 +27,13 @@ export function Confetti({ onDone }: { onDone: () => void }) {
     return () => clearTimeout(timer);
   }, [onDone]);
   return createPortal(
-    <div className={styles.layer} aria-hidden>{Array.from({ length: 28 }, (_, i) => <i key={i} className={styles.piece}>◆</i>)}</div>,
+    <div className={styles.layer} aria-hidden>
+      {Array.from({ length: 28 }, (_, i) => (
+        <i key={i} className={styles.piece}>
+          ◆
+        </i>
+      ))}
+    </div>,
     document.body,
   );
 }

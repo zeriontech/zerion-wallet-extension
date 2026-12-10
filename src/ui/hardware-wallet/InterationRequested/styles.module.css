@@ -1,3 +1,24 @@
-.container { display: inline-block; padding: 12px 16px; border-radius: 12px; background: var(--neutral-100); }
-.iconShake { animation: shake 2s ease-in-out infinite; }
-@keyframes shake { 0%, 25%, 100% { transform: translateX(0); } 5%, 15% { transform: translateX(-3px); } 10%, 20% { transform: translateX(3px); } }
+.container {
+  display: inline-block;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--neutral-100);
+}
+.iconShake {
+  animation: shake 2s ease-in-out infinite;
+}
+@keyframes shake {
+  0%,
+  25%,
+  100% {
+    transform: translateX(0);
+  }
+  5%,
+  15% {
+    transform: translateX(-3px);
+  }
+  10%,
+  20% {
+    transform: translateX(3px);
+  }
+}

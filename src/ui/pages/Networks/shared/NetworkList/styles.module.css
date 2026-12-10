@@ -1,5 +1,23 @@
-.row { position: relative; }
-.actionsSlot { display: block; width: 20px; height: 20px; }
-.actions { position: absolute; top: 50%; right: 40px; display: flex; transform: translateY(-50%); }
-.link { color: inherit; }
-@media (hover: hover) { .row:hover .link > div { background: var(--highlight-color, var(--neutral-100)); } }
+.row {
+  position: relative;
+}
+.actionsSlot {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+.actions {
+  position: absolute;
+  top: 50%;
+  right: 40px;
+  display: flex;
+  transform: translateY(-50%);
+}
+.link {
+  color: inherit;
+}
+@media (hover: hover) {
+  .row:hover .link > div {
+    background: var(--highlight-color, var(--neutral-100));
+  }
+}

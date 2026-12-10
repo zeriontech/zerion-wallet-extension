@@ -24,7 +24,7 @@ export type LocalHistoryRow = Omit<LocalRow, 'acts'> & {
 const hasFungible = (content: AddressAction['content'] | undefined) =>
   Boolean(
     content?.transfers?.some(({ fungible }) => fungible) ||
-      content?.approvals?.some(({ fungible }) => fungible),
+    content?.approvals?.some(({ fungible }) => fungible),
   );
 
 export function filterLocalByAssetTypes<T extends LocalHistoryRow>(
@@ -68,9 +68,9 @@ export function getLocalPendingActions<T extends LocalHistoryRow>({
 export function hasContentFilter(params: Payload): boolean {
   return Boolean(
     params.actionTypes?.length ||
-      params.assetTypes?.length ||
-      params.fungibleId ||
-      params.searchQuery,
+    params.assetTypes?.length ||
+    params.fungibleId ||
+    params.searchQuery,
   );
 }
 

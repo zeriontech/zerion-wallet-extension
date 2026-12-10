@@ -9,7 +9,9 @@ export function useLocalAddressTransactions(addressParams: AddressParams) {
   return useMemo(() => {
     const matching = filterAddressTransactions(addressParams, transactions);
     const replaced = new Set(
-      matching.flatMap((item) => item.relatedTransactionHash ? [item.relatedTransactionHash] : []),
+      matching.flatMap((item) =>
+        item.relatedTransactionHash ? [item.relatedTransactionHash] : [],
+      ),
     );
     return matching.filter((item) => !item.hash || !replaced.has(item.hash));
   }, [addressParams, transactions]);

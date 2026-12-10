@@ -1,15 +1,19 @@
-const symbols = new Map<string, string>();
+const cache = new Map<string, string>();
 
 export function getCurrencySymbol(currency: string): string {
   const key = currency.toLowerCase();
-  const known = symbols.get(key);
-  if (known) return known;
-  let value = currency;
+  const cached = cache.get(key);
+  if (cached) return cached;
   try {
-    value = new Intl.NumberFormat('en', { style: 'currency', currency })
-      .formatToParts(0)
-      .find(({ type }) => type === 'currency')?.value ?? currency;
-  } catch {}
-  symbols.set(key, value);
-  return value;
+    const parts = new Intl.NumberFormat('en', {
+      style: 'currency',
+      currency,
+    }).formatToParts(0);
+    const symbol = parts.find((p) => p.type === 'currency')?.value ?? currency;
+    cache.set(key, symbol);
+    return symbol;
+  } catch {
+    cache.set(key, currency);
+    return currency;
+  }
 }

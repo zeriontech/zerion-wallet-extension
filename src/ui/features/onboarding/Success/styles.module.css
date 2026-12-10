@@ -1,1 +1,9 @@
-.coinDecoration,.container,.decoration,.pinner,.sparkDecoration,.starDecoration,.title { box-sizing: border-box; }
+.coinDecoration,
+.container,
+.decoration,
+.pinner,
+.sparkDecoration,
+.starDecoration,
+.title {
+  box-sizing: border-box;
+}

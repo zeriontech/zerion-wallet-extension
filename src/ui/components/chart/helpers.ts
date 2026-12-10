@@ -1,7 +1,7 @@
 import { Theme } from 'src/ui/features/appearance';
 import type { ChartPoint } from './types';
 
-export const toScatterData = <T,>(points: ChartPoint<T>[]) =>
+export const toScatterData = <T>(points: ChartPoint<T>[]) =>
   points.map(([x, y, extra]) => ({ x, y, extra }));
 
 export function getChartColor({
@@ -16,11 +16,19 @@ export function getChartColor({
   const light = theme === Theme.light;
   return isPositive
     ? isHighlighted
-      ? light ? '#99dbb4' : '#2d4435'
-      : light ? '#1fc260' : '#31b566'
+      ? light
+        ? '#99dbb4'
+        : '#2d4435'
+      : light
+        ? '#1fc260'
+        : '#31b566'
     : isHighlighted
-      ? light ? '#ffd0c9' : '#8a393b'
-      : light ? '#ff4a4a' : '#ff5c5c';
+      ? light
+        ? '#ffd0c9'
+        : '#8a393b'
+      : light
+        ? '#ff4a4a'
+        : '#ff5c5c';
 }
 
 export function getSortedRangeIndexes({

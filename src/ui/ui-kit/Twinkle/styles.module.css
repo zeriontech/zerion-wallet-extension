@@ -1,1 +1,8 @@
-.twinkle{animation:twinkle 1.5s ease-in-out infinite}@keyframes twinkle{50%{opacity:.4}}
+.twinkle {
+  animation: twinkle 1.5s ease-in-out infinite;
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.4;
+  }
+}

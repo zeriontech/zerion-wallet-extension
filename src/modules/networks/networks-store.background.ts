@@ -1,9 +1,95 @@
-import type { WalletRecord } from '../../shared/types/WalletRecord'; import { ZerionAPI } from '../zerion-api/zerion-api.background'; import { chainConfigStore } from '../ethereum/chains/ChainConfigStore'; import type { ChainId } from '../ethereum/transactions/ChainId'; import type { Chain } from './Chain'; import { NetworksStore } from './networks-store';
-const local = async () => { await chainConfigStore.ready(); return chainConfigStore.getState(); };
-export const mainNetworksStore = new NetworksStore({ networks: null }, { getOtherNetworkData: local, getApiClient: () => ZerionAPI, source: 'mainnet' });
-export const testenvNetworksStore = new NetworksStore({ networks: null }, { getOtherNetworkData: local, getApiClient: () => ZerionAPI, source: 'testnet' });
-export function getNetworksStore(preferences: Pick<WalletRecord['publicPreferences'], 'testnetMode'>) { return preferences.testnetMode?.on ? testenvNetworksStore : mainNetworksStore; }
-type Options = { preferences: Pick<WalletRecord['publicPreferences'], 'testnetMode'>; apiEnv: 'mainnet' | 'testnet-first' | 'current' };
-export async function fetchNetworkById({ networkId, preferences, apiEnv }: { networkId: Chain } & Options) { const id = String(networkId); if (preferences.testnetMode?.on && apiEnv !== 'mainnet') { const found = (await testenvNetworksStore.load({ chains: [id] })).getByNetworkId(networkId); if (found || apiEnv === 'current') return found ?? null; } return (await mainNetworksStore.load({ chains: [id] })).getByNetworkId(networkId) ?? null; }
-export async function fetchNetworkByChainId({ chainId, preferences, apiEnv }: { chainId: ChainId } & Options) { if (preferences.testnetMode?.on && apiEnv !== 'mainnet') { try { return (await testenvNetworksStore.loadNetworksByChainId(chainId)).getNetworkById(chainId); } catch { if (apiEnv === 'current') return null; } } try { return (await mainNetworksStore.loadNetworksByChainId(chainId)).getNetworkById(chainId); } catch { return null; } }
-chainConfigStore.on('change', (value) => { void mainNetworksStore.update(value); void testenvNetworksStore.update(value); });
+import type { WalletRecord } from 'src/shared/types/WalletRecord';
+import { ZerionAPI } from 'src/modules/zerion-api/zerion-api.background';
+import { chainConfigStore } from '../ethereum/chains/ChainConfigStore';
+import type { ChainId } from '../ethereum/transactions/ChainId';
+import { NetworksStore } from './networks-store';
+import type { NetworkInfo } from './NetworkInfo';
+import type { Chain } from './Chain';
+
+async function getOtherNetworkData() {
+  await chainConfigStore.ready();
+  return chainConfigStore.getState();
+}
+
+export const mainNetworksStore = new NetworksStore(
+  { networks: null },
+  {
+    getOtherNetworkData,
+    getApiClient: () => ZerionAPI,
+    source: 'mainnet',
+  },
+);
+
+export const testenvNetworksStore = new NetworksStore(
+  { networks: null },
+  {
+    getOtherNetworkData,
+    getApiClient: () => ZerionAPI,
+    source: 'testnet',
+  },
+);
+
+export function getNetworksStore(
+  preferences: Pick<WalletRecord['publicPreferences'], 'testnetMode'>,
+) {
+  return preferences.testnetMode?.on ? testenvNetworksStore : mainNetworksStore;
+}
+
+interface FetchNetworkOptions {
+  preferences: Pick<WalletRecord['publicPreferences'], 'testnetMode'>;
+  /**
+   * 'current' chooses networks store based on preferences.testnetMode value
+   * 'mainnet' uses mainnet networks store
+   * 'testnet-first' will try testnet networks store first IF {preferences.testnetMode.on}, if no network is found, it will try mainNetworksStore
+   */
+  apiEnv: 'mainnet' | 'testnet-first' | 'current';
+}
+
+export async function fetchNetworkById({
+  networkId,
+  preferences,
+  apiEnv,
+}: { networkId: Chain } & FetchNetworkOptions): Promise<NetworkInfo | null> {
+  const id = networkId.toString();
+  if (preferences.testnetMode?.on && (apiEnv === 'current' || apiEnv === 'testnet-first')) {
+    const testNetworks = await testenvNetworksStore.load({ chains: [id] });
+    const network = testNetworks.getNetworkByName(networkId);
+    if (network) {
+      return network;
+    } else if (apiEnv === 'current') {
+      return null;
+    }
+  }
+  const networks = await mainNetworksStore.load({ chains: [id] });
+  return networks.getNetworkByName(networkId) || null;
+}
+
+export async function fetchNetworkByChainId({
+  chainId,
+  preferences,
+  apiEnv,
+}: { chainId: ChainId } & FetchNetworkOptions): Promise<NetworkInfo | null> {
+  if (preferences.testnetMode?.on && (apiEnv === 'current' || apiEnv === 'testnet-first')) {
+    const testNetworks = await testenvNetworksStore.loadNetworksByChainId(chainId);
+    try {
+      return testNetworks.getNetworkById(chainId);
+    } catch {
+      if (apiEnv === 'current') {
+        return null;
+      } else {
+        // Do nothing, continue to query mainnet networks store
+      }
+    }
+  }
+  const networks = await mainNetworksStore.loadNetworksByChainId(chainId);
+  try {
+    return networks.getNetworkById(chainId);
+  } catch {
+    return null;
+  }
+}
+
+chainConfigStore.on('change', (chainConfigs) => {
+  mainNetworksStore.update(chainConfigs);
+  testenvNetworksStore.update(chainConfigs);
+});

@@ -13,20 +13,28 @@ export const readme: Readme = {
   name: 'SendTransaction',
   description: null,
   component() {
-    return <main style={{ display: 'flex', gap: 12, overflowX: 'auto' }}>
-      {Object.entries(sample).map(([name, transaction], index) => {
-        const query = new URLSearchParams({
-          origin: origins[index % origins.length],
-          transaction: JSON.stringify(transaction),
-          windowId: String(index),
-        });
-        return <section key={name} style={{ minWidth: 360 }}>
-          <header>{name}</header>
-          <MemoryRouter initialEntries={[`/sendTransaction?${query}`]}>
-            <WindowSize><ViewSuspense><SendTransaction /></ViewSuspense></WindowSize>
-          </MemoryRouter>
-        </section>;
-      })}
-    </main>;
+    return (
+      <main style={{ display: 'flex', gap: 12, overflowX: 'auto' }}>
+        {Object.entries(sample).map(([name, transaction], index) => {
+          const query = new URLSearchParams({
+            origin: origins[index % origins.length],
+            transaction: JSON.stringify(transaction),
+            windowId: String(index),
+          });
+          return (
+            <section key={name} style={{ minWidth: 360 }}>
+              <header>{name}</header>
+              <MemoryRouter initialEntries={[`/sendTransaction?${query}`]}>
+                <WindowSize>
+                  <ViewSuspense>
+                    <SendTransaction />
+                  </ViewSuspense>
+                </WindowSize>
+              </MemoryRouter>
+            </section>
+          );
+        })}
+      </main>
+    );
   },
 };

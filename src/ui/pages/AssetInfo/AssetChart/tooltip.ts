@@ -9,8 +9,13 @@ function tooltipElement(chart: Parameters<NonNullable<ExternalTooltip>>[0]['char
     element = document.createElement('div');
     element.className = 'chartjs-tooltip';
     Object.assign(element.style, {
-      opacity: '1', pointerEvents: 'none', position: 'absolute', fontSize: '12px',
-      letterSpacing: '0.38px', whiteSpace: 'nowrap', transition: 'opacity 0.3s ease-in-out, filter 0.2s',
+      opacity: '1',
+      pointerEvents: 'none',
+      position: 'absolute',
+      fontSize: '12px',
+      letterSpacing: '0.38px',
+      whiteSpace: 'nowrap',
+      transition: 'opacity 0.3s ease-in-out, filter 0.2s',
     });
     chart.canvas.parentNode?.appendChild(element);
   }
@@ -21,7 +26,12 @@ function row(serialized: string, label?: string) {
   const item = deserializeAssetChartActions(serialized);
   const line = document.createElement('div');
   line.textContent = `${label ?? item.title} ${item.balance} ${item.value}`;
-  line.style.color = item.direction === 'in' ? 'var(--positive-500)' : item.direction === 'out' ? 'var(--negative-500)' : '';
+  line.style.color =
+    item.direction === 'in'
+      ? 'var(--positive-500)'
+      : item.direction === 'out'
+        ? 'var(--negative-500)'
+        : '';
   return line;
 }
 
@@ -56,7 +66,10 @@ export const externalTooltip: ExternalTooltip = ({ chart, tooltip }) => {
   element.style.filter = 'blur(0px)';
   element.style.left = `${chart.canvas.offsetLeft + tooltip.caretX}px`;
   element.style.top = `${chart.canvas.offsetTop + tooltip.caretY}px`;
-  element.style.transform = middle && element.clientWidth > chart.width * 0.4
-    ? 'translate(-50%, 8px)'
-    : right ? 'translate(calc(-100% - 8px), -8px)' : 'translate(8px, -8px)';
+  element.style.transform =
+    middle && element.clientWidth > chart.width * 0.4
+      ? 'translate(-50%, 8px)'
+      : right
+        ? 'translate(calc(-100% - 8px), -8px)'
+        : 'translate(8px, -8px)';
 };

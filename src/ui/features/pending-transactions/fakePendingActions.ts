@@ -41,18 +41,20 @@ export function createFakePendingLists(
     refund: null,
     transaction: null,
     content: { transfers: null, approvals: null },
-    acts: [{
-      type,
-      label: null,
-      content: { transfers: null, approvals: null },
-      rate: null,
-      status: '',
-      transaction: {
-        chain: options.chain ?? base,
-        hash: options.hash ?? '',
-        explorerUrl: null,
+    acts: [
+      {
+        type,
+        label: null,
+        content: { transfers: null, approvals: null },
+        rate: null,
+        status: '',
+        transaction: {
+          chain: options.chain ?? base,
+          hash: options.hash ?? '',
+          explorerUrl: null,
+        },
       },
-    }],
+    ],
     ...(options.availableAt === undefined ? {} : { availableAt: options.availableAt }),
   });
   const receive = { value: 'receive', displayValue: 'Receive' } as const;

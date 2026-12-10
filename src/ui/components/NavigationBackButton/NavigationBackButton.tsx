@@ -1,4 +1,8 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useGoBack } from 'src/ui/shared/navigation/useGoBack';
 import { BackButton } from '../BackButton';
-export function NavigationBackButton() { const navigate = useNavigate(); return <BackButton onClick={() => navigate(-1)} />; }
+
+export function NavigationBackButton() {
+  const goBack = useGoBack();
+  return <BackButton onClick={goBack} />;
+}

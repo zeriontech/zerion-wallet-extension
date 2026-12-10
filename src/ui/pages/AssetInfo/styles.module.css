@@ -1,6 +1,18 @@
-.defaultHeader { display: flex; }
-.gradientText { color: var(--primary); }
-.header { position: sticky; }
-.headerContainer { display: flex; }
-.historyItem { padding: 8px; }
-.statsContainer { display: flex; }
+.defaultHeader {
+  display: flex;
+}
+.gradientText {
+  color: var(--primary);
+}
+.header {
+  position: sticky;
+}
+.headerContainer {
+  display: flex;
+}
+.historyItem {
+  padding: 8px;
+}
+.statsContainer {
+  display: flex;
+}

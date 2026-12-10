@@ -13,14 +13,17 @@ export interface PerpsTradingContext {
   totalRate: number;
 }
 
-export function usePerpsTradingContext({ address }: { address: string }): PerpsTradingContext {
-  return useMemo(() => ({
-    isReady: false,
-    builderAddress: '',
-    builderFeeUnits: 0,
-    maxApproveBuilderFeeUnits: 0,
-    premiumApplied: false,
-    referralCode: '',
-    ...calculateFeeBreakdown({ userCrossRate: 0, referralDiscount: 0, builderFeeUnits: 0 }),
-  }), [address]);
+export function usePerpsTradingContext(_props: { address: string }): PerpsTradingContext {
+  return useMemo(
+    () => ({
+      isReady: false,
+      builderAddress: '',
+      builderFeeUnits: 0,
+      maxApproveBuilderFeeUnits: 0,
+      premiumApplied: false,
+      referralCode: '',
+      ...calculateFeeBreakdown({ userCrossRate: 0, referralDiscount: 0, builderFeeUnits: 0 }),
+    }),
+    [],
+  );
 }

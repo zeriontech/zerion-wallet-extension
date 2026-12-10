@@ -1,3 +1,9 @@
 import { walletPort } from 'src/ui/shared/channels';
 import type { ConfidentialAnalyticsEvent } from 'src/shared/types/confidential-events';
-export function trackConfidentialEvent(event: ConfidentialAnalyticsEvent) { void walletPort.request('trackUiEvent', { name: 'confidentialAnalyticsEvent', data: event }).catch(() => null); }
+
+/** Fire-and-forget: analytics must never block or fail the Reveal flow */
+export function trackConfidentialEvent(event: ConfidentialAnalyticsEvent) {
+  walletPort
+    .request('trackUiEvent', { name: 'confidentialAnalyticsEvent', data: event })
+    .catch(() => null);
+}

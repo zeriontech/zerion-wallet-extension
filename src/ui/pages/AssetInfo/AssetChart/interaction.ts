@@ -15,7 +15,11 @@ Interaction.modes.magneticActions = (chart, event) => {
   const position = getRelativePosition(event, chart);
   let closest: InteractionItem | undefined;
   Interaction.evaluateInteractionItems(chart, 'xy', position, (element, datasetIndex, index) => {
-    if (Math.abs(element.x - position.x) <= 4 && 'raw' in element && (element.raw as ParsedAssetChartPoint)?.extra) {
+    if (
+      Math.abs(element.x - position.x) <= 4 &&
+      'raw' in element &&
+      (element.raw as ParsedAssetChartPoint)?.extra
+    ) {
       if (!closest || Math.abs(element.x - position.x) < Math.abs(closest.element.x - position.x)) {
         closest = { element, datasetIndex, index };
       }

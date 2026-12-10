@@ -22,7 +22,9 @@ export const DEFAULT_CONFIG: ChartConfiguration<'scatter'> = {
       line: { borderWidth: 2, cubicInterpolationMode: 'monotone', spanGaps: true },
     },
     transitions: {
-      show: { animations: { y: { from: CHART_HEIGHT }, colors: { type: 'color', from: 'transparent' } } },
+      show: {
+        animations: { y: { from: CHART_HEIGHT }, colors: { type: 'color', from: 'transparent' } },
+      },
       hide: { animations: { colors: { type: 'color', to: 'transparent' } } },
     },
   },

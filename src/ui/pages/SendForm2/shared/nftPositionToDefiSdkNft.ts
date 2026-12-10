@@ -1,33 +1,40 @@
 import type { NFT } from 'src/defi-sdk.types';
 import type { NftPosition } from 'src/modules/zerion-api/requests/wallet-get-nft-positions';
 
+/**
+ * Adapter from ZPI `NftPosition` (wallet-get-nft-position) into the defi-sdk
+ * `NFT` shape that `createSendNFTAddressAction` consumes. Only the fields
+ * actually read downstream are populated meaningfully — the rest are filled
+ * with conservative defaults to satisfy the type contract.
+ */
 export function nftPositionToDefiSdkNft(position: NftPosition): NFT {
-  const item = position.nft;
-  const media = item.metadata?.content;
+  const { nft } = position;
   return {
-    contract_address: item.contractAddress,
-    contract_standard: item.interface === 'ERC1155' ? 'ERC1155' : 'ERC721',
-    token_id: item.tokenId,
-    chain: item.chain,
+    contract_address: nft.contractAddress,
+    contract_standard: (nft.interface === 'ERC1155'
+      ? 'ERC1155'
+      : 'ERC721') as NFT['contract_standard'],
+    token_id: nft.tokenId,
+    chain: nft.chain,
     metadata: {
-      name: item.metadata?.name ?? item.name ?? '',
+      name: nft.metadata?.name ?? nft.name ?? '',
       tags: [],
       attributes: [],
-      content: media
+      content: nft.metadata?.content
         ? {
-            type: media.type as 'video' | 'image' | 'audio',
-            image_url: media.imageUrl ?? undefined,
-            image_preview_url: media.imagePreviewUrl ?? undefined,
-            audio_url: media.audioUrl ?? undefined,
-            video_url: media.videoUrl ?? undefined,
+            type: (nft.metadata.content.type as 'video' | 'image' | 'audio') ?? 'image',
+            image_url: nft.metadata.content.imageUrl ?? undefined,
+            image_preview_url: nft.metadata.content.imagePreviewUrl ?? undefined,
+            audio_url: nft.metadata.content.audioUrl ?? undefined,
+            video_url: nft.metadata.content.videoUrl ?? undefined,
           }
         : undefined,
     },
     collection: {
       id: 0,
-      name: item.collection?.name ?? undefined,
-      icon_url: item.collection?.iconUrl ?? undefined,
+      name: nft.collection?.name ?? undefined,
+      icon_url: nft.collection?.iconUrl ?? undefined,
     },
     prices: {},
-  } as unknown as NFT;
+  };
 }

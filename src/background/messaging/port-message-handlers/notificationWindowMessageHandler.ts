@@ -1,3 +1,53 @@
-import { PORT_NAMES } from '../../../shared/portNames';
+import type { NotificationWindow } from 'src/background/NotificationWindow/NotificationWindow';
+import { isRpcRequest } from 'src/shared/custom-rpc';
+import { isObj } from 'src/shared/isObj';
+import { invariant } from 'src/shared/invariant';
+import type { ErrorResponse } from '@walletconnect/jsonrpc-utils';
+import { PORT_NAMES } from 'src/shared/portNames';
 import type { PortMessageHandler } from '../PortRegistry';
-export function createNotificationWindowMessageHandler(window: { emit(event: string, value: unknown): void }): PortMessageHandler { return (port, message: any) => { if (port.name !== PORT_NAMES.window || !message?.method || !Array.isArray(message.params)) return false; const value = message.params[0]; if (message.method === 'resolve') window.emit('resolve', { id: value.windowId, result: value.result }); else if (message.method === 'reject') window.emit('reject', { id: value.windowId, error: value.error }); else return false; port.postMessage({ id: message.id, result: null }); return true; }; }
+
+function assertType<T>(value: unknown, check: (value: unknown) => value is T): asserts value is T {
+  invariant(check(value), 'Type Error');
+}
+
+type WindowResolve = { windowId: string; result: unknown };
+const isWindowResolve = (v: unknown): v is WindowResolve =>
+  isObj(v) && 'windowId' in v && 'result' in v;
+type WindowReject = { windowId: string; error: unknown };
+const isWindowReject = (v: unknown): v is WindowReject =>
+  isObj(v) && 'windowId' in v && 'error' in v;
+
+export function createNotificationWindowMessageHandler(
+  notificationWindow: NotificationWindow,
+): PortMessageHandler {
+  return function notificationWindowMessageHandler(port, msg) {
+    if (port.name !== PORT_NAMES.window) {
+      return;
+    }
+
+    if (isRpcRequest(msg)) {
+      const { params, method } = msg;
+      if (method === 'resolve') {
+        assertType(params, (v): v is [unknown] => Array.isArray(v));
+        assertType(params[0], isWindowResolve);
+        notificationWindow.emit('resolve', {
+          id: params[0].windowId,
+          result: params[0].result,
+        });
+        port.postMessage({ id: msg.id, result: null });
+      } else if (msg.method === 'reject') {
+        assertType(params, (v): v is [unknown] => Array.isArray(v));
+        assertType(params[0], isWindowReject);
+        notificationWindow.emit('reject', {
+          id: params[0].windowId,
+          error: params[0].error as ErrorResponse,
+        });
+        port.postMessage({ id: msg.id, result: null });
+      }
+    } else {
+      return false;
+    }
+
+    return true;
+  };
+}

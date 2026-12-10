@@ -1,1 +1,4 @@
-.referralLink,.referralLinkContainer { box-sizing: border-box; }
+.referralLink,
+.referralLinkContainer {
+  box-sizing: border-box;
+}

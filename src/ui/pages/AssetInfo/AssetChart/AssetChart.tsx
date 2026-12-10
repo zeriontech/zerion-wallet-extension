@@ -17,13 +17,20 @@ export function AssetChart({
   const min = Math.min(...values);
   const max = Math.max(...values);
   const span = max - min || 1;
-  const path = chartPoints.map((point, index) => {
-    const x = chartPoints.length > 1 ? (index / (chartPoints.length - 1)) * 100 : 50;
-    return `${index ? 'L' : 'M'}${x},${100 - ((point[1] - min) / span) * 100}`;
-  }).join(' ');
+  const path = chartPoints
+    .map((point, index) => {
+      const x = chartPoints.length > 1 ? (index / (chartPoints.length - 1)) * 100 : 50;
+      return `${index ? 'L' : 'M'}${x},${100 - ((point[1] - min) / span) * 100}`;
+    })
+    .join(' ');
   return (
-    <div aria-label={`${asset.symbol} price chart`} onMouseLeave={() => onRangeSelect({ startRangeIndex: null, endRangeIndex: null })}>
-      <svg viewBox="0 0 100 100" role="img"><path d={path} fill="none" stroke="currentColor" /></svg>
+    <div
+      aria-label={`${asset.symbol} price chart`}
+      onMouseLeave={() => onRangeSelect({ startRangeIndex: null, endRangeIndex: null })}
+    >
+      <svg viewBox="0 0 100 100" role="img">
+        <path d={path} fill="none" stroke="currentColor" />
+      </svg>
       <span id={PULSE_CAP_CIRCLE_ID} />
     </div>
   );

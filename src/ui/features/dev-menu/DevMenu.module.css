@@ -1,1 +1,26 @@
-.body,.kbd,.kbdKey,.kbdPlus,.navLink,.navLinks,.popover,.prompt,.promptCaret,.promptCursor,.promptText,.row,.rowLabel,.section,.sectionHeader,.sectionRule,.sectionTitle,.titleBar,.titleBarLeft,.titleDot,.titleDots,.titlePath,.trigger,.triggerActive { box-sizing: border-box; }
+.body,
+.kbd,
+.kbdKey,
+.kbdPlus,
+.navLink,
+.navLinks,
+.popover,
+.prompt,
+.promptCaret,
+.promptCursor,
+.promptText,
+.row,
+.rowLabel,
+.section,
+.sectionHeader,
+.sectionRule,
+.sectionTitle,
+.titleBar,
+.titleBarLeft,
+.titleDot,
+.titleDots,
+.titlePath,
+.trigger,
+.triggerActive {
+  box-sizing: border-box;
+}

@@ -1,1 +1,4 @@
-.hiddenScrollbar{scrollbar-width:none}.hiddenScrollbar::-webkit-scrollbar{display:none}
+.hiddenScrollbar::-webkit-scrollbar {
+  visibility: hidden;
+  width: 0px;
+}

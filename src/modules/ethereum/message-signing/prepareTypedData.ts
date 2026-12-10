@@ -1,17 +1,87 @@
-import { omit } from '../../../shared/omit';
+import { omit } from 'src/shared/omit';
 import type { TypedData } from './TypedData';
-export const isPermit = ({ message }: TypedData) => Boolean(message.spender);
-export function toTypedData(value: string | Partial<TypedData>): TypedData {
-  if (typeof value === 'string') { try { return JSON.parse(value) as TypedData; } catch { throw new Error('Failed to parse typedData input'); } }
-  if (!value.domain || !value.message || !value.types) throw new Error('typedData input object is incomplete');
-  return value as TypedData;
+
+function isTypedData(data: Partial<TypedData>): data is TypedData {
+  return Boolean(data.domain && data.message && data.types);
 }
-export function prepareTypedData(value: string | Partial<TypedData>): TypedData { const data = toTypedData(value); return { ...data, types: omit(data.types, ['EIP712Domain']) }; }
-export function sanitizeTypedData(data: TypedData): TypedData { const id = data.domain.chainId; return typeof id === 'string' && id.trim() !== id ? { ...data, domain: { ...data.domain, chainId: id.trim() } } : data; }
-export function sanitizeTypedDataRaw(value: string | Partial<TypedData>) { try { return JSON.stringify(sanitizeTypedData(toTypedData(value))); } catch { return typeof value === 'string' ? value : JSON.stringify(value); } }
-export function removeUnusedTypes(types: TypedData['types'], primaryType?: string) {
-  const used = new Set<string>();
-  const visit = (name: string) => { if (used.has(name)) return; used.add(name); for (const field of types[name] || []) visit(field.type.replace(/\[.*$/, '')); };
-  if (primaryType) visit(primaryType);
-  return Object.fromEntries(Object.entries(types).filter(([name]) => used.has(name)));
+
+export function isPermit({ message }: TypedData) {
+  return Boolean(message.spender);
+}
+
+export function toTypedData(data: string | Partial<TypedData>): TypedData {
+  if (typeof data === 'string') {
+    try {
+      const typedData = JSON.parse(data) as TypedData;
+      return typedData;
+    } catch (e) {
+      throw new Error('Failed to parse typedData input');
+    }
+  } else {
+    if (!isTypedData(data)) {
+      throw new Error('typedData input object is incomplete');
+    } else {
+      return data;
+    }
+  }
+}
+
+export function prepareTypedData(data: string | Partial<TypedData>): TypedData {
+  const typedData = toTypedData(data);
+  return {
+    ...typedData,
+    // We need to remove "EIP712Domain" property from the "types" object
+    // because ethers computes it automatically and crashes if we leave it
+    // https://github.com/ethers-io/ethers.js/issues/687#issuecomment-714069471
+    types: omit(typedData.types, ['EIP712Domain']),
+  };
+}
+
+/**
+ * A whitespace-padded domain chainId (e.g. " 1") is tolerated during signing
+ * (ethers coerces it with BigInt, which trims whitespace), but breaks the
+ * interpretation backend. Sanitize it so interpretation runs on the same
+ * value that gets signed. Well-formed payloads are returned unchanged.
+ */
+export function sanitizeTypedData(typedData: TypedData): TypedData {
+  const { chainId } = typedData.domain;
+  if (typeof chainId === 'string' && chainId.trim() !== chainId) {
+    return {
+      ...typedData,
+      domain: { ...typedData.domain, chainId: chainId.trim() },
+    };
+  }
+  return typedData;
+}
+
+export function sanitizeTypedDataRaw(data: string | Partial<TypedData>): string {
+  try {
+    return JSON.stringify(sanitizeTypedData(toTypedData(data)));
+  } catch {
+    // Malformed payloads pass through unchanged so that downstream
+    // validation reports the error to the user as before
+    return typeof data === 'string' ? data : JSON.stringify(data);
+  }
+}
+
+const ESCAPE_ARRAY_SYMBOLS_PATTERN = /^([^\x5b]*)(\x5b|$)/;
+
+// based on https://github.com/ethers-io/ethers.js/blob/13593809bd61ef24c01d79de82563540d77098db/src.ts/hash/typed-data.ts#L210
+export function removeUnusedTypes(
+  types: TypedData['types'],
+  primaryType: TypedData['primaryType'],
+): TypedData['types'] {
+  const parents = new Map<string, string[]>(Object.keys(types).map((key) => [key, []]));
+  for (const name in types) {
+    for (const field of types[name]) {
+      const baseType = field.type.match(ESCAPE_ARRAY_SYMBOLS_PATTERN)?.[1] || null;
+      if (baseType) {
+        parents.get(baseType)?.push(name);
+      }
+    }
+  }
+  const unusedTypes = Array.from(parents.keys()).filter(
+    (type) => parents.get(type)?.length === 0 && type !== primaryType,
+  );
+  return omit(types, unusedTypes);
 }

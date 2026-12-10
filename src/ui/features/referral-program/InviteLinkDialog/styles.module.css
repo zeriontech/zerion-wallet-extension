@@ -1,1 +1,4 @@
-.inviteUrl,.inviteUrlContainer { box-sizing: border-box; }
+.inviteUrl,
+.inviteUrlContainer {
+  box-sizing: border-box;
+}

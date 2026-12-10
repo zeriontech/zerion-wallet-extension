@@ -1,3 +1,8 @@
 export { SurfaceList } from './SurfaceList';
-export { WindowVirtualizedSurfaceList, DialogVirtualizedSurfaceList, VirtualizedSurfaceList } from './VirtualizedSurfaceList/VirtualizedSurfaceList';
+export {
+  ItemLink as SurfaceItemLink,
+  ItemAnchor as SurfaceItemAnchor,
+  ItemButton as SurfaceItemButton,
+  ItemLabel as SurfaceItemLabel,
+} from './SurfaceList';
 export type { Item } from './SurfaceList';

@@ -1,3 +1,19 @@
-.card { padding: 12px; border-radius: 8px; color: var(--warning-600); background: var(--warning-100); }
-.cardError { color: var(--negative-600); background: var(--negative-100); }
-.cardNeutral { color: var(--neutral-700); background: var(--neutral-100); }
+.card {
+  padding: 12px 16px;
+  border-radius: 24px;
+  border: 1px solid var(--notice-300);
+  background-image: linear-gradient(113deg, var(--notice-200) 0%, var(--notice-300) 100%);
+  color: var(--notice-600);
+}
+
+.cardError {
+  border-color: var(--negative-300);
+  background-image: linear-gradient(113deg, var(--negative-200) 0%, var(--negative-300) 100%);
+  color: var(--negative-500);
+}
+
+.cardNeutral {
+  border-color: var(--neutral-300);
+  background-image: linear-gradient(113deg, var(--neutral-200) 0%, var(--neutral-300) 100%);
+  color: var(--neutral-800);
+}

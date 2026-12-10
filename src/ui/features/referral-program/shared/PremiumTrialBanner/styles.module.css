@@ -1,1 +1,4 @@
-.gradientText,.premiumTrialBanner { box-sizing: border-box; }
+.gradientText,
+.premiumTrialBanner {
+  box-sizing: border-box;
+}

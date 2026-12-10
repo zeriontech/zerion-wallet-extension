@@ -1,2 +1,9 @@
-.notification { position: fixed; right: 16px; top: 16px; z-index: 2147483647; }
-.hidden { display: none; }
+.notification {
+  position: fixed;
+  right: 16px;
+  top: 16px;
+  z-index: 2147483647;
+}
+.hidden {
+  display: none;
+}

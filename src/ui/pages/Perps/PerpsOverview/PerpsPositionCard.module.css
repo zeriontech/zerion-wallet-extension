@@ -1,1 +1,6 @@
-.card { display: block; margin: 8px; padding: 16px; border-radius: 13px; }
+.card {
+  display: block;
+  margin: 8px;
+  padding: 16px;
+  border-radius: 13px;
+}

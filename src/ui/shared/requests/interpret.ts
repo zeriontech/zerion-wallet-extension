@@ -1,8 +1,102 @@
 import { valueToHex } from 'src/shared/units/valueToHex';
 import type { MultichainTransaction } from 'src/shared/types/MultichainTransaction';
 import type { BackendSourceParams } from 'src/modules/zerion-api/shared';
+import type { InterpretResponse } from 'src/modules/zerion-api/requests/wallet-simulate-transaction';
+import type { SignatureInterpretResponse } from 'src/modules/zerion-api/requests/wallet-simulate-signature';
 import { ZerionAPI } from 'src/modules/zerion-api/zerion-api.client';
 import { invariant } from 'src/shared/invariant';
-import { getGas } from 'src/modules/ethereum/transactions/getGas';
-export function interpretTransactions({ address, chain, transactions, origin, currency }: { address: string; chain: string; transactions: MultichainTransaction[]; origin: string; currency: string }, { source }: BackendSourceParams) { const normalized = transactions.map((transaction) => { if (!transaction.evm) return { solana: transaction.solana }; const tx = transaction.evm; invariant(tx.nonce != null, 'EVM transaction nonce is required for simulation'); invariant(tx.from, 'EVM transaction from is required for simulation'); invariant(tx.to, 'EVM transaction to is required for simulation'); const gas = getGas(tx); invariant(gas, 'EVM transaction gas is required for simulation'); return { evm: { ...tx, gas: valueToHex(gas), gasPrice: tx.gasPrice == null ? null : valueToHex(tx.gasPrice), chainId: valueToHex(tx.chainId), type: tx.type == null ? tx.maxFeePerGas || tx.maxPriorityFeePerGas ? '0x2' : '0x1' : valueToHex(tx.type), nonce: valueToHex(tx.nonce), maxFee: tx.maxFeePerGas == null ? null : valueToHex(tx.maxFeePerGas), maxPriorityFee: tx.maxPriorityFeePerGas == null ? null : valueToHex(tx.maxPriorityFeePerGas), value: tx.value == null ? '0x0' : valueToHex(tx.value), data: tx.data ?? '0x', customData: tx.customData || null } }; }); return (ZerionAPI as any).walletSimulateTransactions({ address, chain, currency, domain: origin, transactions: normalized }, { source }); }
-export function interpretSignature({ address, chain, typedData, currency, origin }: { address: string; chain: string; typedData: unknown; currency: string; origin: string }, { source }: BackendSourceParams) { return ZerionAPI.walletSimulateSignature({ address, chain, currency, domain: origin, signature: { typedData } } as any, { source }); }
+import type { TransactionEVM } from 'src/shared/types/Quote';
+import type { TypedData } from '../../../modules/ethereum/message-signing/TypedData';
+import { getGas } from '../../../modules/ethereum/transactions/getGas';
+
+export function interpretTransactions(
+  {
+    address,
+    chain,
+    transactions,
+    origin,
+    currency,
+  }: {
+    address: string;
+    chain: string;
+    transactions: MultichainTransaction[];
+    origin: string;
+    currency: string;
+  },
+  { source }: BackendSourceParams,
+): Promise<InterpretResponse | null> {
+  let normalizedEvmTx: TransactionEVM | undefined = undefined;
+  const normalizedTxs = transactions.map((transaction) => {
+    if (transaction.evm) {
+      invariant(transaction.evm.nonce, 'EVM transaction nonce is required for simulation');
+      invariant(transaction.evm.from, 'EVM transaction from is required for simulation');
+      invariant(transaction.evm.to, 'EVM transaction to is required for simulation');
+      const gas = getGas(transaction.evm);
+      invariant(gas, 'EVM transaction gas is required for simulation');
+      normalizedEvmTx = {
+        ...transaction.evm,
+        from: transaction.evm.from,
+        to: transaction.evm.to,
+        gas: valueToHex(gas),
+        gasPrice: transaction.evm.gasPrice != null ? valueToHex(transaction.evm.gasPrice) : null,
+        chainId: valueToHex(transaction.evm.chainId),
+        type:
+          transaction.evm.type != null
+            ? valueToHex(transaction.evm.type)
+            : transaction.evm.maxFeePerGas || transaction.evm.maxPriorityFeePerGas
+              ? '0x2'
+              : '0x1',
+        nonce: valueToHex(transaction.evm.nonce),
+        maxFee:
+          transaction.evm.maxFeePerGas != null ? valueToHex(transaction.evm.maxFeePerGas) : null,
+        maxPriorityFee:
+          transaction.evm.maxPriorityFeePerGas != null
+            ? valueToHex(transaction.evm.maxPriorityFeePerGas)
+            : null,
+        value: transaction.evm.value != null ? valueToHex(transaction.evm.value) : '0x0',
+        data: transaction.evm.data != null ? transaction.evm.data : '0x',
+        customData: transaction.evm.customData || null,
+      };
+      return { evm: normalizedEvmTx };
+    }
+    return { solana: transaction.solana };
+  });
+  return ZerionAPI.walletSimulateTransactions(
+    {
+      address,
+      chain,
+      currency,
+      domain: origin,
+      transactions: normalizedTxs,
+    },
+    { source },
+  );
+}
+
+export function interpretSignature(
+  {
+    address,
+    chain,
+    typedData,
+    currency,
+    origin,
+  }: {
+    address: string;
+    chain: string;
+    typedData: TypedData;
+    currency: string;
+    origin: string;
+  },
+  { source }: BackendSourceParams,
+): Promise<SignatureInterpretResponse> {
+  return ZerionAPI.walletSimulateSignature(
+    {
+      address,
+      chain,
+      currency,
+      domain: origin,
+      signature: { typedData },
+    },
+    { source },
+  );
+}

@@ -1,3 +1,6 @@
-import { BrowserStorage } from '../../background/webapis/storage';
+import { BrowserStorage } from 'src/background/webapis/storage';
 import { analyticsIdKey } from './analyticsId';
-export const setAnalyticsId = (id: string) => BrowserStorage.set(analyticsIdKey, id);
+
+export async function setAnalyticsId(id: string) {
+  await BrowserStorage.set(analyticsIdKey, id);
+}

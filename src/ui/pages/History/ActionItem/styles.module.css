@@ -1,2 +1,7 @@
-.actionItem { position: relative; }
-.actionItemBackdropButton { position: absolute; inset: 0; }
+.actionItem {
+  position: relative;
+}
+.actionItemBackdropButton {
+  position: absolute;
+  inset: 0;
+}

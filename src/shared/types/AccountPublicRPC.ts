@@ -1,1 +1,1 @@
-export type { AccountPublicRPC } from '../../background/account/Account';
+export type { AccountPublicRPC } from 'src/background/account/Account';

@@ -1,7 +1,22 @@
-.calendar { display: grid; grid-template-columns: repeat(7, 1fr); }
-.dayButton { border: 0; }
-.dayName { text-align: center; }
-.dayPicker { padding: 16px; }
-.emptyDay { min-height: 32px; }
-.navButton { padding: 4px; }
-.triggerButton { cursor: pointer; }
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.dayButton {
+  border: 0;
+}
+.dayName {
+  text-align: center;
+}
+.dayPicker {
+  padding: 16px;
+}
+.emptyDay {
+  min-height: 32px;
+}
+.navButton {
+  padding: 4px;
+}
+.triggerButton {
+  cursor: pointer;
+}

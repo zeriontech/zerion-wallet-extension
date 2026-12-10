@@ -51,9 +51,7 @@ export function getLocalPendingDelay(
   if (!pending.length) return null;
   const age = nowMs - Math.max(...pending.map(({ timestamp }) => timestamp));
   if (age >= LOCAL_PENDING_MAX_AGE_MS) return null;
-  return age < LOCAL_PENDING_FAST_WINDOW_MS
-    ? PENDING_POLL_INTERVAL
-    : LOCAL_PENDING_SLOW_INTERVAL;
+  return age < LOCAL_PENDING_FAST_WINDOW_MS ? PENDING_POLL_INTERVAL : LOCAL_PENDING_SLOW_INTERVAL;
 }
 
 export function getBackendPendingDelay(ageMs: number): number {
@@ -154,8 +152,9 @@ export function startPendingActionsPoll({
     ? Date.now()
     : undefined;
 
+  const pollRef: { current: () => void } = { current: () => {} };
   const schedule = (delay: number) => {
-    timer = setTimeout(poll, delay);
+    timer = setTimeout(() => pollRef.current(), delay);
   };
 
   async function poll() {
@@ -167,9 +166,10 @@ export function startPendingActionsPoll({
     const data = queryClient.getQueryData<ActionsData>(queryKey);
     if (!data) return;
     const now = Date.now();
-    episodeStart = hasPollablePending(data) ? episodeStart ?? now : undefined;
+    episodeStart = hasPollablePending(data) ? (episodeStart ?? now) : undefined;
     const localDelay = getLocalPendingDelay(localPending.getActions(data), now);
-    const backendDelay = episodeStart === undefined ? null : getBackendPendingDelay(now - episodeStart);
+    const backendDelay =
+      episodeStart === undefined ? null : getBackendPendingDelay(now - episodeStart);
     const delay =
       localDelay === null
         ? backendDelay
@@ -195,11 +195,13 @@ export function startPendingActionsPoll({
           await queryClient.refetchQueries({ queryKey, exact: true });
         }
       }
-    } catch (error) {
-      console.warn('Pending actions poll failed', error);
+    } catch {
+      // a failed poll is retried on the next tick
     }
     if (!stopped) schedule(delay);
   }
+
+  pollRef.current = poll;
 
   const unsubscribe = visibility.subscribe(() => {
     if (hidden && !visibility.isHidden()) {
@@ -208,6 +210,7 @@ export function startPendingActionsPoll({
     }
   });
   schedule(PENDING_POLL_INTERVAL);
+
   return () => {
     stopped = true;
     clearTimeout(timer);

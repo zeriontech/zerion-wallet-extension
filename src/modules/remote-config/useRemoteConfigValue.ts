@@ -2,13 +2,15 @@ import { useQuery } from '@tanstack/react-query';
 import { walletPort } from 'src/ui/shared/channels';
 import type { RemoteConfig } from './types';
 
-export function useRemoteConfigValue<Key extends keyof RemoteConfig>(key: Key) {
+export function useRemoteConfigValue<K extends keyof RemoteConfig>(key: K) {
   return useQuery({
     queryKey: ['wallet/getRemoteConfigValue', key],
-    queryFn: async () =>
-      (await walletPort.request('getRemoteConfigValue', { key })) as RemoteConfig[Key],
+    queryFn: async () => {
+      const value = await walletPort.request('getRemoteConfigValue', { key });
+      return value as RemoteConfig[K];
+    },
     useErrorBoundary: false,
-    staleTime: 10_000,
+    staleTime: 10000,
     suspense: false,
     refetchOnMount: false,
     refetchOnWindowFocus: false,

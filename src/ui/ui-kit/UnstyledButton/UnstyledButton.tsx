@@ -1,2 +1,10 @@
 import React from 'react';
-export const UnstyledButton = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement>>(({ style, ...props }, ref) => <button ref={ref} style={{ appearance: 'none', border: 0, padding: 0, background: 'none', color: 'inherit', font: 'inherit', ...style }} {...props} />);
+import cx from 'classnames';
+import * as s from './UnstyledButton.module.css';
+
+export const UnstyledButton = React.forwardRef<
+  HTMLButtonElement,
+  React.ButtonHTMLAttributes<HTMLButtonElement>
+>(({ className, ...props }, ref) => {
+  return <button className={cx(s.button, className)} {...props} ref={ref} />;
+});

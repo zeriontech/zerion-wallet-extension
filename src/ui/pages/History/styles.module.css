@@ -1,3 +1,11 @@
-.filterOption { width: 100%; }
-.updateIconLoading { animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
+.filterOption {
+  width: 100%;
+}
+.updateIconLoading {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

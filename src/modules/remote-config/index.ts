@@ -1,16 +1,13 @@
-import { firebase } from './plugins/firebase';
-import {
-  activatePlugins,
-  get,
-  registerConfigPlugin,
-} from './pluginSystem';
+import { firebase as firebasePlugin } from './plugins/firebase';
+import { activatePlugins, registerConfigPlugin, get } from './pluginSystem';
+
 import type { RemoteConfig } from './types';
 
 export type { RemoteConfig };
 
-registerConfigPlugin(firebase);
+registerConfigPlugin(firebasePlugin);
 
-export function initialize() {
+export async function initialize() {
   return activatePlugins();
 }
 

@@ -1,57 +1,107 @@
 import { Store } from 'src/shared/store/store';
 
 export const SIGN_LOCK_TIMEOUT_MS = 120_000;
+
 export type SignLockKind = 'sign' | 'dismiss';
+
 export type SignLockHolder = { pendingActionId: string; kind: SignLockKind };
 
 export class SignLockBusyError extends Error {
   name = 'SignLockBusyError';
-  constructor() { super('Another transaction is being signed or dismissed'); }
+  constructor() {
+    super('Another transaction is being signed or dismissed');
+  }
 }
+
 export class SignLockCancelledError extends Error {
   name = 'SignLockCancelledError';
-  constructor() { super('Cancelled'); }
+  constructor() {
+    super('Cancelled');
+  }
 }
+
 export class SignLockTimeoutError extends Error {
   name = 'SignLockTimeoutError';
-  constructor() { super(`No answer within ${SIGN_LOCK_TIMEOUT_MS / 1000} seconds, please try again`); }
+  constructor() {
+    super(`No answer within ${SIGN_LOCK_TIMEOUT_MS / 1000} seconds, please try again`);
+  }
 }
-export interface SignLockHold { signal: AbortSignal; release(): void }
-export interface SignLock { store: Store<SignLockHolder | null>; acquire(holder: SignLockHolder): SignLockHold | null; cancel(): void }
 
+export interface SignLockHold {
+  /** Aborted with a `SignLockCancelledError` or a `SignLockTimeoutError` */
+  signal: AbortSignal;
+  release(): void;
+}
+
+export interface SignLock {
+  store: Store<SignLockHolder | null>;
+  acquire(holder: SignLockHolder): SignLockHold | null;
+  /** Ends the current hold as the holder's Cancel button does */
+  cancel(): void;
+}
+
+/** One Sign or Dismiss across all pending rows; every hold ends after `SIGN_LOCK_TIMEOUT_MS` at the latest. */
 export function createSignLock(): SignLock {
   const store = new Store<SignLockHolder | null>(null);
-  let active: { key: symbol; abort: AbortController; timer: ReturnType<typeof setTimeout> } | null = null;
-  const finish = (key: symbol, error?: Error) => {
-    if (active?.key !== key) return;
-    const { abort, timer } = active;
-    active = null;
+  let current: {
+    token: object;
+    controller: AbortController;
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
+
+  function end(token: object, reason?: Error) {
+    if (!current || current.token !== token) {
+      return;
+    }
+    const { controller, timer } = current;
+    current = null;
     clearTimeout(timer);
     store.setState(null);
-    if (error) abort.abort(error);
-  };
+    if (reason) {
+      controller.abort(reason);
+    }
+  }
+
   return {
     store,
     acquire(holder) {
-      if (active) return null;
-      const key = Symbol();
-      const abort = new AbortController();
-      const timer = setTimeout(() => finish(key, new SignLockTimeoutError()), SIGN_LOCK_TIMEOUT_MS);
-      active = { key, abort, timer };
+      if (current) {
+        return null;
+      }
+      const token = {};
+      const controller = new AbortController();
+      const timer = setTimeout(() => end(token, new SignLockTimeoutError()), SIGN_LOCK_TIMEOUT_MS);
+      current = { token, controller, timer };
       store.setState(holder);
-      return { signal: abort.signal, release: () => finish(key) };
+      return { signal: controller.signal, release: () => end(token) };
     },
-    cancel() { if (active) finish(active.key, new SignLockCancelledError()); },
+    cancel() {
+      if (current) {
+        end(current.token, new SignLockCancelledError());
+      }
+    },
   };
 }
 
 export const signLock = createSignLock();
 
+/** Settles with `promise`, or rejects with the signal's reason as soon as it aborts. */
 export function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(signal.reason);
-  return new Promise((resolve, reject) => {
-    const aborted = () => reject(signal.reason);
-    signal.addEventListener('abort', aborted, { once: true });
-    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', aborted));
+  if (signal.aborted) {
+    return Promise.reject(signal.reason);
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
   });
 }

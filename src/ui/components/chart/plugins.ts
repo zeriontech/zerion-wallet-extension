@@ -63,7 +63,8 @@ export function drawRangePlugin({
       ctx.lineTo(point.x, chart.height);
       ctx.lineTo(point.x, 0);
       ctx.closePath();
-      ctx.fillStyle = getTheme() === Theme.light ? 'rgba(0, 0, 0, 0.1)' : 'rgba(255, 255, 255, 0.1)';
+      ctx.fillStyle =
+        getTheme() === Theme.light ? 'rgba(0, 0, 0, 0.1)' : 'rgba(255, 255, 255, 0.1)';
       ctx.fill();
       ctx.restore();
     },

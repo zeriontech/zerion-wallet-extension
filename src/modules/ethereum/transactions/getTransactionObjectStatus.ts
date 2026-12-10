@@ -1,2 +1,36 @@
+import { invariant } from 'src/shared/invariant';
+import type { ActionStatus } from 'src/modules/zerion-api/requests/wallet-get-actions';
 import type { TransactionObject } from './types';
-export function getTransactionObjectStatus(item: TransactionObject): 'confirmed' | 'failed' | 'dropped' | 'pending' { if (item.signature) { if (item.dropped) return 'dropped'; if (!item.signatureStatus) return 'pending'; return item.signatureStatus.err ? 'failed' : 'confirmed'; } if (item.receipt) return item.receipt.status === 1 ? 'confirmed' : 'failed'; return item.dropped ? 'dropped' : 'pending'; }
+
+function transactionReceiptToActionStatus(
+  transactionObject: Pick<TransactionObject, 'receipt' | 'dropped'>,
+): ActionStatus {
+  return transactionObject.receipt
+    ? transactionObject.receipt.status === 1
+      ? 'confirmed'
+      : 'failed'
+    : transactionObject.dropped
+      ? 'dropped'
+      : 'pending';
+}
+
+function solanaTransactionObjectToStatus(transactionObject: TransactionObject): ActionStatus {
+  invariant(transactionObject.signature, 'Must be solana tx');
+  if (transactionObject.dropped) {
+    return 'dropped';
+  } else if (transactionObject.signatureStatus == null) {
+    return 'pending';
+  } else if (transactionObject.signatureStatus.err) {
+    return 'failed';
+  } else {
+    return 'confirmed';
+  }
+}
+
+export function getTransactionObjectStatus(transactionObject: TransactionObject) {
+  if (transactionObject.signature) {
+    return solanaTransactionObjectToStatus(transactionObject);
+  } else {
+    return transactionReceiptToActionStatus(transactionObject);
+  }
+}

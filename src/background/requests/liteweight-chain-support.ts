@@ -1,1 +1,3 @@
-export function initialize(account: unknown) { return account; }
+export function initialize(account: unknown) {
+  return account;
+}

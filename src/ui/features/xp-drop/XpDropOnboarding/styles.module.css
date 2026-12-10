@@ -1,14 +1,29 @@
-.onboardingStep { text-align: center; }
-.onboardingText { margin: 0 20px; }
+.onboardingStep {
+  text-align: center;
+}
+.onboardingText {
+  margin: 0 20px;
+}
 .gradientText {
   background: linear-gradient(90deg, #a024ef 0%, #fdbb6c 100%);
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-.coverImage { position: relative; left: -16px; width: calc(100% + 32px); object-fit: cover; }
-.progressCounter { position: relative; }
-.progressCounterValue { position: absolute; top: 13px; left: 21px; }
+.coverImage {
+  position: relative;
+  left: -16px;
+  width: calc(100% + 32px);
+  object-fit: cover;
+}
+.progressCounter {
+  position: relative;
+}
+.progressCounterValue {
+  position: absolute;
+  top: 13px;
+  left: 21px;
+}
 .criteriaItem {
   padding: 12px;
   background: var(--white);

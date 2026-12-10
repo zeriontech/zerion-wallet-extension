@@ -6,5 +6,9 @@ export const readme = {
   id: 'overview',
   name: 'Overview',
   description: null,
-  component: () => <MemoryRouter initialEntries={['/overview']}><Overview /></MemoryRouter>,
+  component: () => (
+    <MemoryRouter initialEntries={['/overview']}>
+      <Overview />
+    </MemoryRouter>
+  ),
 };

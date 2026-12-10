@@ -2,6 +2,14 @@ import { expect, type BrowserContext, type Locator, type Page } from '@playwrigh
 import { DAPP_URL } from 'e2e/dapp/config';
 import { ApprovalWindow, captureApprovalWindow } from './approval-window';
 
+declare global {
+  interface Window {
+    ethereum?: {
+      request(args: { method: string; params?: unknown }): Promise<unknown>;
+    };
+  }
+}
+
 export type DappRpcResponse<T> =
   | { ok: true; result: T }
   | { ok: false; error: { code?: number; message: string } };
@@ -212,12 +220,12 @@ export class TestDappPage {
    */
   async request<T>(method: string, params?: unknown): Promise<DappRpcResponse<T>> {
     return this.page.evaluate(
-      async ({ method, params }) => {
+      async ({ method, params }): Promise<DappRpcResponse<T>> => {
         if (!window.ethereum) {
           throw new Error('window.ethereum is not available on the dapp page');
         }
         return window.ethereum.request({ method, params }).then(
-          (result) => ({ ok: true as const, result }),
+          (result) => ({ ok: true as const, result: result as T }),
           (error: { code?: number; message?: string }) => ({
             ok: false as const,
             error: {
