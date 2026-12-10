@@ -1,5 +1,1 @@
-:where(.anchor) {
-  text-decoration: inherit;
-  color: inherit;
-  font-family: inherit;
-}
+.anchor{color:inherit;text-decoration:none}

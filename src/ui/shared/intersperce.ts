@@ -1,18 +1,9 @@
-export function intersperce<T>(
-  arr: (T | null | undefined)[],
-  getJoiner: (key: number, index: number) => T,
-): T[] {
+export function intersperce<T>(items: (T | null | undefined)[], joiner: (key: number, index: number) => T): T[] {
   const result: T[] = [];
-  let index = 0;
-  for (const el of arr) {
-    if (el == null) {
-      continue;
-    }
-    if (index > 0 && result.length) {
-      result.push(getJoiner(index * -1, index));
-    }
-    result.push(el);
-    index++;
+  for (const item of items) if (item != null) {
+    const index = Math.ceil(result.length / 2);
+    if (result.length) result.push(joiner(-index, index));
+    result.push(item);
   }
   return result;
 }

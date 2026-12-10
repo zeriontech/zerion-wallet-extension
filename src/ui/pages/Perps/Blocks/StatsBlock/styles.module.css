@@ -1,9 +1,2 @@
-.scrollContainer {
-  overflow-x: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.scrollContainer::-webkit-scrollbar {
-  display: none;
-}
+.scrollContainer { overflow-x: auto; scrollbar-width: none; }
+.scrollContainer::-webkit-scrollbar { display: none; }

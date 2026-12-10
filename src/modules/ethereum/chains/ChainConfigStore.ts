@@ -1,222 +1,25 @@
-import { produce } from 'immer';
-import { equal } from 'src/modules/fast-deep-equal';
-import type { Chain } from 'src/modules/networks/Chain';
-import { PersistentStore } from 'src/modules/persistent-store';
-import { upsert } from 'src/shared/upsert';
-import type { NetworksApiParams } from 'src/modules/networks/networks-api';
-import { getNetworkByChainId } from 'src/modules/networks/networks-api';
-import { upgradeRecord } from 'src/shared/type-utils/versions';
-import { INTERNAL_ORIGIN } from 'src/background/constants';
+import { PersistentStore } from '../../persistent-store';
 import type { AddEthereumChainParameter } from '../types/AddEthereumChainParameter';
-import { isCustomNetworkId, remapPinnedChains } from './helpers';
 import type { ChainConfig, EthereumChainConfig } from './types';
+import { isCustomNetworkId, remapPinnedChains } from './helpers';
 import { upgrades } from './versions';
+import { upgradeRecord } from '../../../shared/type-utils/versions';
+import { equal } from '../../fast-deep-equal';
+import { getNetworkByChainId, type NetworksApiParams } from '../../networks/networks-api';
 import { BACKEND_NETWORK_ORIGIN } from './constants';
-
-function remove<T>(arr: T[], predicate: (item: T) => boolean) {
-  const pos = arr.findIndex(predicate);
-  if (pos !== -1) {
-    arr.splice(pos, 1);
-  }
-}
-
-function updateChainOrigin(origin: string, prevOrigin: string | null) {
-  if (prevOrigin && prevOrigin !== BACKEND_NETWORK_ORIGIN && prevOrigin !== INTERNAL_ORIGIN) {
-    return prevOrigin;
-  }
-  return origin;
-}
-
+import { INTERNAL_ORIGIN } from '../../../background/constants';
 class ChainConfigStore extends PersistentStore<ChainConfig> {
-  static initialState: ChainConfig = {
-    version: 3,
-    ethereumChainConfigs: [],
-    visitedChains: [],
-  };
-
+  static initialState: ChainConfig = { version: 3, ethereumChainConfigs: [], visitedChains: [] };
   private networksApiParams: NetworksApiParams | null = null;
-
-  constructor(initialState: ChainConfig, key: string) {
-    super(initialState, key, {
-      retrieve: async (key) => {
-        const saved = await PersistentStore.readSavedState<ChainConfig>(key);
-        if (saved) {
-          return upgradeRecord(saved, upgrades);
-        }
-      },
-    });
-    this.ready().then(() => {
-      this.checkChainsForUpdates();
-    });
-  }
-
-  addVisitedChain(chain: Chain) {
-    const chainStr = chain.toString();
-    // we don't need to save custom ids in this list cause they are fully dependent on ethereumChainConfigs
-    if (isCustomNetworkId(chainStr)) {
-      return;
-    }
-    this.setState((state) =>
-      produce(state, (draft) => {
-        if (!draft.visitedChains) {
-          draft.visitedChains = [];
-        }
-        upsert(draft.visitedChains, chainStr, (x) => x);
-      }),
-    );
-  }
-
-  removeVisitedChain(chain: Chain) {
-    const chainStr = chain.toString();
-    this.setState((state) =>
-      produce(state, (draft) => {
-        if (!draft.visitedChains) {
-          draft.visitedChains = [];
-        }
-        remove(draft.visitedChains, (x) => x === chainStr);
-        if (draft.pinnedChains) {
-          remove(draft.pinnedChains, (x) => x === chainStr);
-        }
-      }),
-    );
-  }
-
-  pinChain(chain: Chain) {
-    const chainStr = chain.toString();
-    this.setState((state) =>
-      produce(state, (draft) => {
-        if (!draft.pinnedChains) {
-          draft.pinnedChains = [];
-        }
-        upsert(draft.pinnedChains, chainStr, (x) => x);
-      }),
-    );
-  }
-
-  unpinChain(chain: Chain) {
-    const chainStr = chain.toString();
-    this.setState((state) =>
-      produce(state, (draft) => {
-        if (draft.pinnedChains) {
-          remove(draft.pinnedChains, (x) => x === chainStr);
-        }
-      }),
-    );
-  }
-
-  setPinnedChains(chains: string[]) {
-    this.setState((state) => ({
-      ...state,
-      pinnedChains: Array.from(new Set(chains)),
-    }));
-  }
-
-  addEthereumChain(
-    value: AddEthereumChainParameter,
-    {
-      origin,
-      id,
-      prevId: maybePrevId,
-    }: {
-      origin: string;
-      id: string;
-      prevId: string | null;
-    },
-  ): EthereumChainConfig {
-    const prevId = maybePrevId || id;
-    const state = this.getState();
-    const existingItems = new Map(state.ethereumChainConfigs.map((config) => [config.id, config]));
-    const existingEntry = existingItems.get(prevId);
-    const existingPreviousIds = existingEntry?.previousIds || null;
-    const previousIds =
-      prevId !== id && !existingPreviousIds?.includes(prevId)
-        ? [...(existingPreviousIds || []), prevId]
-        : existingPreviousIds;
-    const now = Date.now();
-    const newEntry: EthereumChainConfig = {
-      origin: updateChainOrigin(origin, existingEntry?.origin || null),
-      created: existingEntry?.created ?? now,
-      updated: now,
-      value,
-      id,
-      previousIds,
-    };
-    if (existingEntry?.origin === newEntry.origin && equal(existingEntry.value, newEntry.value)) {
-      return existingEntry;
-    }
-    const newState = produce(state, (draft) => {
-      upsert(draft.ethereumChainConfigs, newEntry, (x) => (x.id === prevId ? id : x.id));
-      if (prevId !== id) {
-        draft.pinnedChains = remapPinnedChains(draft.pinnedChains, new Map([[prevId, id]]));
-      }
-    });
-    this.setState(newState);
-    return newEntry;
-  }
-
-  removeEthereumChain(chain: Chain) {
-    const chainStr = chain.toString();
-    this.setState((state) =>
-      produce(state, (draft) => {
-        remove(draft.ethereumChainConfigs, (x) => x.id === chainStr);
-        // Resetting a backend network keeps its pin, deleting a custom one drops it
-        if (isCustomNetworkId(chainStr) && draft.pinnedChains) {
-          remove(draft.pinnedChains, (x) => x === chainStr);
-        }
-      }),
-    );
-    // known networks should be kept in the `other networks` list after removing the config
-    this.addVisitedChain(chain);
-  }
-
-  setNetworksApiParams(params: NetworksApiParams) {
-    const prevSource = this.networksApiParams?.source;
-    this.networksApiParams = params;
-    if (prevSource !== params.source) {
-      this.checkChainsForUpdates();
-    }
-  }
-
-  private async checkChainsForUpdates() {
-    const { ethereumChainConfigs } = this.getState();
-    if (ethereumChainConfigs.length) {
-      const updatedEthereumChainConfigs: EthereumChainConfig[] = [];
-      const idMap = new Map<string, string>();
-      for (const config of ethereumChainConfigs) {
-        if (!this.networksApiParams || !isCustomNetworkId(config.id)) {
-          updatedEthereumChainConfigs.push(config);
-          continue;
-        }
-        try {
-          const { chainId } = config.value;
-          const network = await getNetworkByChainId(chainId, this.networksApiParams);
-          if (!network) {
-            throw new Error(`Unable to fetch network info by chainId: ${config.value.chainId}`);
-          }
-          // Remove user-defined is_testnet when network becomes backend-supported
-          const { is_testnet, ...valueWithoutTestnet } = config.value;
-          if (network.id !== config.id) {
-            idMap.set(config.id, network.id);
-          }
-          updatedEthereumChainConfigs.push({
-            ...config,
-            id: network.id,
-            value: valueWithoutTestnet,
-          });
-        } catch {
-          updatedEthereumChainConfigs.push(config);
-        }
-      }
-      this.setState((current) => ({
-        ...current,
-        ethereumChainConfigs: updatedEthereumChainConfigs,
-        pinnedChains: remapPinnedChains(current.pinnedChains, idMap),
-      }));
-    }
-  }
+  constructor(initial: ChainConfig, key: string) { super(initial, key, { retrieve: async (storageKey) => { const saved = await PersistentStore.readSavedState<any>(storageKey); return saved ? upgradeRecord(saved, upgrades) : undefined; } }); void this.ready().then(() => this.checkChainsForUpdates()); }
+  addVisitedChain(chain: { toString(): string }) { const id = chain.toString(); if (isCustomNetworkId(id)) return; this.setState((state) => ({ ...state, visitedChains: [...new Set([...(state.visitedChains || []), id])] })); }
+  removeVisitedChain(chain: { toString(): string }) { const id = chain.toString(); this.setState((state) => ({ ...state, visitedChains: (state.visitedChains || []).filter((item) => item !== id), pinnedChains: state.pinnedChains?.filter((item) => item !== id) })); }
+  pinChain(chain: { toString(): string }) { const id = chain.toString(); this.setState((state) => ({ ...state, pinnedChains: [...new Set([...(state.pinnedChains || []), id])] })); }
+  unpinChain(chain: { toString(): string }) { const id = chain.toString(); this.setState((state) => ({ ...state, pinnedChains: state.pinnedChains?.filter((item) => item !== id) })); }
+  setPinnedChains(chains: string[]) { this.setState((state) => ({ ...state, pinnedChains: [...new Set(chains)] })); }
+  addEthereumChain(value: AddEthereumChainParameter, { origin, id, prevId }: { origin: string; id: string; prevId: string | null }): EthereumChainConfig { const oldId = prevId || id, state = this.getState(), previous = state.ethereumChainConfigs.find((item) => item.id === oldId), preservedOrigin = previous?.origin && previous.origin !== BACKEND_NETWORK_ORIGIN && previous.origin !== INTERNAL_ORIGIN ? previous.origin : origin, priorIds = previous?.previousIds || null, previousIds = oldId !== id && !priorIds?.includes(oldId) ? [...(priorIds || []), oldId] : priorIds, now = Date.now(), entry = { origin: preservedOrigin, created: previous?.created ?? now, updated: now, value, id, previousIds } as EthereumChainConfig; if (previous && previous.origin === entry.origin && equal(previous.value, value)) return previous; const entries = state.ethereumChainConfigs.slice(), index = entries.findIndex((item) => item.id === oldId); if (index < 0) entries.push(entry); else entries[index] = entry; this.setState({ ...state, ethereumChainConfigs: entries, pinnedChains: oldId === id ? state.pinnedChains : remapPinnedChains(state.pinnedChains, new Map([[oldId,id]])) }); return entry; }
+  removeEthereumChain(chain: { toString(): string }) { const id = chain.toString(); this.setState((state) => ({ ...state, ethereumChainConfigs: state.ethereumChainConfigs.filter((item) => item.id !== id), pinnedChains: isCustomNetworkId(id) ? state.pinnedChains?.filter((item) => item !== id) : state.pinnedChains })); this.addVisitedChain(chain); }
+  setNetworksApiParams(params: NetworksApiParams) { const changed = this.networksApiParams?.source !== params.source; this.networksApiParams = params; if (changed) void this.checkChainsForUpdates(); }
+  private async checkChainsForUpdates() { const state = this.getState(); if (!state.ethereumChainConfigs.length) return; const entries: EthereumChainConfig[] = [], changes = new Map<string,string>(); for (const config of state.ethereumChainConfigs) { if (!this.networksApiParams || !isCustomNetworkId(config.id)) { entries.push(config); continue; } try { const network = await getNetworkByChainId(config.value.chainId, this.networksApiParams); if (!network) throw new Error('Network not found'); const value = { ...config.value } as AddEthereumChainParameter & { is_testnet?: boolean }; delete value.is_testnet; if (network.id !== config.id) changes.set(config.id, network.id); entries.push({ ...config, id: network.id, value }); } catch { entries.push(config); } } this.setState((current) => ({ ...current, ethereumChainConfigs: entries, pinnedChains: remapPinnedChains(current.pinnedChains, changes) })); }
 }
-
-export const chainConfigStore = new ChainConfigStore(
-  ChainConfigStore.initialState,
-  'chain-configs',
-);
+export const chainConfigStore = new ChainConfigStore(ChainConfigStore.initialState, 'chain-configs');

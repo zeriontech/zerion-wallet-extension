@@ -1,19 +1,9 @@
-import { openTurnstileWidgetIfNeeded } from 'src/ui/features/turnstile/helpers';
-import { getAddressProviderHeader } from './requests/shared.client';
-import type { ZerionApiContext } from './zerion-api-bare';
-import { ZerionApiBare } from './zerion-api-bare';
+import { ZerionApiBare, type ZerionApiContext } from './zerion-api-bare';
+import { searchQuery } from './requests/search-query';
 
 const context: ZerionApiContext = {
-  getAddressProviderHeader,
-  getKyOptions: () => ({
-    hooks: {
-      afterResponse: [
-        (_, __, response) => {
-          openTurnstileWidgetIfNeeded(response);
-        },
-      ],
-    },
-  }),
+  getAddressProviderHeader: async () => '',
+  getKyOptions: () => ({}),
 };
 
-export const ZerionAPI = Object.assign(context, ZerionApiBare);
+export const ZerionAPI = Object.assign(context, ZerionApiBare, { searchQuery });

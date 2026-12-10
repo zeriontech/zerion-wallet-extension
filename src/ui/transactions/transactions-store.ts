@@ -1,28 +1,20 @@
+import browser from 'webextension-polyfill';
 import { BrowserStorage } from 'src/background/webapis/storage';
 import { dataToModel } from 'src/modules/ethereum/transactions/model';
 import type { StoredTransactions } from 'src/modules/ethereum/transactions/types';
 import { Store } from 'src/shared/store/store';
-import browser from 'webextension-polyfill';
 
-class LocalTransactionsStore extends Store<StoredTransactions> {
-  constructor() {
-    super([]);
-    this.init();
-  }
+export const localTransactionsStore = new Store<StoredTransactions>([]);
 
-  async init() {
-    const transactions: StoredTransactions | undefined = await BrowserStorage.get('transactions');
-    if (transactions) {
-      this.setState(dataToModel(transactions));
-    }
-    browser.storage.onChanged.addListener((changes, _namespace) => {
-      if ('transactions' in changes) {
-        const newValue: StoredTransactions = changes.transactions.newValue || [];
-        this.setState(dataToModel(newValue));
-      }
-    });
-  }
+async function initialize() {
+  const transactions = await BrowserStorage.get<StoredTransactions>('transactions');
+  if (transactions) localTransactionsStore.setState(dataToModel(transactions));
+  browser.storage.onChanged.addListener((changes) => {
+    if (!('transactions' in changes)) return;
+    const updated = changes.transactions.newValue as StoredTransactions | undefined;
+    localTransactionsStore.setState(dataToModel(updated ?? []));
+  });
 }
 
-export const localTransactionsStore = new LocalTransactionsStore();
+void initialize();
 Object.assign(window, { localTransactionsStore });

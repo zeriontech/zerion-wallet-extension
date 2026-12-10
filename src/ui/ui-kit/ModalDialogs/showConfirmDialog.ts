@@ -1,17 +1,14 @@
 export function showConfirmDialog(dialog: HTMLDialogElement): Promise<string> {
   dialog.showModal();
   return new Promise((resolve, reject) => {
-    function handler() {
-      if (!dialog.returnValue || dialog.returnValue === 'cancel') {
-        reject(dialog.returnValue);
-      } else {
-        resolve(dialog.returnValue);
-      }
+    const finish = () => {
+      const value = dialog.returnValue;
+      value && value !== 'cancel' ? resolve(value) : reject(value);
       dialog.returnValue = '';
-      dialog.removeEventListener('close', handler);
-      dialog.removeEventListener('cancel', handler);
-    }
-    dialog.addEventListener('close', handler);
-    dialog.addEventListener('cancel', handler);
+      dialog.removeEventListener('close', finish);
+      dialog.removeEventListener('cancel', finish);
+    };
+    dialog.addEventListener('close', finish);
+    dialog.addEventListener('cancel', finish);
   });
 }

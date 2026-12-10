@@ -1,1 +1,1 @@
-export type { Permission } from 'src/background/Wallet/model/types';
+export type { Permission } from '../../background/Wallet/model/types';

@@ -1,11 +1,3 @@
 import React from 'react';
-import type { LinkProps } from 'react-router-dom';
-import { Link } from 'react-router-dom';
-import cx from 'classnames';
-import * as s from './styles.module.css';
-
-export const UnstyledLink = React.forwardRef(
-  ({ className, ...props }: LinkProps, ref: React.ForwardedRef<HTMLAnchorElement>) => {
-    return <Link ref={ref} className={cx(className, s.anchor)} {...props} />;
-  },
-);
+import { Link, type LinkProps } from 'react-router-dom';
+export const UnstyledLink = React.forwardRef<HTMLAnchorElement, LinkProps>(({ style, ...props }, ref) => <Link ref={ref} style={{ color: 'inherit', textDecoration: 'none', ...style }} {...props} />);

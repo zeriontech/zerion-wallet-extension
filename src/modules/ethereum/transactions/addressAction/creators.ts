@@ -1,411 +1,148 @@
 import { nanoid } from 'nanoid';
-import { capitalize } from 'src/shared/capitalize';
-import type { Networks } from 'src/modules/networks/Networks';
-import { createChain } from 'src/modules/networks/Chain';
-import { valueToHex } from 'src/shared/units/valueToHex';
-import { UnsupportedNetwork } from 'src/modules/networks/errors';
-import { normalizeChainId } from 'src/shared/normalizeChainId';
-import { v5ToPlainTransactionResponse } from 'src/background/Wallet/model/ethers-v5-types';
-import { parseSolanaTransaction } from 'src/modules/solana/transactions/parseSolanaTransaction';
-import { invariant } from 'src/shared/invariant';
-import { solFromBase64 } from 'src/modules/solana/transactions/create';
-import type { Asset } from 'src/defi-sdk.types';
-import type { AddressAction } from 'src/modules/zerion-api/requests/wallet-get-actions';
-import { getDecimals } from 'src/modules/networks/asset';
-import { baseToCommon } from 'src/shared/units/convert';
-import type { NetworkInfo } from 'src/modules/networks/NetworkInfo';
-import type { NetworksSource } from 'src/modules/zerion-api/shared';
-import type { IncomingTransactionWithChainId } from '../../types/IncomingTransaction';
-import type { TransactionObject } from '../types';
-import type { TransactionActionType } from '../describeTransaction';
-import { describeTransaction, type TransactionAction } from '../describeTransaction';
-import type { ChainId } from '../ChainId';
+import { v5ToPlainTransactionResponse } from '../../../../background/Wallet/model/ethers-v5-types';
+import { capitalize } from '../../../../shared/capitalize';
+import { invariant } from '../../../../shared/invariant';
+import { normalizeChainId } from '../../../../shared/normalizeChainId';
+import { baseToCommon } from '../../../../shared/units/convert';
+import { valueToHex } from '../../../../shared/units/valueToHex';
+import { parseSolanaTransaction } from '../../../solana/transactions/parseSolanaTransaction';
+import { solFromBase64 } from '../../../solana/transactions/create';
+import { createChain } from '../../../networks/Chain';
+import { getDecimals } from '../../../networks/asset';
+import { UnsupportedNetwork } from '../../../networks/errors';
 import { getTransactionObjectStatus } from '../getTransactionObjectStatus';
-import { fetchAssetFromAPI, type AssetQuery } from './fetchAssetFromAPI';
-import {
-  convertAssetToFungible,
-  getExplorerUrl,
-  ZERO_HASH,
-  type LocalAddressAction,
-} from './addressActionMain';
+import { describeTransaction } from '../describeTransaction';
+import type { AssetQuery } from './fetchAssetFromAPI';
+import { fetchAssetFromAPI } from './fetchAssetFromAPI';
+import { convertAssetToFungible, getExplorerUrl, ZERO_HASH, type LocalAddressAction } from './addressActionMain';
 
-export function getActionAssetQuery(
-  action: TransactionAction,
-  currency: string,
-): AssetQuery | null {
-  switch (action.type) {
-    case 'execute':
-    case 'send': {
-      if (!action.amount) {
-        return null;
-      }
-      return action.isNativeAsset
-        ? {
-            isNative: true,
-            id: action.assetId,
-            address: action.assetAddress,
-            currency,
-          }
-        : {
-            isNative: false,
-            address: action.assetAddress,
-            currency,
-          };
-    }
-    case 'revoke':
-    case 'approve': {
-      return { isNative: false, address: action.assetAddress, currency };
-    }
+export type LocalActionContentRequest = { transactionAction: any; assetQuery: AssetQuery; fillActs: boolean };
+export type LocalActionWithContentRequest = { addressAction: LocalAddressAction; contentRequest: LocalActionContentRequest | null };
+
+export function getActionAssetQuery(action: any, currency: string): AssetQuery | null | undefined {
+  if (action.type === 'send' || action.type === 'execute') {
+    if (!action.amount) return null;
+    return action.isNativeAsset
+      ? { isNative: true, id: action.assetId, address: action.assetAddress, currency }
+      : { isNative: false, address: action.assetAddress, currency };
   }
+  if (action.type === 'revoke' || action.type === 'approve') return { isNative: false, address: action.assetAddress, currency };
+  return undefined;
 }
 
-export function buildActionContent(
-  action: TransactionAction,
-  asset: Asset,
-  currency: string,
-): AddressAction['content'] {
-  switch (action.type) {
-    case 'execute':
-    case 'send': {
-      if (!action.amount) {
-        return null;
-      }
-      const commonQuantity = baseToCommon(
-        action.amount,
-        getDecimals({ asset, chain: action.chain }),
-      );
-      return {
-        approvals: null,
-        transfers: [
-          {
-            direction: 'out',
-            fungible: convertAssetToFungible(asset),
-            nft: null,
-            amount: {
-              currency,
-              usdValue: null,
-              quantity: commonQuantity.toFixed(),
-              value:
-                asset.price?.value != null
-                  ? commonQuantity.multipliedBy(asset.price.value).toNumber()
-                  : null,
-            },
-          },
-        ],
-      };
-    }
-    case 'revoke': {
-      return {
-        transfers: null,
-        approvals: [
-          {
-            fungible: convertAssetToFungible(asset),
-            nft: null,
-            collection: null,
-            unlimited: false,
-            amount: null,
-          },
-        ],
-      };
-    }
-    case 'approve': {
-      const commonQuantity = baseToCommon(
-        action.amount,
-        getDecimals({ asset, chain: action.chain }),
-      );
-      return {
-        transfers: null,
-        approvals: [
-          {
-            fungible: convertAssetToFungible(asset),
-            nft: null,
-            collection: null,
-            unlimited: false,
-            amount: {
-              currency,
-              usdValue: null,
-              quantity: commonQuantity.toFixed(),
-              value:
-                asset.price?.value != null
-                  ? commonQuantity.multipliedBy(asset.price.value).toNumber()
-                  : null,
-            },
-          },
-        ],
-      };
-    }
+export function buildActionContent(action: any, asset: any, currency: string): any {
+  const fungible = convertAssetToFungible(asset);
+  if (action.type === 'revoke') {
+    return { transfers: null, approvals: [{ fungible, nft: null, collection: null, unlimited: false, amount: null }] };
   }
+  if ((action.type === 'send' || action.type === 'execute') && !action.amount) return null;
+  if (action.type !== 'send' && action.type !== 'execute' && action.type !== 'approve') return undefined;
+  const quantity = baseToCommon(action.amount, getDecimals({ asset, chain: action.chain }));
+  const amount = {
+    currency,
+    usdValue: null,
+    quantity: quantity.toFixed(),
+    value: asset.price?.value == null ? null : quantity.multipliedBy(asset.price.value).toNumber(),
+  };
+  return action.type === 'approve'
+    ? { transfers: null, approvals: [{ fungible, nft: null, collection: null, unlimited: false, amount }] }
+    : { approvals: null, transfers: [{ direction: 'out', fungible, nft: null, amount }] };
 }
 
-export async function createActionContent(
-  action: TransactionAction,
-  currency: string,
-  source: NetworksSource,
-): Promise<AddressAction['content']> {
+export async function createActionContent(action: any, currency: string, source: string) {
   const query = getActionAssetQuery(action, currency);
-  if (!query) {
-    return null;
-  }
+  if (!query) return null;
   const asset = await fetchAssetFromAPI(query, source);
   return asset ? buildActionContent(action, asset, currency) : null;
 }
 
-/**
- * Describes the asset lookup a local action still needs before its content
- * can be shown. History resolves it per row, only once the row is on screen.
- */
-export type LocalActionContentRequest = {
-  transactionAction: TransactionAction;
-  assetQuery: AssetQuery;
-  /** Whether the only act was built locally and should get the content too */
-  fillActs: boolean;
-};
-
-export function applyLocalActionContent(
-  addressAction: LocalAddressAction,
-  request: LocalActionContentRequest,
-  content: AddressAction['content'],
-): LocalAddressAction {
+export function applyLocalActionContent(addressAction: LocalAddressAction, request: LocalActionContentRequest, content: any): LocalAddressAction {
   return {
     ...addressAction,
     content,
-    acts: request.fillActs
-      ? (addressAction.acts?.map((act) => ({ ...act, content })) ?? null)
-      : addressAction.acts,
+    acts: request.fillActs ? ((addressAction.acts as any[])?.map((act) => ({ ...act, content })) ?? null) : addressAction.acts,
   };
 }
 
-type AddressActionLabelType = 'to' | 'from' | 'application';
-
-const actionTypeToLabelType: Record<TransactionActionType, AddressActionLabelType> = {
-  deploy: 'from',
-  send: 'to',
-  execute: 'application',
-  approve: 'application',
-  revoke: 'application',
-};
-
-function createActionLabel(addressAction: TransactionAction): AddressAction['label'] {
-  const title = actionTypeToLabelType[addressAction.type];
-
+const actionLabel = (action: any) => {
+  const title = action.type === 'send' ? 'to' : action.type === 'deploy' ? 'from' : 'application';
   return {
     title,
     displayTitle: capitalize(title),
-    wallet:
-      addressAction.type === 'send'
-        ? {
-            address: addressAction.receiverAddress,
-            name: addressAction.receiverAddress,
-            iconUrl: null,
-          }
-        : null,
-    contract:
-      addressAction.type === 'send'
-        ? null
-        : {
-            address: addressAction.contractAddress,
-            dapp: {
-              id: addressAction.contractAddress,
-              name: addressAction.contractAddress,
-              iconUrl: null,
-              url: null,
-            },
-          },
+    wallet: action.type === 'send' ? { address: action.receiverAddress, name: action.receiverAddress, iconUrl: null } : null,
+    contract: action.type === 'send' ? null : {
+      address: action.contractAddress,
+      dapp: { id: action.contractAddress, name: action.contractAddress, iconUrl: null, url: null },
+    },
   };
-}
-
-export type LocalActionWithContentRequest = {
-  addressAction: LocalAddressAction;
-  contentRequest: LocalActionContentRequest | null;
 };
 
-/**
- * Builds the local action without any network requests. When the stored
- * interpretation has no content, the asset lookup is described in
- * `contentRequest` instead of being performed here.
- */
-async function pendingEvmTxToAddressAction(
-  transactionObject: TransactionObject,
-  loadNetworkByChainId: (chainId: ChainId) => Promise<Networks>,
-  currency: string,
-): Promise<LocalActionWithContentRequest> {
-  invariant(transactionObject.hash, 'Must be evm tx');
-  const { transaction, hash, timestamp, addressAction } = transactionObject;
-  let network: NetworkInfo | null;
-  const chainId = normalizeChainId(transaction.chainId);
+async function evmAction(item: any, loadNetworkByChainId: (id: any) => Promise<any>, currency: string): Promise<LocalActionWithContentRequest> {
+  invariant(item.hash, 'Must be evm tx');
+  const chainId = normalizeChainId(item.transaction.chainId);
   const networks = await loadNetworkByChainId(chainId);
-  try {
-    network = networks.getNetworkById(chainId);
-  } catch (error) {
-    if (error instanceof UnsupportedNetwork) {
-      network = null;
-    } else {
-      throw error;
-    }
-  }
-  const normalizedTx = {
-    ...v5ToPlainTransactionResponse(transaction),
-    chainId,
+  let network = null;
+  try { network = networks.getNetworkById(chainId); }
+  catch (error) { if (!(error instanceof UnsupportedNetwork)) throw error; }
+
+  const normalized = { ...v5ToPlainTransactionResponse(item.transaction), chainId };
+  const interpretation = network ? describeTransaction(normalized, { networks, chain: createChain(network.id) }) : null;
+  const fallbackLabel = interpretation ? actionLabel(interpretation) : null;
+  const stored = item.addressAction;
+  const assetQuery = interpretation && !stored?.content ? getActionAssetQuery(interpretation, currency) : null;
+  const contentRequest = assetQuery ? { transactionAction: interpretation, assetQuery, fillActs: !stored?.acts } : null;
+  const content = stored?.content || null;
+  const status = getTransactionObjectStatus(item);
+  const chain = {
+    id: network?.id || valueToHex(item.transaction.chainId),
+    name: network?.name || valueToHex(item.transaction.chainId),
+    iconUrl: network?.iconUrl || '',
   };
-  const action = network
-    ? describeTransaction(normalizedTx, {
-        networks,
-        chain: createChain(network.id),
-      })
-    : null;
-  const label = action ? createActionLabel(action) : null;
-  const assetQuery =
-    action && !addressAction?.content ? getActionAssetQuery(action, currency) : null;
-  const contentRequest =
-    action && assetQuery
-      ? {
-          transactionAction: action,
-          assetQuery,
-          fillActs: !addressAction?.acts,
-        }
-      : null;
-  const content = addressAction?.content || null;
-  const actionTransaction = {
-    hash,
-    chain: {
-      id: network?.id || valueToHex(transaction.chainId),
-      name: network?.name || valueToHex(transaction.chainId),
-      iconUrl: network?.iconUrl || '',
-    },
-    explorerUrl: getExplorerUrl(network?.explorer?.txUrl || null, hash),
-  };
-  const type = {
-    value: action?.type || 'execute',
-    displayValue: capitalize(action?.type || 'execute'),
-  };
-  const acts = [
-    {
-      content,
-      rate: null,
-      status: getTransactionObjectStatus(transactionObject),
-      label,
-      type,
-      transaction: actionTransaction,
-    },
-  ];
-  const localAddressAction: LocalAddressAction = {
-    id: hash,
-    address: transaction.from,
-    timestamp: timestamp ?? Date.now(),
-    status: getTransactionObjectStatus(transactionObject),
-    transaction: actionTransaction,
-    rawTransaction: {
-      ...normalizedTx,
-      hash,
-      chain: network
-        ? network.id
-        : // It's okay to fallback to a stringified chainId because this is
-          // only a representational object
-          valueToHex(transaction.chainId),
-      nonce: Number(transaction.nonce) || 0,
-    },
+  const transaction = { hash: item.hash, chain, explorerUrl: getExplorerUrl(network?.explorer?.txUrl || null, item.hash) };
+  const fallbackType = { value: interpretation?.type || 'execute', displayValue: capitalize(interpretation?.type || 'execute') };
+  const fallbackActs = [{ content, rate: null, status, label: fallbackLabel, type: fallbackType, transaction }];
+  const addressAction: LocalAddressAction = {
+    id: item.hash,
+    address: item.transaction.from,
+    timestamp: item.timestamp ?? Date.now(),
+    status,
+    transaction,
+    rawTransaction: { ...normalized, hash: item.hash, chain: network?.id || valueToHex(item.transaction.chainId), nonce: Number(item.transaction.nonce) || 0 },
     local: true,
-    relatedTransaction: transactionObject.relatedTransactionHash,
-    label: addressAction?.label || label,
-    type: addressAction?.type || type,
-    refund: addressAction?.refund || null,
-    fee: addressAction?.fee || null,
-    acts: addressAction?.acts || acts,
+    relatedTransaction: item.relatedTransactionHash,
+    label: stored?.label || fallbackLabel,
+    type: stored?.type || fallbackType,
+    refund: stored?.refund || null,
+    fee: stored?.fee || null,
+    acts: stored?.acts || fallbackActs,
     content,
   };
-  return { addressAction: localAddressAction, contentRequest };
+  return { addressAction, contentRequest };
 }
 
-function pendingSolanaTxToAddressAction(
-  transactionObject: TransactionObject,
-  currency: string,
-): LocalAddressAction {
-  invariant(transactionObject.signature, 'Must be solana tx');
-  const tx = solFromBase64(transactionObject.solanaBase64);
-  const action =
-    transactionObject.addressAction ||
-    parseSolanaTransaction(transactionObject.publicKey, tx, currency);
-  return {
-    ...action,
-    timestamp: transactionObject.timestamp,
-    status: getTransactionObjectStatus(transactionObject),
-    local: true,
-    rawTransaction: null,
-  };
+function solanaAction(item: any, currency: string): LocalAddressAction {
+  invariant(item.signature, 'Must be solana tx');
+  const parsed = item.addressAction || parseSolanaTransaction(item.publicKey, solFromBase64(item.solanaBase64), currency);
+  return { ...parsed, timestamp: item.timestamp, status: getTransactionObjectStatus(item), local: true, rawTransaction: null };
 }
 
-export async function pendingTransactionToAddressAction(
-  transactionObject: TransactionObject,
-  loadNetworkByChainId: (chainId: ChainId) => Promise<Networks>,
-  currency: string,
-): Promise<LocalActionWithContentRequest> {
-  if (transactionObject.hash) {
-    return pendingEvmTxToAddressAction(transactionObject, loadNetworkByChainId, currency);
-  } else if (transactionObject.signature) {
-    return {
-      addressAction: pendingSolanaTxToAddressAction(transactionObject, currency),
-      contentRequest: null,
-    };
-  } else {
-    throw new Error('Unexpected TransactionObject');
-  }
+export async function pendingTransactionToAddressAction(item: any, loadNetworkByChainId: (id: any) => Promise<any>, currency: string): Promise<LocalActionWithContentRequest> {
+  if (item.hash) return evmAction(item, loadNetworkByChainId, currency);
+  if (item.signature) return { addressAction: solanaAction(item, currency), contentRequest: null };
+  throw new Error('Unexpected TransactionObject');
 }
 
-export async function incomingTxToIncomingAddressAction(
-  transactionObject: {
-    transaction: IncomingTransactionWithChainId & { from: string };
-  } & Pick<TransactionObject, 'hash' | 'receipt' | 'timestamp' | 'dropped'>,
-  transactionAction: TransactionAction,
-  networks: Networks,
-  currency: string,
-  source: NetworksSource,
-): Promise<LocalAddressAction> {
-  const { transaction, timestamp } = transactionObject;
-  const network = networks.getNetworkById(normalizeChainId(transaction.chainId));
-  const label = createActionLabel(transactionAction);
+export async function incomingTxToIncomingAddressAction(item: any, transactionAction: any, networks: any, currency: string, source: string): Promise<LocalAddressAction> {
+  const network = networks.getNetworkById(normalizeChainId(item.transaction.chainId));
+  const label = actionLabel(transactionAction);
   const content = await createActionContent(transactionAction, currency, source);
-
-  const type = {
-    displayValue: capitalize(transactionAction.type),
-    value: transactionAction.type,
-  };
-
-  const actionTransaction = {
-    hash: ZERO_HASH,
-    chain: {
-      id: network?.id || valueToHex(transaction.chainId),
-      name: network?.name || valueToHex(transaction.chainId),
-      iconUrl: network?.iconUrl || '',
-    },
-    explorerUrl: null,
-  };
-
+  const type = { value: transactionAction.type, displayValue: capitalize(transactionAction.type) };
+  const transaction = { hash: ZERO_HASH, chain: { id: network.id, name: network.name, iconUrl: network.iconUrl || '' }, explorerUrl: null };
+  const act = { content, rate: null, status: 'pending', label, type, transaction };
   return {
-    id: nanoid(),
-    local: true,
-    address: transaction.from,
-    status: 'pending',
-    rawTransaction: {
-      hash: ZERO_HASH,
-      chain: network.id,
-      nonce: transaction.nonce ?? -1,
-    },
-    timestamp: timestamp ?? Date.now(),
-    label,
-    type,
-    content,
-    fee: null,
-    refund: null,
-    transaction: actionTransaction,
-    acts: [
-      {
-        content,
-        rate: null,
-        status: 'pending',
-        label,
-        type,
-        transaction: actionTransaction,
-      },
-    ],
+    id: nanoid(), local: true, address: item.transaction.from, status: 'pending',
+    rawTransaction: { hash: ZERO_HASH, chain: network.id, nonce: item.transaction.nonce ?? -1 },
+    timestamp: item.timestamp ?? Date.now(), label, type, content, fee: null, refund: null,
+    transaction, acts: [act],
   };
 }

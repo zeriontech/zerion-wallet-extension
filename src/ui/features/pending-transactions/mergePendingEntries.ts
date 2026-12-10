@@ -1,167 +1,81 @@
 import type { PendingAction } from 'src/modules/zerion-api/requests/wallet-get-actions';
 
-export type RowTransaction = {
-  hash?: string | null;
-  chain: { id: string };
-  sender?: string | null;
-  nonce?: number | null;
-};
-
-/** The shape every History row shares: a local action may have no acts and an act may have lost its transaction. */
-export type MergeRow = {
-  acts?: ReadonlyArray<{ transaction?: RowTransaction | null }> | null;
-  transaction?: RowTransaction | null;
-};
-
+export type RowTransaction = { hash?: string | null; chain: { id: string }; sender?: string | null; nonce?: number | null };
+export type MergeRow = { acts?: ReadonlyArray<{ transaction?: RowTransaction | null }> | null; transaction?: RowTransaction | null };
 export type LocalRow = MergeRow & { id: string; timestamp: number };
+export type PendingListEntry<L extends LocalRow = LocalRow> = { kind: 'local'; action: L } | { kind: 'remote'; item: PendingAction };
 
-export type PendingListEntry<L extends LocalRow = LocalRow> =
-  | { kind: 'local'; action: L }
-  | { kind: 'remote'; item: PendingAction };
-
-function isSameOnChainId(a: string | null | undefined, b: string | null | undefined): boolean {
-  if (!a || !b) {
-    return false;
-  }
-  if (a.startsWith('0x') && b.startsWith('0x')) {
-    return a.toLowerCase() === b.toLowerCase();
-  }
-  return a === b;
+function sameIdentifier(left: string | null | undefined, right: string | null | undefined): boolean {
+  if (!left || !right) return false;
+  return left.startsWith('0x') && right.startsWith('0x')
+    ? left.toLowerCase() === right.toLowerCase()
+    : left === right;
 }
+export const isSameTxHash = sameIdentifier;
 
-export const isSameTxHash = isSameOnChainId;
-
-export function matchesSearchQuery(searchQuery: string, value: unknown): boolean {
-  const words = searchQuery.toLowerCase().split(/\s+/);
-  const valueString = JSON.stringify(value).toLowerCase();
-  return words.every((word) => valueString.includes(word));
+export function matchesSearchQuery(query: string, value: unknown): boolean {
+  const text = JSON.stringify(value).toLowerCase();
+  return query.toLowerCase().split(/\s+/).every((part) => text.includes(part));
 }
 
 export function getEntryKey(entry: PendingListEntry): string {
-  return entry.kind === 'local'
-    ? `local:${entry.action.id}`
-    : `remote:${entry.item.pendingActionId}`;
-}
-
-function getEntryTimestamp(entry: PendingListEntry) {
-  return entry.kind === 'local' ? entry.action.timestamp : entry.item.timestamp;
-}
-
-const KIND_RANK: Record<PendingListEntry['kind'], number> = {
-  remote: 0,
-  local: 1,
-};
-
-function compareEntries(a: PendingListEntry, b: PendingListEntry) {
-  const keyA = getEntryKey(a);
-  const keyB = getEntryKey(b);
-  return (
-    getEntryTimestamp(b) - getEntryTimestamp(a) ||
-    KIND_RANK[a.kind] - KIND_RANK[b.kind] ||
-    (keyA < keyB ? -1 : keyA > keyB ? 1 : 0)
-  );
+  return entry.kind === 'local' ? `local:${entry.action.id}` : `remote:${entry.item.pendingActionId}`;
 }
 
 export function getRowTransactions(row: MergeRow): RowTransaction[] {
-  const transactions: RowTransaction[] = [];
-  for (const act of row.acts ?? []) {
-    if (act?.transaction) {
-      transactions.push(act.transaction);
-    }
-  }
-  if (row.transaction) {
-    transactions.push(row.transaction);
-  }
-  return transactions;
+  const result = (row.acts ?? []).flatMap((act) => act?.transaction ? [act.transaction] : []);
+  if (row.transaction) result.push(row.transaction);
+  return result;
 }
 
-function getHashes(rows: MergeRow[]) {
-  return rows.flatMap((row) => getRowTransactions(row).map((transaction) => transaction.hash));
+function hasMatchingHash(row: MergeRow, hashes: Array<string | null | undefined>) {
+  return getRowTransactions(row).some((tx) => hashes.some((hash) => sameIdentifier(tx.hash, hash)));
 }
 
-function carriesAnyHash(row: MergeRow, hashes: (string | null | undefined)[]) {
-  return getRowTransactions(row).some((transaction) =>
-    hashes.some((hash) => isSameTxHash(transaction.hash, hash)),
-  );
-}
-
-const isSameSender = isSameOnChainId;
-
-function consumesNonce(local: RowTransaction, indexed: RowTransaction) {
-  return (
-    local.nonce != null &&
-    indexed.nonce != null &&
-    indexed.chain.id === local.chain.id &&
-    isSameSender(indexed.sender, local.sender) &&
-    indexed.nonce >= local.nonce
-  );
-}
-
-function isNonceSuperseded(local: MergeRow, actions: MergeRow[]) {
-  return getRowTransactions(local).some((localTransaction) =>
-    actions.some((indexed) =>
-      getRowTransactions(indexed).some((indexedTransaction) =>
-        consumesNonce(localTransaction, indexedTransaction),
+export function isSupersededLocalAction(
+  local: MergeRow,
+  groups: { actions: MergeRow[]; pending: MergeRow[]; unsigned: MergeRow[] },
+): boolean {
+  const indexed = [...groups.actions, ...groups.pending, ...groups.unsigned];
+  const hashes = indexed.flatMap((row) => getRowTransactions(row).map((tx) => tx.hash));
+  if (hasMatchingHash(local, hashes)) return true;
+  return getRowTransactions(local).some((candidate) =>
+    candidate.nonce != null && groups.actions.some((row) =>
+      getRowTransactions(row).some((tx) =>
+        tx.nonce != null &&
+        tx.nonce >= candidate.nonce! &&
+        tx.chain.id === candidate.chain.id &&
+        sameIdentifier(tx.sender, candidate.sender),
       ),
     ),
   );
 }
 
-/** A local action leaves Pending once the backend has its hash, or a mined transaction on its chain from its sender used its nonce or a later one (WLT-2951, WLT-3067). */
-export function isSupersededLocalAction(
-  local: MergeRow,
-  {
-    actions,
-    pending,
-    unsigned,
-  }: { actions: MergeRow[]; pending: MergeRow[]; unsigned: MergeRow[] },
-): boolean {
-  return (
-    carriesAnyHash(local, getHashes([...actions, ...pending, ...unsigned])) ||
-    isNonceSuperseded(local, actions)
-  );
-}
-
-function isExcludedBySearch(action: LocalRow, searchQuery: string | undefined) {
-  return searchQuery ? !matchesSearchQuery(searchQuery, action) : false;
-}
-
 export function mergePendingEntries<L extends LocalRow>({
-  local,
-  pending,
-  unsigned,
-  searchQuery,
-  actions,
+  local, pending, unsigned, searchQuery, actions,
 }: {
   local: L[];
   pending: PendingAction[];
   unsigned: PendingAction[];
   searchQuery?: string;
-  /** The loaded actions the date groups render: a row carrying one of their hashes is not pending any more. */
   actions: MergeRow[] | undefined;
 }): PendingListEntry<L>[] {
-  const loadedHashes = getHashes(actions ?? []);
-  const isNotLoaded = (row: MergeRow) => !carriesAnyHash(row, loadedHashes);
-  const visibleLocal = local.filter(
-    (action) =>
-      !isSupersededLocalAction(action, {
-        actions: actions ?? [],
-        pending,
-        unsigned,
-      }) && !isExcludedBySearch(action, searchQuery),
+  const loaded = (actions ?? []).flatMap((row) => getRowTransactions(row).map((tx) => tx.hash));
+  const remote = (item: PendingAction): PendingListEntry<L> => ({ kind: 'remote', item });
+  const visibleLocal = local.filter((row) =>
+    !isSupersededLocalAction(row, { actions: actions ?? [], pending, unsigned }) &&
+    (!searchQuery || matchesSearchQuery(searchQuery, row)),
   );
-  const toRemoteEntry = (item: PendingAction): PendingListEntry<L> => ({
-    kind: 'remote',
-    item,
-  });
-  const toLocalEntry = (action: L): PendingListEntry<L> => ({
-    kind: 'local',
-    action,
-  });
-  return [
-    ...unsigned.filter(isNotLoaded).map(toRemoteEntry).sort(compareEntries),
-    ...[...pending.filter(isNotLoaded).map(toRemoteEntry), ...visibleLocal.map(toLocalEntry)].sort(
-      compareEntries,
-    ),
+  const timestamp = (entry: PendingListEntry<L>) => entry.kind === 'local' ? entry.action.timestamp : entry.item.timestamp;
+  const compare = (a: PendingListEntry<L>, b: PendingListEntry<L>) =>
+    timestamp(b) - timestamp(a) ||
+    Number(a.kind === 'local') - Number(b.kind === 'local') ||
+    (getEntryKey(a) < getEntryKey(b) ? -1 : getEntryKey(a) > getEntryKey(b) ? 1 : 0);
+  const fresh = (row: MergeRow) => !hasMatchingHash(row, loaded);
+  const unsignedEntries = unsigned.filter(fresh).map(remote).sort(compare);
+  const activeEntries: PendingListEntry<L>[] = [
+    ...pending.filter(fresh).map(remote),
+    ...visibleLocal.map((action) => ({ kind: 'local' as const, action })),
   ];
+  return [...unsignedEntries, ...activeEntries.sort(compare)];
 }

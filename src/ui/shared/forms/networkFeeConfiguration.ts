@@ -1,26 +1,9 @@
 import { isNumeric } from 'src/shared/isNumeric';
-import type {
-  CustomConfiguration,
-  NetworkFeeConfiguration,
-  NetworkFeeSpeed,
-} from 'src/shared/types/TransactionConfiguration';
+import type { CustomConfiguration, NetworkFeeConfiguration, NetworkFeeSpeed } from 'src/shared/types/TransactionConfiguration';
 import { gweiToWei, weiToGwei } from 'src/shared/units/formatGasPrice';
 
-type NetworkFeeSubset = {
-  networkFeeSpeed?: NetworkFeeSpeed;
-  maxFee?: string;
-  maxPriorityFee?: string;
-  gasPrice?: string;
-  gasLimit?: string;
-  nonce?: string;
-  slippage?: string;
-};
+type NetworkFeeSubset = Partial<Record<'maxFee' | 'maxPriorityFee' | 'gasPrice' | 'gasLimit' | 'nonce' | 'slippage', string>> & { networkFeeSpeed?: NetworkFeeSpeed };
 
-/**
- * Form-state keys that hold a user's network-fee override. An override is
- * bound to one chain and one prepared transaction or quote, so spread this
- * into the state whenever either changes, and after a broadcast.
- */
 export const CLEARED_NETWORK_FEE_OVERRIDES = {
   networkFeeSpeed: undefined,
   maxPriorityFee: undefined,
@@ -29,66 +12,38 @@ export const CLEARED_NETWORK_FEE_OVERRIDES = {
   gasLimit: undefined,
 } as const;
 
-export function toConfiguration(
-  formState: NetworkFeeSubset,
-  savedNetworkFee: NetworkFeeConfiguration | null = null,
-): CustomConfiguration {
-  const { maxFee, maxPriorityFee, nonce, gasPrice, slippage } = formState;
-  const isCustom = formState.networkFeeSpeed === 'custom';
-  const retainedCustom = savedNetworkFee
-    ? {
-        custom1559GasPrice: savedNetworkFee.custom1559GasPrice,
-        customClassicGasPrice: savedNetworkFee.customClassicGasPrice,
-      }
-    : null;
-  const networkFee: NetworkFeeConfiguration = formState.networkFeeSpeed
-    ? {
-        speed: formState.networkFeeSpeed,
-        custom1559GasPrice: isCustom
-          ? maxFee && isNumeric(maxFee) && maxPriorityFee && isNumeric(maxPriorityFee)
-            ? {
-                // TODO: Do not convert. When other forms update to the new Swap API,
-                // remove conversion in NetworkFeeDialog and here
-                maxFee: gweiToWei(maxFee),
-                priorityFee: gweiToWei(maxPriorityFee),
-              }
-            : null
-          : (retainedCustom?.custom1559GasPrice ?? null),
-        customClassicGasPrice: isCustom
-          ? gasPrice && isNumeric(gasPrice)
-            ? gweiToWei(gasPrice)
-            : null
-          : (retainedCustom?.customClassicGasPrice ?? null),
-        gasLimit: isCustom ? formState.gasLimit || null : null,
-      }
-    : (savedNetworkFee ?? {
-        speed: 'fast',
-        custom1559GasPrice: null,
-        customClassicGasPrice: null,
-        gasLimit: null,
-      });
+export function toConfiguration(state: NetworkFeeSubset, saved: NetworkFeeConfiguration | null = null): CustomConfiguration {
+  const custom = state.networkFeeSpeed === 'custom';
+  const valid = (value?: string) => value && isNumeric(value);
+  const networkFee: NetworkFeeConfiguration = state.networkFeeSpeed ? {
+    speed: state.networkFeeSpeed,
+    custom1559GasPrice: custom
+      ? valid(state.maxFee) && valid(state.maxPriorityFee)
+        ? { maxFee: gweiToWei(state.maxFee!), priorityFee: gweiToWei(state.maxPriorityFee!) }
+        : null
+      : saved?.custom1559GasPrice ?? null,
+    customClassicGasPrice: custom
+      ? valid(state.gasPrice) ? gweiToWei(state.gasPrice!) : null
+      : saved?.customClassicGasPrice ?? null,
+    gasLimit: custom ? state.gasLimit || null : null,
+  } : saved ?? { speed: 'fast', custom1559GasPrice: null, customClassicGasPrice: null, gasLimit: null };
   return {
     networkFee,
-    slippage: slippage != null && isNumeric(slippage) ? Number(slippage) : null,
-    nonce: nonce && isNumeric(nonce) ? nonce : null,
+    slippage: state.slippage != null && isNumeric(state.slippage) ? Number(state.slippage) : null,
+    nonce: valid(state.nonce) ? state.nonce! : null,
   };
 }
 
 export function fromConfiguration(configuration: CustomConfiguration): NetworkFeeSubset {
-  const toGwei = (value: number | undefined | null) => {
-    return value == null ? '' : String(weiToGwei(value));
-  };
-  const isCustom = configuration.networkFee.speed === 'custom';
+  const custom = configuration.networkFee.speed === 'custom';
+  const gwei = (value: number | null | undefined) => value == null ? '' : String(weiToGwei(value));
   return {
-    networkFeeSpeed:
-      configuration.networkFee.speed === 'fast' ? undefined : configuration.networkFee.speed,
-    maxFee: isCustom ? toGwei(configuration.networkFee.custom1559GasPrice?.maxFee) : undefined,
-    maxPriorityFee: isCustom
-      ? toGwei(configuration.networkFee.custom1559GasPrice?.priorityFee)
-      : undefined,
-    gasLimit: isCustom ? configuration.networkFee.gasLimit || undefined : undefined,
-    gasPrice: isCustom ? toGwei(configuration.networkFee.customClassicGasPrice) : undefined,
+    networkFeeSpeed: configuration.networkFee.speed === 'fast' ? undefined : configuration.networkFee.speed,
+    maxFee: custom ? gwei(configuration.networkFee.custom1559GasPrice?.maxFee) : undefined,
+    maxPriorityFee: custom ? gwei(configuration.networkFee.custom1559GasPrice?.priorityFee) : undefined,
+    gasPrice: custom ? gwei(configuration.networkFee.customClassicGasPrice) : undefined,
+    gasLimit: custom ? configuration.networkFee.gasLimit || undefined : undefined,
     nonce: configuration.nonce ? BigInt(configuration.nonce).toString() : undefined,
-    slippage: configuration.slippage != null ? String(configuration.slippage) : undefined,
+    slippage: configuration.slippage == null ? undefined : String(configuration.slippage),
   };
 }

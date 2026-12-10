@@ -1,74 +1,25 @@
-import { Store } from 'src/shared/store/store';
-import { BrowserStorage } from 'src/background/webapis/storage';
-
-type Options<S> = {
-  retrieve: (key: string) => Promise<S | undefined>;
-  save: (key: string, value: S) => Promise<void>;
-};
-
+import { Store } from '../shared/store/store';
+import { BrowserStorage } from '../background/webapis/storage';
 export class PersistentStore<T> extends Store<T> {
-  static async readSavedState<T>(key: string) {
-    return BrowserStorage.get<T>(key);
-  }
-
-  protected key: string;
-  protected isReady: boolean;
-  private readyPromise: Promise<void>;
-
-  public options: Options<T>;
-  public defaultOptions: Options<T> = {
-    retrieve: <S>(key: string) => PersistentStore.readSavedState<S>(key),
-    save: (key, value) => BrowserStorage.set(key, value),
-  };
-
-  constructor(initialState: T, key: string, options: Partial<Options<T>> = {}) {
-    super(initialState);
+  static readSavedState<S>(key: string) { return BrowserStorage.get<S>(key); }
+  private key: string;
+  private loaded: Promise<void>;
+  private readyToSave = false;
+  private retrieve: (key: string) => Promise<T | undefined>;
+  private save: (key: string, value: T) => Promise<void>;
+  constructor(key: string, fallback: () => T);
+  constructor(initial: T, key: string, options?: Partial<{ retrieve(key: string): Promise<T | undefined>; save(key: string, value: T): Promise<void> }>);
+  constructor(first: string | T, second: string | (() => T), options: Partial<{ retrieve(key: string): Promise<T | undefined>; save(key: string, value: T): Promise<void> }> = {}) {
+    const key = typeof first === 'string' ? first : second as string;
+    const initial = typeof first === 'string' ? (second as () => T)() : first;
+    super(initial);
     this.key = key;
-    this.options = { ...this.defaultOptions, ...options };
-    this.isReady = false;
-    this.readyPromise = this.restore();
-    this.on('change', (state) => {
-      // only write to disk after restore so that we're not making
-      // a redundant write on each initialization
-      if (this.isReady) {
-        this.options.save(this.key, state);
-      }
-    });
+    this.retrieve = options.retrieve || ((value) => PersistentStore.readSavedState<T>(value));
+    this.save = options.save || ((value, state) => BrowserStorage.set(value, state));
+    this.loaded = this.retrieve(key).then((value) => { if (value !== undefined) super.setState(value); this.readyToSave = true; });
   }
-
-  getState() {
-    if (!this.isReady) {
-      throw new Error('Do not access getState() before checking ready()');
-    }
-    return super.getState();
-  }
-
-  setState(...args: Parameters<Store<T>['setState']>) {
-    if (!this.isReady) {
-      if (process.env.NODE_ENV === 'development') {
-        // Throw only in dev mode in case some production flow depends on
-        // setting state sooner. Before this refactoring it was possible, so
-        // it shouldn't really break anything
-        throw new Error('You are trying to write to a PersistentStore before {ready}');
-      }
-    }
-    return super.setState(...args);
-  }
-
-  async restore() {
-    const saved = await this.options.retrieve(this.key);
-    if (saved) {
-      super.setState(saved);
-    }
-    this.isReady = true;
-  }
-
-  async ready(): Promise<void> {
-    return this.isReady ? Promise.resolve() : this.readyPromise;
-  }
-
-  async getSavedState() {
-    await this.ready();
-    return this.getState();
-  }
+  override setState(value: T | ((state: T) => T)) { super.setState(value); if (this.readyToSave) void this.save(this.key, this.getState()); }
+  async getSavedState() { await this.ready(); return this.getState(); }
+  ready() { return this.loaded; }
+  on(event: 'change', listener: (state: T) => void) { if (event !== 'change') throw new Error('Unsupported event'); return this.subscribe(listener); }
 }

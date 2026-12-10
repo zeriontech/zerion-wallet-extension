@@ -1,23 +1,14 @@
-export function pushUnique<T>(arr: T[], item: T) {
-  if (!arr.includes(item)) {
-    arr.push(item);
-  }
+export function pushUnique<T>(array: T[], item: T) {
+  if (!array.includes(item)) array.push(item);
+  return array;
 }
-
-export function removeFromArray<T>(arr: T[], item: T) {
-  const pos = arr.indexOf(item);
-  if (pos !== -1) {
-    arr.splice(pos, 1);
-  }
+export function removeFromArray<T>(array: T[], item: T) {
+  const index = array.indexOf(item);
+  if (index >= 0) array.splice(index, 1);
+  return array;
 }
-
-export function bringToFront<T>(arr: T[], cb: (item: T) => boolean) {
-  for (let i = 0; i < arr.length; i++) {
-    if (cb(arr[i])) {
-      const [item] = arr.splice(i, 1);
-      arr.unshift(item);
-      break;
-    }
-  }
-  return arr;
+export function bringToFront<T>(array: T[], predicate: (item: T) => boolean) {
+  const index = array.findIndex(predicate);
+  if (index > 0) array.unshift(...array.splice(index, 1));
+  return array;
 }

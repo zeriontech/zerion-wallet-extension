@@ -1,6 +1,4 @@
 import { ellipsis } from 'src/shared/typography';
-
 export function truncateAddress(address: string, padding = 6) {
-  const leadingPadding = address.startsWith('0x') ? 2 + padding : padding;
-  return `${address.slice(0, leadingPadding)}${ellipsis}${address.slice(0 - padding)}`;
+  return `${address.slice(0, address.startsWith('0x') ? padding + 2 : padding)}${ellipsis}${address.slice(-padding)}`;
 }

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Route, Routes } from 'react-router-dom';
-import { XpDropOnboarding } from './XpDropOnboarding';
 import { XpDropClaimFlow } from './XpDropClaimFlow';
+import { XpDropOnboarding } from './XpDropOnboarding';
 
 export function XpDrop() {
   return (

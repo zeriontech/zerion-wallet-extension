@@ -1,85 +1,13 @@
-import { STANDARD_ERROR_MAP } from '@walletconnect/jsonrpc-utils';
-
-/**
- * Provider Errors: https://eips.ethereum.org/EIPS/eip-1193#provider-errors
- * RPC Errors: https://eips.ethereum.org/EIPS/eip-1474#error-codes
- */
-
-/** RPC Errors */
-
-export class InvalidParams extends Error {
-  code = STANDARD_ERROR_MAP.INVALID_PARAMS.code;
-
-  constructor(message = STANDARD_ERROR_MAP.INVALID_PARAMS.message) {
-    super(message);
-  }
+class RpcError extends Error {
+  constructor(public code: number, message: string) { super(message); }
 }
-
-export class MethodNotFound extends Error {
-  code = STANDARD_ERROR_MAP.METHOD_NOT_FOUND.code;
-
-  constructor(message = STANDARD_ERROR_MAP.METHOD_NOT_FOUND.message) {
-    super(message);
-  }
-}
-export class MethodNotImplemented extends Error {
-  code = -32004;
-
-  constructor(message = 'Method not supported') {
-    super(message);
-  }
-}
-
-export class RecordNotFound extends Error {
-  code = STANDARD_ERROR_MAP.INTERNAL_ERROR.code;
-  constructor(message = 'Record not found') {
-    super(message);
-  }
-}
-
-/** Wallet Errors */
-
-export class UserRejected extends Error {
-  code = 4001; // User Rejected Request; The user rejected the request
-
-  constructor(message = 'Rejected by User') {
-    super(message);
-  }
-}
-
-export class UserRejectedTxSignature extends Error {
-  code = 4001;
-
-  constructor(message = 'Tx Signature: User denied transaction signature.') {
-    super(message);
-  }
-}
-
-export class OriginNotAllowed extends Error {
-  code = 4100; // Unauthorized; The requested method and/or account has not been authorized by the user
-
-  constructor(message = 'Origin Not Allowed: Try calling eth_requestAccounts first.') {
-    super(message);
-  }
-}
-
-export class SwitchChainError extends Error {
-  code = 4902;
-
-  constructor(
-    message = 'Unrecognized chainId: Try adding the chain using wallet_addEthereumChain first.',
-  ) {
-    super(message);
-  }
-}
-
-export class SessionExpired extends Error {
-  // 211210N is zerion in l33t
-  code = 2312103;
-
-  constructor(message = 'Session expired') {
-    super(message);
-  }
-}
-
+export class InvalidParams extends RpcError { constructor(message = 'Invalid params') { super(-32602, message); } }
+export class MethodNotFound extends RpcError { constructor(message = 'Method not found') { super(-32601, message); } }
+export class MethodNotImplemented extends RpcError { constructor(message = 'Method not supported') { super(-32004, message); } }
+export class RecordNotFound extends RpcError { constructor(message = 'Record not found') { super(-32603, message); } }
+export class UserRejected extends RpcError { constructor(message = 'Rejected by User') { super(4001, message); } }
+export class UserRejectedTxSignature extends RpcError { constructor(message = 'Tx Signature: User denied transaction signature.') { super(4001, message); } }
+export class OriginNotAllowed extends RpcError { constructor(message = 'Origin Not Allowed: Try calling eth_requestAccounts first.') { super(4100, message); } }
+export class SwitchChainError extends RpcError { constructor(message = 'Unrecognized chainId: Try adding the chain using wallet_addEthereumChain first.') { super(4902, message); } }
+export class SessionExpired extends RpcError { constructor(message = 'Session expired') { super(2312103, message); } }
 export class HandshakeFailed extends Error {}

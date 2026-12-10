@@ -1,1 +1,1 @@
-export { State as GlobalPreferences } from 'src/background/Wallet/GlobalPreferences';
+export type { State as GlobalPreferences } from '../../background/Wallet/GlobalPreferences';

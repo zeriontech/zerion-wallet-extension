@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 
 export type TradeMode = 'open' | 'add' | 'close';
 export type TradeSide = 'long' | 'short';
-
 export interface TradeFormState {
   mode: TradeMode | null;
   side: TradeSide | null;
@@ -13,76 +12,38 @@ export interface TradeFormState {
   stopLossPrice: string;
 }
 
-const KEYS = [
-  'mode',
-  'side',
-  'inputAmount',
-  'leverage',
-  'takeProfitPrice',
-  'stopLossPrice',
-] as const;
-
-function parseMode(value: string | null): TradeMode | null {
-  return value === 'open' || value === 'add' || value === 'close' ? value : null;
-}
-
-function parseSide(value: string | null): TradeSide | null {
-  return value === 'long' || value === 'short' ? value : null;
-}
-
-function parseLeverage(value: string | null): number | null {
-  if (value == null || value === '') return null;
-  const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? n : null;
-}
+const keys = ['mode', 'side', 'inputAmount', 'leverage', 'takeProfitPrice', 'stopLossPrice'] as const;
 
 export function useTradeFormState() {
-  const [searchParams] = useSearchParams();
+  const [params] = useSearchParams();
   const navigate = useNavigate();
-
-  const state = useMemo<TradeFormState>(
-    () => ({
-      mode: parseMode(searchParams.get('mode')),
-      side: parseSide(searchParams.get('side')),
-      inputAmount: searchParams.get('inputAmount') ?? '',
-      leverage: parseLeverage(searchParams.get('leverage')),
-      takeProfitPrice: searchParams.get('takeProfitPrice') ?? '',
-      stopLossPrice: searchParams.get('stopLossPrice') ?? '',
-    }),
-    [searchParams],
-  );
-
-  const updateState = useCallback(
-    (patch: Partial<TradeFormState>, options?: { replace?: boolean }) => {
-      const next = new URLSearchParams(searchParams);
-      for (const key of KEYS) {
-        if (!(key in patch)) continue;
-        const value = patch[key];
-        if (value === null || value === undefined || (typeof value === 'string' && value === '')) {
-          next.delete(key);
-        } else {
-          next.set(key, String(value));
-        }
-      }
-      navigate(
-        { search: next.toString() ? `?${next.toString()}` : '' },
-        { replace: options?.replace ?? true },
-      );
-    },
-    [navigate, searchParams],
-  );
-
-  const clearForm = useCallback(
-    (options?: { replace?: boolean }) => {
-      const next = new URLSearchParams(searchParams);
-      for (const key of KEYS) next.delete(key);
-      navigate(
-        { search: next.toString() ? `?${next.toString()}` : '' },
-        { replace: options?.replace ?? true },
-      );
-    },
-    [navigate, searchParams],
-  );
-
+  const state = useMemo<TradeFormState>(() => {
+    const mode = params.get('mode');
+    const side = params.get('side');
+    const leverage = Number(params.get('leverage'));
+    return {
+      mode: mode === 'open' || mode === 'add' || mode === 'close' ? mode : null,
+      side: side === 'long' || side === 'short' ? side : null,
+      inputAmount: params.get('inputAmount') ?? '',
+      leverage: Number.isFinite(leverage) && leverage > 0 ? leverage : null,
+      takeProfitPrice: params.get('takeProfitPrice') ?? '',
+      stopLossPrice: params.get('stopLossPrice') ?? '',
+    };
+  }, [params]);
+  const apply = useCallback((patch: Partial<TradeFormState>, replace = true) => {
+    const next = new URLSearchParams(params);
+    for (const key of keys) if (key in patch) {
+      const value = patch[key];
+      if (value == null || value === '') next.delete(key);
+      else next.set(key, String(value));
+    }
+    navigate({ search: next.toString() }, { replace });
+  }, [navigate, params]);
+  const updateState = useCallback((patch: Partial<TradeFormState>, options?: { replace?: boolean }) => apply(patch, options?.replace), [apply]);
+  const clearForm = useCallback((options?: { replace?: boolean }) => {
+    const next = new URLSearchParams(params);
+    keys.forEach((key) => next.delete(key));
+    navigate({ search: next.toString() }, { replace: options?.replace ?? true });
+  }, [navigate, params]);
   return { state, updateState, clearForm };
 }

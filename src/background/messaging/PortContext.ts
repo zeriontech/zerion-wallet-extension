@@ -1,4 +1,1 @@
-export interface PortContext {
-  origin?: string;
-  tabId?: number;
-}
+export interface PortContext { origin?: string; tabId?: number }

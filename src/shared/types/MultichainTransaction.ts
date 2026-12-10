@@ -1,11 +1,2 @@
-import type { SolTxSerializable } from 'src/modules/solana/SolTransaction';
-import type { IncomingTransactionWithChainId } from 'src/modules/ethereum/types/IncomingTransaction';
-import type { OneOf } from '../type-utils/OneOf';
-
-export type MultichainTransaction<
-  E extends IncomingTransactionWithChainId = IncomingTransactionWithChainId,
-  S extends SolTxSerializable = SolTxSerializable,
-> = OneOf<{
-  evm: E;
-  solana: S;
-}>;
+import type { StringBase64 } from './StringBase64';
+export type MultichainTransaction<E = Record<string, unknown>> = { evm: E; solana?: never } | { solana: StringBase64; evm?: never };

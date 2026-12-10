@@ -1,51 +1,20 @@
 import React from 'react';
-import { formatCurrencyToParts, formatCurrencyValue } from 'src/shared/units/formatCurrencyValue';
-import { formatPercent } from 'src/shared/units/formatPercent';
-import { BlurrableBalance } from 'src/ui/components/BlurrableBalance';
-import { NBSP } from 'src/shared/typography';
-import { NeutralDecimals } from 'src/ui/ui-kit/NeutralDecimals';
-import { UIText } from 'src/ui/ui-kit/UIText';
-import { VStack } from 'src/ui/ui-kit/VStack';
 import type { WalletPortfolio } from 'src/modules/zerion-api/requests/wallet-get-portfolio';
+import { formatCurrencyValue } from 'src/shared/units/formatCurrencyValue';
 
 interface Props {
   walletPortfolio: WalletPortfolio | undefined;
   currency: string;
 }
 
-export function PercentageChange({ walletPortfolio, currency }: Props) {
-  const relativeValue = walletPortfolio?.change24h.relative ?? null;
-  const absoluteValue = walletPortfolio?.change24h.absolute ?? null;
-  const isNonNegative = relativeValue == null || relativeValue >= 0;
-  const isPositive = relativeValue != null && relativeValue > 0;
-  const color = isNonNegative ? 'var(--positive-500)' : 'var(--negative-500)';
+const percentage = new Intl.NumberFormat('en', { maximumFractionDigits: 2 });
 
-  return (
-    <VStack gap={0}>
-      <BlurrableBalance kind="headline/h1" color="var(--black)">
-        <UIText kind="headline/h1">
-          {walletPortfolio?.totalValue != null ? (
-            <NeutralDecimals
-              parts={formatCurrencyToParts(walletPortfolio.totalValue, 'en', currency)}
-            />
-          ) : (
-            NBSP
-          )}
-        </UIText>
-      </BlurrableBalance>
-      {relativeValue != null ? (
-        <UIText kind="small/regular" color={color} style={{ display: 'flex', gap: 4 }}>
-          <span>{`${isPositive ? '+' : ''}${formatPercent(relativeValue, 'en')}%`}</span>
-          {absoluteValue != null ? (
-            <BlurrableBalance kind="small/regular" color={color}>
-              {`(${formatCurrencyValue(Math.abs(absoluteValue), 'en', currency)})`}
-            </BlurrableBalance>
-          ) : null}
-          <span>Today</span>
-        </UIText>
-      ) : (
-        <UIText kind="small/regular">{NBSP}</UIText>
-      )}
-    </VStack>
-  );
+export function PercentageChange({ walletPortfolio, currency }: Props) {
+  const relative = walletPortfolio?.change24h.relative;
+  const absolute = walletPortfolio?.change24h.absolute;
+  const color = relative == null || relative >= 0 ? 'var(--positive-500)' : 'var(--negative-500)';
+  return <div>
+    <strong>{walletPortfolio ? formatCurrencyValue(walletPortfolio.totalValue, 'en', currency) : ' '}</strong>
+    {relative == null ? <div> </div> : <div style={{ color }}><span>{relative > 0 ? '+' : ''}{percentage.format(relative)}%</span>{absolute == null ? null : <span> ({formatCurrencyValue(Math.abs(absolute), 'en', currency)})</span>} <span>Today</span></div>}
+  </div>;
 }

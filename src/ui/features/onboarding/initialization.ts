@@ -3,14 +3,10 @@ import { openOnboarding } from 'src/shared/openOnboarding';
 import { OnboardingInterrupt } from './errors';
 
 export async function maybeOpenOnboarding() {
-  const hasExistingUser = Boolean(await getCurrentUser());
-  const isOnboarding = document.location.hash.startsWith('#/onboarding');
-
-  if (!isOnboarding && !hasExistingUser) {
+  const hasUser = Boolean(await getCurrentUser());
+  if (!document.location.hash.startsWith('#/onboarding') && !hasUser) {
     openOnboarding();
-    await chrome.sidePanel.setPanelBehavior({
-      openPanelOnActionClick: false,
-    });
+    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
     window.close();
     throw new OnboardingInterrupt();
   }

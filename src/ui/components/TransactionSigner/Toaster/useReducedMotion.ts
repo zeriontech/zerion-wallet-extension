@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 
 export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  });
+  const query = '(prefers-reduced-motion: reduce)';
+  const [value, setValue] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia(query).matches,
+  );
   useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const handler = (e: MediaQueryListEvent) => setReduced(e.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
+    const media = window.matchMedia(query);
+    const update = () => setValue(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
   }, []);
-  return reduced;
+  return value;
 }

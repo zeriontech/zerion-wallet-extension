@@ -1,6 +1,1 @@
-import { postInfo } from '../postInfo';
-import type { PerpDexsResponse } from './perp-dexs.types';
-
-export async function perpDexs(): Promise<PerpDexsResponse | null> {
-  return postInfo<PerpDexsResponse>({ type: 'perpDexs' });
-}
+import { postInfo } from '../postInfo'; import type { PerpDexsResponse } from './perp-dexs.types'; export const perpDexs = () => postInfo<PerpDexsResponse>({ type: 'perpDexs' });

@@ -1,10 +1,1 @@
-export type InDappNotification =
-  | {
-      notificationEvent: 'chainChanged';
-      networkName: string;
-      networkIcon: string;
-    }
-  | {
-      notificationEvent: 'switchChainError';
-      chainId: string;
-    };
+export type InDappNotification = { id: string; title: string; description?: string; url?: string };

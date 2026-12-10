@@ -2,28 +2,18 @@ import type { AddressParams } from 'src/defi-sdk.types';
 import type { TransactionObject } from 'src/modules/ethereum/transactions/types';
 import { normalizeAddress } from 'src/shared/normalizeAddress';
 
-interface MultipleAddressesParam {
-  addresses: string[];
-}
-
-function isMultipleAddressesParam(x: AddressParams): x is MultipleAddressesParam {
-  return 'addresses' in x;
-}
-
 export function filterAddressTransactions(
   addressParams: AddressParams,
   transactions: TransactionObject[],
 ) {
-  return transactions.filter((tx) => {
-    const txFromRaw = tx.transaction ? tx.transaction.from : tx.publicKey;
-    if (!txFromRaw) {
-      return false;
-    }
-    const txFrom = normalizeAddress(txFromRaw);
-    if (isMultipleAddressesParam(addressParams)) {
-      return addressParams.addresses.includes(txFrom);
-    } else {
-      return txFrom === normalizeAddress(addressParams.address);
-    }
+  let allowed: string[] | null = null;
+  let address: string | null = null;
+  if ('addresses' in addressParams) allowed = addressParams.addresses;
+  else address = normalizeAddress(addressParams.address);
+  return transactions.filter((item) => {
+    const sender = item.transaction?.from ?? item.publicKey;
+    if (!sender) return false;
+    const normalized = normalizeAddress(sender);
+    return allowed ? allowed.includes(normalized) : normalized === address;
   });
 }

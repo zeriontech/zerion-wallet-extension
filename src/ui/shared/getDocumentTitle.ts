@@ -1,6 +1,1 @@
-export function getDocumentTitle(pageTitle?: string | null) {
-  if (!pageTitle) {
-    return 'Zerion';
-  }
-  return `Zerion · ${pageTitle}`;
-}
+export function getDocumentTitle(pageTitle?: string | null) { return pageTitle ? `Zerion · ${pageTitle}` : 'Zerion'; }

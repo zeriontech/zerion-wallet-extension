@@ -1,17 +1,2 @@
-.actionItemBackdropButton {
-  position: absolute;
-  top: -8px;
-  right: -12px;
-  bottom: -8px;
-  left: -8px;
-  z-index: 0;
-  border-radius: 12px;
-}
-
-.actionItem > *:not(.actionItemBackdropButton) {
-  z-index: 1;
-}
-
-.actionItem:hover .actionItemBackdropButton {
-  background-color: var(--neutral-200);
-}
+.actionItem { position: relative; }
+.actionItemBackdropButton { position: absolute; inset: 0; }

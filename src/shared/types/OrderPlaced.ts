@@ -1,11 +1,2 @@
-import type { TransactionContextParams } from './SignatureContextParams';
-
-export type OrderPlaced = {
-  orderId: string;
-  quoteId: string;
-  address: string;
-};
-
-export type OrderPlacedReport = OrderPlaced & {
-  context: TransactionContextParams;
-};
+export type OrderPlaced = { orderId: string; chain: string };
+export type OrderPlacedReport = OrderPlaced & { hash: string };

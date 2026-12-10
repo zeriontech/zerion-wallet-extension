@@ -1,46 +1,6 @@
-import { isJsonRpcPayload, isJsonRpcRequest } from '@walletconnect/jsonrpc-utils';
-import type { Wallet } from 'src/shared/types/Wallet';
-import { isClassProperty } from 'src/shared/core/isClassProperty';
-import { isDappRpcMethod } from 'src/background/Wallet/dappRpcMethods';
-import { PORT_NAMES } from 'src/shared/portNames';
-import { mapRPCMessageToController } from '../mapRPCMessageToController';
+import { isDappRpcMethod } from '../../Wallet/dappRpcMethods';
+import { PORT_NAMES } from '../../../shared/portNames';
 import { getPortContext } from '../getPortContext';
+import { mapRPCMessageToController } from '../mapRPCMessageToController';
 import type { PortMessageHandler } from '../PortRegistry';
-
-export function createWalletMessageHandler(getWallet: () => Wallet): PortMessageHandler {
-  return function walletMessageHandler(port, msg): boolean {
-    const isValidRequest = isJsonRpcPayload(msg) && isJsonRpcRequest(msg);
-
-    if (!isValidRequest) {
-      return false;
-    }
-    const context = getPortContext(port);
-    const { method } = msg;
-
-    function mapToControllerIfPossible<T>(controller: T) {
-      if (
-        isClassProperty(controller, method) &&
-        typeof controller[method as keyof typeof controller] === 'function'
-      ) {
-        mapRPCMessageToController(port, msg, controller, context);
-        return true;
-      } else {
-        return false;
-      }
-    }
-
-    if (port.name === PORT_NAMES.ethereum) {
-      // Web pages reach this port: only declared RPC methods are dispatched
-      if (!isDappRpcMethod(method)) {
-        return false;
-      }
-      mapRPCMessageToController(port, msg, getWallet().publicEthereumController, context);
-      return true;
-    } else if (port.name === PORT_NAMES.wallet) {
-      const controller = getWallet();
-      return mapToControllerIfPossible(controller);
-    } else {
-      return false;
-    }
-  };
-}
+export function createWalletMessageHandler(getWallet: () => any): PortMessageHandler { return (port, message: any) => { if (!message?.method || message.jsonrpc !== '2.0') return false; const wallet = getWallet(); if (port.name === PORT_NAMES.ethereum) { if (!isDappRpcMethod(message.method)) return false; mapRPCMessageToController(port, message, wallet.publicEthereumController, getPortContext(port)); return true; } if (port.name === PORT_NAMES.wallet) { mapRPCMessageToController(port, message, wallet, getPortContext(port)); return true; } return false; }; }

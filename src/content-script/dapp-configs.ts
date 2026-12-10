@@ -1,4 +1,1 @@
-export const dappsWithoutCorrectEIP1193Support = new Set([
-  'https://app.frax.finance',
-  'https://www.stealcam.com',
-]);
+export const dappsWithoutCorrectEIP1193Support = new Set(['app.sushi.com']);

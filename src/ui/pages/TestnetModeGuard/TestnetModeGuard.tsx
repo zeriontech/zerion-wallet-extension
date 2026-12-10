@@ -1,55 +1,11 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { NetworkInfo } from 'src/modules/networks/NetworkInfo';
 import { invariant } from 'src/shared/invariant';
-import { NetworkIcon } from 'src/ui/components/NetworkIcon';
-import { PageBottom } from 'src/ui/components/PageBottom';
-import { PageColumn } from 'src/ui/components/PageColumn';
 import { windowPort } from 'src/ui/shared/channels';
-import { Button } from 'src/ui/ui-kit/Button';
-import { UIText } from 'src/ui/ui-kit/UIText';
-import { VStack } from 'src/ui/ui-kit/VStack';
-
 export function TestnetModeGuard() {
-  const [params] = useSearchParams();
-  const windowId = params.get('windowId');
-  invariant(windowId, 'windowId get-parameter is required');
-  const targetNetwork = params.get('targetNetwork');
-  invariant(targetNetwork, 'targetNetwork get-parameter is required');
-  const network = useMemo(() => JSON.parse(targetNetwork) as NetworkInfo, [targetNetwork]);
-
-  const handleConfirm = () => windowPort.confirm(windowId, {});
-  const handleReject = () => windowPort.reject(windowId);
-
-  return (
-    <PageColumn>
-      <div style={{ display: 'grid', gridTemplateRows: '1fr auto', flexGrow: 1 }}>
-        <VStack
-          gap={16}
-          style={{
-            placeSelf: 'center',
-            placeItems: 'center',
-            textAlign: 'center',
-          }}
-        >
-          <NetworkIcon size={36} name={network.name} src={network.iconUrl} />
-          <UIText kind="headline/h3">Switching to {network.name}?</UIText>
-          <UIText kind="body/regular">
-            Testnet mode is currently active. Would you like to disable it and interact with{' '}
-            {network.name} instead?
-          </UIText>
-        </VStack>
-
-        <VStack gap={8} style={{ marginTop: 'auto' }}>
-          <Button kind="primary" onClick={handleConfirm}>
-            Disable and Continue
-          </Button>
-          <Button kind="regular" onClick={handleReject}>
-            Cancel
-          </Button>
-        </VStack>
-      </div>
-      <PageBottom />
-    </PageColumn>
-  );
+  const [params] = useSearchParams(); const windowId = params.get('windowId'); const value = params.get('targetNetwork');
+  invariant(windowId, 'windowId get-parameter is required'); invariant(value, 'targetNetwork get-parameter is required');
+  const network = JSON.parse(value) as NetworkInfo;
+  return <main><h1>Switching to {network.name}?</h1><p>Testnet mode is currently active. Would you like to disable it and interact with {network.name} instead?</p><button onClick={() => windowPort.confirm(windowId, {})}>Disable and Continue</button><button onClick={() => windowPort.reject(windowId)}>Cancel</button></main>;
 }

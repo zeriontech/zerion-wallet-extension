@@ -1,6 +1,6 @@
 import { createNanoEvents } from 'nanoevents';
 
 export const emitter = createNanoEvents<{
-  openTurnstile: () => void;
-  turnstileClosed: () => void;
+  openTurnstile(): void;
+  turnstileClosed(): void;
 }>();

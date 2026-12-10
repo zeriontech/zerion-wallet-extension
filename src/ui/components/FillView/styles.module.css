@@ -1,11 +1,1 @@
-.adjustForNavigationBar > * {
-  margin-top: calc(0px - var(--navigation-bar-height));
-}
-
-.hideScrollbar {
-  scrollbar-width: none;
-}
-
-.hideScrollbar::-webkit-scrollbar {
-  display: none;
-}
+.adjustForNavigationBar{min-height:calc(100% - var(--navigation-bar-height))}.hideScrollbar{scrollbar-width:none}

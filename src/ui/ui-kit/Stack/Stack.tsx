@@ -1,22 +1,6 @@
 import React from 'react';
-import { HStack } from 'src/ui/ui-kit/HStack';
-import { VStack } from 'src/ui/ui-kit/VStack';
-
-export const Stack = React.forwardRef<
-  HTMLDivElement,
-  {
-    gap: number;
-    direction: 'vertical' | 'horizontal';
-    children: React.ReactNode;
-  } & React.HTMLAttributes<HTMLDivElement>
->(({ gap, direction, children, ...props }, ref) => {
-  return direction === 'horizontal' ? (
-    <HStack ref={ref} gap={gap} {...props}>
-      {children}
-    </HStack>
-  ) : (
-    <VStack ref={ref} gap={gap} {...props}>
-      {children}
-    </VStack>
-  );
-});
+import { HStack } from '../HStack';
+import { VStack } from '../VStack';
+export const Stack = React.forwardRef<HTMLDivElement, { gap: number; direction: 'vertical' | 'horizontal' } & React.HTMLAttributes<HTMLDivElement>>(
+  ({ direction, ...props }, ref) => direction === 'horizontal' ? <HStack ref={ref} {...props} /> : <VStack ref={ref} {...props} />,
+);

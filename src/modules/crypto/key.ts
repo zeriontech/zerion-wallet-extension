@@ -1,61 +1,20 @@
-import { utf8ToUint8Array, base64ToUint8Array } from './convert';
+import { base64ToUint8Array, utf8ToUint8Array } from './convert';
 import { getRandomBase64 } from './random';
 
-/**
- * Creates a new master key for a given password.
- */
-async function createMasterKey(password: string): Promise<CryptoKey> {
-  const passArray = utf8ToUint8Array(password);
-  // For the PBKDF2 algorithm the baseKey is password.
-  return await globalThis.crypto.subtle.importKey('raw', passArray, { name: 'PBKDF2' }, false, [
-    'deriveBits',
-    'deriveKey',
-  ]);
-}
-
-/**
- * Creates a secret key from a master key.
- *
- * @param masterKey A master key to derive from.
- * @param salt - The salt, Base64 string.
- */
-async function createSecretKey(masterKey: CryptoKey, salt: string): Promise<CryptoKey> {
-  const saltArray = base64ToUint8Array(salt);
-
-  // In 2021, OWASP recommended to use 310000 iterations for
-  // PBKDF2-HMAC-SHA256 and 120000 for PBKDF2-HMAC-SHA512.
-  // Here we use 350000 for better security.
-
-  return await globalThis.crypto.subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      salt: saltArray,
-      iterations: 350000,
-      hash: 'SHA-256',
-    },
-    masterKey,
+export const createSalt = () => getRandomBase64(32);
+export async function createCryptoKey(password: string, salt: string): Promise<CryptoKey> {
+  const master = await crypto.subtle.importKey(
+    'raw',
+    utf8ToUint8Array(password),
+    'PBKDF2',
+    false,
+    ['deriveKey'],
+  );
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', hash: 'SHA-256', iterations: 350000, salt: base64ToUint8Array(salt) },
+    master,
     { name: 'AES-GCM', length: 256 },
     true,
     ['encrypt', 'decrypt'],
   );
-}
-
-/**
- * Creates a salt for use in CryptoKey generation.
- */
-export function createSalt() {
-  return getRandomBase64(32);
-}
-
-/**
- * Creates a new CryptoKey.
- *
- * @param password - The password, UTF-8 string.
- * @param salt - The salt, Base64 string.
- */
-export async function createCryptoKey(password: string, salt: string): Promise<CryptoKey> {
-  const masterKey = await createMasterKey(password);
-  const secretKey = await createSecretKey(masterKey, salt);
-
-  return secretKey;
 }

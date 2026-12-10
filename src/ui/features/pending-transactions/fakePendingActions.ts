@@ -3,92 +3,72 @@ import type {
   PendingActionWire,
 } from 'src/modules/zerion-api/requests/wallet-get-actions';
 
-const MINUTE_S = 60;
-const DAY_S = 86400;
-
-const EVM_HASH = `0x${'5e7a'.repeat(16)}`;
-
-const BASE: ActionChain = {
+const base: ActionChain = {
   id: 'base',
   name: 'Base',
   iconUrl: 'https://chain-icons.s3.amazonaws.com/base.png',
 };
-
-const ARBITRUM: ActionChain = {
+const arbitrum: ActionChain = {
   id: 'arbitrum',
   name: 'Arbitrum',
   iconUrl: 'https://chain-icons.s3.amazonaws.com/arbitrum.png',
 };
+const hash = `0x${'5e7a'.repeat(16)}`;
 
-function fakeRow({
-  n,
-  address,
-  timestamp,
-  type,
-  chain = BASE,
-  hash = '',
-  status = null,
-  availableAt,
-}: {
-  n: number;
-  address: string;
-  timestamp: number;
-  type: PendingActionWire['type'];
-  chain?: ActionChain;
-  hash?: string;
-  status?: string | null;
-  availableAt?: number;
-}): PendingActionWire {
-  return {
+export function createFakePendingLists(
+  address: string,
+  nowMs: number,
+): { pending: PendingActionWire[]; unsigned: PendingActionWire[] } {
+  const now = Math.floor(nowMs / 1_000);
+  const create = (
+    n: number,
+    type: PendingActionWire['type'],
+    options: {
+      chain?: ActionChain;
+      hash?: string;
+      status?: string;
+      timestamp?: number;
+      availableAt?: number;
+    } = {},
+  ): PendingActionWire => ({
     address,
     id: `fake-${n}`,
-    timestamp,
-    status,
+    timestamp: options.timestamp ?? now - n * 60,
+    status: options.status ?? null,
     type,
     label: null,
     fee: null,
     refund: null,
     transaction: null,
     content: { transfers: null, approvals: null },
-    acts: [
-      {
-        type,
-        label: null,
-        content: { transfers: null, approvals: null },
-        rate: null,
-        status: '',
-        transaction: { chain, hash, explorerUrl: null },
+    acts: [{
+      type,
+      label: null,
+      content: { transfers: null, approvals: null },
+      rate: null,
+      status: '',
+      transaction: {
+        chain: options.chain ?? base,
+        hash: options.hash ?? '',
+        explorerUrl: null,
       },
-    ],
-    ...(availableAt === undefined ? {} : { availableAt }),
-  };
-}
-
-/** The EVM rows of web's dev-menu `createFakePendingLists` (WLT-2731), one per display case, without their transfer content. */
-export function createFakePendingLists(
-  address: string,
-  nowMs: number,
-): { pending: PendingActionWire[]; unsigned: PendingActionWire[] } {
-  const nowS = Math.floor(nowMs / 1000);
+    }],
+    ...(options.availableAt === undefined ? {} : { availableAt: options.availableAt }),
+  });
   const receive = { value: 'receive', displayValue: 'Receive' } as const;
   const trade = { value: 'trade', displayValue: 'Trade' } as const;
   const send = { value: 'send', displayValue: 'Send' } as const;
-  const row = (
-    n: number,
-    type: PendingActionWire['type'],
-    rest: Partial<Parameters<typeof fakeRow>[0]> = {},
-  ) => fakeRow({ n, address, timestamp: nowS - n * MINUTE_S, type, ...rest });
   return {
     pending: [
-      row(1, receive),
-      row(2, trade),
-      row(3, send, { hash: EVM_HASH }),
-      row(7, trade, { status: 'confirmed' }),
+      create(1, receive),
+      create(2, trade),
+      create(3, send, { hash }),
+      create(7, trade, { status: 'confirmed' }),
     ],
     unsigned: [
-      row(4, send, { availableAt: nowS + 7200 }),
-      row(5, receive, { chain: ARBITRUM, timestamp: nowS - 30 * DAY_S }),
-      row(6, trade, { availableAt: nowS - MINUTE_S }),
+      create(4, send, { availableAt: now + 7_200 }),
+      create(5, receive, { chain: arbitrum, timestamp: now - 30 * 86_400 }),
+      create(6, trade, { availableAt: now - 60 }),
     ],
   };
 }

@@ -1,27 +1,5 @@
-import { normalizeAddress } from 'src/shared/normalizeAddress';
-import { normalizeChainId } from 'src/shared/normalizeChainId';
-import { invariant } from 'src/shared/invariant';
+import { normalizeAddress } from '../../../shared/normalizeAddress';
+import { normalizeChainId } from '../../../shared/normalizeChainId';
 import type { ChainId } from './ChainId';
 import type { StoredTransactions } from './types';
-
-export function getLatestLocallyKnownNonce({
-  state,
-  address,
-  chainId,
-}: {
-  state: StoredTransactions;
-  address: string;
-  chainId: ChainId;
-}): number {
-  const transactions = state.filter(
-    (tx) =>
-      tx.hash &&
-      normalizeAddress(tx.transaction.from) === normalizeAddress(address) &&
-      normalizeChainId(tx.transaction.chainId) === chainId,
-  );
-  const nonces = transactions.map((tx) => {
-    invariant(tx.hash, 'Evm item is expected');
-    return Number(tx.transaction.nonce);
-  });
-  return Math.max(...nonces);
-}
+export function getLatestLocallyKnownNonce({ state, address, chainId }: { state: StoredTransactions; address: string; chainId: ChainId }) { return Math.max(...state.filter((item) => item.hash && normalizeAddress(item.transaction.from) === normalizeAddress(address) && normalizeChainId(item.transaction.chainId) === chainId).map((item) => Number(item.transaction!.nonce))); }

@@ -1,3 +1,1 @@
-.column > * {
-  flex-shrink: 0;
-}
+.column{padding-inline:var(--column-padding-inline)}

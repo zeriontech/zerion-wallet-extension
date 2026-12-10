@@ -3,11 +3,7 @@ import type { AddEthereumChainParameter } from 'src/modules/ethereum/types/AddEt
 export const createEmptyChainConfig = (): AddEthereumChainParameter => ({
   chainId: '',
   chainName: '',
-  nativeCurrency: {
-    decimals: 18,
-    name: '',
-    symbol: '',
-  },
+  nativeCurrency: { decimals: 18, name: '', symbol: '' },
   rpcUrls: [''],
   is_testnet: undefined,
 });

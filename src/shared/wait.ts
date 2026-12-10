@@ -1,3 +1,2 @@
-export async function wait<T = void>(ms = 1000, result?: T) {
-  return new Promise<T>((resolve) => setTimeout(() => resolve(result as T), ms));
-}
+export const wait = <T = void>(ms = 1000, result?: T) =>
+  new Promise<T>((resolve) => setTimeout(resolve, ms, result as T));

@@ -1,71 +1,22 @@
-import { capitalize } from 'src/shared/capitalize';
 import React, { useState } from 'react';
-import { WindowSize } from 'src/ui-lab/components/WindowSize';
 import type { Readme } from 'src/ui-lab/types';
-import { PageBottom } from 'src/ui/components/PageBottom';
-import { PageColumn } from 'src/ui/components/PageColumn';
-import { PageTop } from 'src/ui/components/PageTop';
-import { HStack } from '../HStack';
-import { Input } from '../Input';
-import { SurfaceList } from '../SurfaceList';
-import { ItemLabel } from '../SurfaceList/SurfaceList';
-import { UIText } from '../UIText';
-import { VStack } from '../VStack';
+import { WindowSize } from 'src/ui-lab/components/WindowSize';
 import { Radio } from './Radio';
 
-function RadioGroupExample() {
+function Demo() {
   const [selected, setSelected] = useState('');
-  return (
-    <VStack gap={8}>
-      <UIText kind="body/regular">Radio group</UIText>
-      <Input placeholder="focusable element to test keyboard navigation" />
-      <SurfaceList
-        items={['apple', 'mango', 'cherry'].map((fruit, index) => ({
-          key: index,
-          isInteractive: true,
-          pad: false,
-          component: (
-            <ItemLabel>
-              <UIText kind="body/regular" color={selected === fruit ? 'var(--primary)' : undefined}>
-                <HStack gap={8} alignItems="center">
-                  <Radio
-                    name="fruit"
-                    value={fruit}
-                    checked={selected === fruit}
-                    onChange={(event) => {
-                      if (event.currentTarget.checked) {
-                        setSelected(event.currentTarget.value as string);
-                      }
-                    }}
-                  />
-                  <span>{capitalize(fruit)}</span>
-                </HStack>
-              </UIText>
-            </ItemLabel>
-          ),
-        }))}
-      />
-      <Input placeholder="focusable element to test keyboard navigation" />
-    </VStack>
-  );
+  return <WindowSize style={{ padding: 24, background: 'var(--neutral-100)' }}>
+    <h2>Radio group</h2>
+    {['Apple', 'Mango', 'Cherry'].map((fruit) => <label key={fruit} style={{ display: 'flex', gap: 8, padding: 8 }}>
+      <Radio name="fruit" value={fruit.toLowerCase()} checked={selected === fruit} onChange={() => setSelected(fruit)} />
+      {fruit}
+    </label>)}
+  </WindowSize>;
 }
+
 export const readme: Readme = {
   id: 'radio-button',
   name: 'Radio Button',
-  description: () => <UIText kind="body/regular">Decorated radio button</UIText>,
-  component: () => (
-    <WindowSize
-      style={{
-        // @ts-ignore --background
-        '--background': 'var(--neutral-100)',
-        backgroundColor: 'var(--background)',
-      }}
-    >
-      <PageColumn>
-        <PageTop />
-        <RadioGroupExample />
-        <PageBottom />
-      </PageColumn>
-    </WindowSize>
-  ),
+  description: () => <>Decorated radio button</>,
+  component: Demo,
 };

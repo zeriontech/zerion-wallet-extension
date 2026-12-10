@@ -1,600 +1,280 @@
+import { payloadId } from '@walletconnect/jsonrpc-utils';
+import { produce } from 'immer';
 import type { EventsMap } from 'nanoevents';
 import { createNanoEvents } from 'nanoevents';
 import { nanoid } from 'nanoid';
-import { createSalt, createCryptoKey, encrypt, decrypt } from 'src/modules/crypto';
+import type { NotificationWindow } from 'src/background/NotificationWindow/NotificationWindow';
+import { BrowserStorage, SessionStorage, clearStorageArtefacts } from 'src/background/webapis/storage';
+import { createCryptoKey, createSalt, decrypt, encrypt } from 'src/modules/crypto';
 import { getSHA256HexDigest } from 'src/modules/crypto/getSHA256HexDigest';
-import {
-  BrowserStorage,
-  SessionStorage,
-  clearStorageArtefacts,
-} from 'src/background/webapis/storage';
-import { validate } from 'src/shared/validation/user-input';
+import { sha256 } from 'src/modules/crypto/sha256';
+import { DnaService } from 'src/modules/dna-service/dna.background';
+import { referralProgramService } from 'src/modules/referral-program/ReferralProgramService.background';
 import { eraseAndUpdateToLatestVersion } from 'src/shared/core/version/shared';
 import { currentUserKey, getCurrentUser } from 'src/shared/getCurrentUser';
 import type { Passkey, PublicUser, User } from 'src/shared/types/User';
-import { payloadId } from '@walletconnect/jsonrpc-utils';
-import { sha256 } from 'src/modules/crypto/sha256';
-import { produce } from 'immer';
+import { validate } from 'src/shared/validation/user-input';
+import { clearSessionPermits } from '../Wallet/helpers/confidentialPermitsSession';
 import { Wallet } from '../Wallet/Wallet';
 import { peakSavedWalletState, WalletStore } from '../Wallet/persistence';
-import type { NotificationWindow } from '../NotificationWindow/NotificationWindow';
-import { clearSessionPermits } from '../Wallet/helpers/confidentialPermitsSession';
-import { credentialsKey } from './storage-keys';
 import { isSessionCredentials } from './Credentials';
+import { credentialsKey } from './storage-keys';
 
-const TEMPORARY_ID = 'temporary';
+type StoredCredentials = { encryptionKey: string };
+type AccountEvents = { reset(): void; authenticated(): void };
 
-class EventEmitter<Events extends EventsMap> {
-  private emitter = createNanoEvents<Events>();
-
-  on<Event extends keyof Events>(event: Event, cb: Events[Event]) {
-    return this.emitter.on(event, cb);
-  }
-
-  emit<E extends keyof Events>(event: E, ...args: Parameters<Events[E]>) {
-    return this.emitter.emit(event, ...args);
-  }
+class Events<E extends EventsMap> {
+  private bus = createNanoEvents<E>();
+  on<K extends keyof E>(event: K, callback: E[K]) { return this.bus.on(event, callback); }
+  emit<K extends keyof E>(event: K, ...args: Parameters<E[K]>) { return this.bus.emit(event, ...args); }
 }
-
-type AccountEvents = { reset: () => void; authenticated: () => void };
 
 export class LoginActivity {
-  static async recordLogin() {
-    await BrowserStorage.set('loggedInAt', Date.now());
-  }
-
-  static async recordLogout() {
-    await BrowserStorage.set('loggedInAt', null);
-  }
-
-  static async getState() {
-    const loggedInAt = await BrowserStorage.get<number | null>('loggedInAt');
-    return { loggedInAt };
-  }
+  static recordLogin() { return BrowserStorage.set('loggedInAt', Date.now()); }
+  static recordLogout() { return BrowserStorage.set('loggedInAt', null); }
+  static async getState() { return { loggedInAt: await BrowserStorage.get<number | null>('loggedInAt') }; }
 }
 
-interface Credentials {
-  encryptionKey: string;
-}
-
-async function deriveUserKeys({
-  user,
-  credentials,
-}: {
-  user: User;
-  credentials: { password: string } | { encryptionKey: string };
-}) {
-  let encryptionKey: string | null = null;
-  let seedPhraseEncryptionKey: string | null = null;
-  let seedPhraseEncryptionKey_deprecated: CryptoKey | null = null;
-  if ('password' in credentials) {
-    const { password } = credentials;
-    const [key1, key2, key3] = await Promise.all([
-      sha256({ salt: user.id, password }),
-      sha256({ salt: user.salt, password }),
-      createCryptoKey(password, user.salt),
-    ]);
-    encryptionKey = key1;
-    seedPhraseEncryptionKey = key2;
-    seedPhraseEncryptionKey_deprecated = key3;
-  } else {
-    encryptionKey = credentials.encryptionKey;
+async function userKeys(user: User, input: { password: string } | { encryptionKey: string }) {
+  if ('encryptionKey' in input) {
+    return {
+      id: user.id, encryptionKey: input.encryptionKey,
+      seedPhraseEncryptionKey: null, seedPhraseEncryptionKey_deprecated: null,
+    };
   }
-
+  const [encryptionKey, seedPhraseEncryptionKey, legacy] = await Promise.all([
+    sha256({ salt: user.id, password: input.password }),
+    sha256({ salt: user.salt, password: input.password }),
+    createCryptoKey(input.password, user.salt),
+  ]);
   return {
-    id: user.id,
-    encryptionKey,
-    seedPhraseEncryptionKey,
-    seedPhraseEncryptionKey_deprecated,
+    id: user.id, encryptionKey, seedPhraseEncryptionKey,
+    seedPhraseEncryptionKey_deprecated: legacy,
   };
 }
-export class Account extends EventEmitter<AccountEvents> {
-  private user: User | null;
-  private encryptionKey: string | null;
+
+export class Account extends Events<AccountEvents> {
+  private user: User | null = null;
+  private encryptionKey: string | null = null;
   private wallet: Wallet;
   private notificationWindow: NotificationWindow;
+  isPendingNewUser = false;
 
-  isPendingNewUser: boolean;
-
-  private static async writeCurrentUser(user: User) {
-    await BrowserStorage.set(currentUserKey, user);
+  constructor({ notificationWindow }: { notificationWindow: NotificationWindow }) {
+    super();
+    this.notificationWindow = notificationWindow;
+    this.wallet = new Wallet('temporary', null, notificationWindow);
+    new DnaService({ getWallet: () => this.wallet }).initialize({ account: this });
+    referralProgramService.initialize({ getWallet: () => this.wallet });
+    this.on('authenticated', () => {
+      if (this.encryptionKey) void Account.writeCredentials({ encryptionKey: this.encryptionKey });
+    });
   }
 
-  static async readCurrentUser() {
-    return BrowserStorage.get<User>(currentUserKey);
-  }
+  private static writeCurrentUser(user: User) { return BrowserStorage.set(currentUserKey, user); }
+  static readCurrentUser() { return BrowserStorage.get<User>(currentUserKey); }
+  private static removeCurrentUser() { return BrowserStorage.remove(currentUserKey); }
 
-  private static async removeCurrentUser() {
-    await BrowserStorage.remove(currentUserKey);
-  }
-
-  async getEncryptedPassword() {
-    return (await Account.readCurrentUser())?.passkey ?? null;
-  }
-
+  async getEncryptedPassword() { return (await Account.readCurrentUser())?.passkey ?? null; }
   async setEncryptedPassword(passkey: Passkey) {
     const user = await getCurrentUser();
-    if (!user) {
-      throw new Error('No user found');
-    }
-    await Account.writeCurrentUser(
-      produce(user, (draft) => {
-        draft.passkey = passkey;
-      }),
-    );
+    if (!user) throw new Error('No user found');
+    await Account.writeCurrentUser(produce(user, (copy) => { copy.passkey = passkey; }));
   }
-
   async removeEncryptedPassword() {
     const user = await Account.readCurrentUser();
-    if (!user) {
-      throw new Error('No user found');
-    }
-    await Account.writeCurrentUser(
-      produce(user, (draft) => {
-        draft.passkey = null;
-      }),
-    );
+    if (!user) throw new Error('No user found');
+    await Account.writeCurrentUser(produce(user, (copy) => { copy.passkey = null; }));
   }
 
-  private static async writeCredentials(credentials: Credentials) {
-    await Promise.all([
-      SessionStorage.set(credentialsKey, credentials),
-      BrowserStorage.remove(credentialsKey), // make sure other storage doesn't have a duplicate
-    ]);
+  private static async writeCredentials(credentials: StoredCredentials) {
+    await Promise.all([SessionStorage.set(credentialsKey, credentials), BrowserStorage.remove(credentialsKey)]);
     await LoginActivity.recordLogin();
   }
-
   private static async readCredentials() {
-    return (
-      (await SessionStorage.get<Credentials>(credentialsKey)) ||
-      (await BrowserStorage.get<Credentials>(credentialsKey))
-    );
+    return await SessionStorage.get<StoredCredentials>(credentialsKey) ??
+      await BrowserStorage.get<StoredCredentials>(credentialsKey);
   }
-
   private static async removeCredentials() {
-    await BrowserStorage.remove(credentialsKey);
-    await SessionStorage.remove(credentialsKey);
-    // Confidential balances hide again on lock: drop the mirrored permits
+    await Promise.all([BrowserStorage.remove(credentialsKey), SessionStorage.remove(credentialsKey)]);
     await clearSessionPermits();
     await LoginActivity.recordLogout();
     await clearStorageArtefacts();
   }
 
-  /** Migrates credentials from storage.local to storage.session if needed */
   static async migrateCredentialsIfNeeded() {
-    type AnyStorage = typeof BrowserStorage | typeof SessionStorage;
-    async function move(params: { from: AnyStorage; to: AnyStorage }) {
-      const credentials = await params.from.get<Credentials>(credentialsKey);
-      if (credentials) {
-        await params.to.set(credentialsKey, credentials);
-        await params.from.remove(credentialsKey);
-      }
+    const value = await BrowserStorage.get<StoredCredentials>(credentialsKey);
+    if (value) {
+      await SessionStorage.set(credentialsKey, value);
+      await BrowserStorage.remove(credentialsKey);
     }
-    await move({ from: BrowserStorage, to: SessionStorage });
   }
 
   static async ensureUserAndWallet() {
-    const existingUser = await Account.readCurrentUser();
-    const walletTable = await peakSavedWalletState();
-    if (existingUser && !walletTable?.[existingUser.id]) {
-      await Account.removeCurrentUser();
-    }
+    const user = await Account.readCurrentUser();
+    const table = await peakSavedWalletState();
+    if (user && !table?.[user.id]) await Account.removeCurrentUser();
   }
 
   static async createUser(password: string): Promise<User> {
-    const validity = validate({ password });
-    if (!validity.valid) {
-      throw new Error(validity.message);
-    }
-    const id = nanoid(36); // use longer id than default (21)
-    const salt = createSalt(); // used to encrypt seed phrases
-    const record = { id, salt /* passwordHash: hash */ };
-    return record;
-  }
-
-  constructor({ notificationWindow }: { notificationWindow: NotificationWindow }) {
-    super();
-    this.user = null;
-    this.isPendingNewUser = false;
-    this.encryptionKey = null;
-    this.notificationWindow = notificationWindow;
-    this.wallet = new Wallet(TEMPORARY_ID, null, this.notificationWindow);
-    this.on('authenticated', () => {
-      if (this.encryptionKey) {
-        Account.writeCredentials({ encryptionKey: this.encryptionKey });
-      }
-    });
+    const result = validate({ password });
+    if (!result.valid) throw new Error(result.message);
+    return { id: nanoid(36), salt: createSalt() };
   }
 
   async initialize() {
-    // Try to automatically login if credentials are found in storage
-    const credentials = await Account.readCredentials();
-    const user = await Account.readCurrentUser();
-    if (user && credentials) {
-      const valid = await this.verifyCredentials(user, credentials);
-      if (valid) {
-        await this.setUser(user, credentials);
-      }
+    const [credentials, user] = await Promise.all([Account.readCredentials(), Account.readCurrentUser()]);
+    if (user && credentials && await this.verifyCredentials(user, credentials)) {
+      await this.setUser(user, credentials);
     }
   }
 
   private reset() {
     this.user = null;
     this.encryptionKey = null;
-    this.wallet.resetCredentials();
+    void this.wallet.resetCredentials();
     this.wallet.destroy();
-    this.wallet = new Wallet(TEMPORARY_ID, null, this.notificationWindow);
+    this.wallet = new Wallet('temporary', null, this.notificationWindow);
     this.emit('reset');
   }
 
-  async verifyCredentials(user: User, { encryptionKey }: Credentials) {
+  async verifyCredentials(user: User, credentials: StoredCredentials) {
     try {
-      await this.wallet.verifyCredentials({
-        params: { id: user.id, encryptionKey },
-        id: payloadId(),
-      });
+      await this.wallet.verifyCredentials({ id: payloadId(), params: { id: user.id, encryptionKey: credentials.encryptionKey } });
       return true;
-    } catch (error) {
-      return false;
-    }
+    } catch { return false; }
   }
 
   async verifyPassword(user: User, password: string) {
-    const encryptionKey = await sha256({ password, salt: user.id });
-    return this.verifyCredentials(user, { encryptionKey });
+    return this.verifyCredentials(user, { encryptionKey: await sha256({ password, salt: user.id }) });
   }
 
   async login(user: User, password: string) {
-    const passwordIsCorrect = await this.verifyPassword(user, password);
-    if (!passwordIsCorrect) {
-      throw new Error('Incorrect password');
-    }
-    await this.setUser(user, { password }, { isNewUser: false });
+    if (!await this.verifyPassword(user, password)) throw new Error('Incorrect password');
+    await this.setUser(user, { password });
   }
 
-  isAuthenticated(): boolean {
-    return this.getUser() != null;
-  }
+  isAuthenticated() { return this.user !== null; }
+  async hasExistingUser() { return Boolean(await Account.readCurrentUser()); }
 
-  /** Method to check that user exists, meaning onboarding has been completed */
-  async hasExistingUser(): Promise<boolean> {
-    const user = await Account.readCurrentUser();
-    return Boolean(user);
-  }
-
-  async setUser(
-    user: User,
-    partialCredentials: { password: string } | { encryptionKey: string },
-    { isNewUser = false } = {},
-  ) {
+  async setUser(user: User, input: { password: string } | { encryptionKey: string }, options: { isNewUser?: boolean } = {}) {
     this.user = user;
-    this.isPendingNewUser = isNewUser;
-    const credentials = await deriveUserKeys({
-      user,
-      credentials: partialCredentials,
-    });
+    this.isPendingNewUser = options.isNewUser ?? false;
+    const credentials = await userKeys(user, input);
     this.encryptionKey = credentials.encryptionKey;
-    await this.wallet.updateCredentials({
-      id: payloadId(),
-      params: { credentials, isNewUser },
-    });
-    if (!this.isPendingNewUser) {
-      this.emit('authenticated');
-    }
+    await this.wallet.updateCredentials({ id: payloadId(), params: { credentials, isNewUser: this.isPendingNewUser } });
+    if (!this.isPendingNewUser) this.emit('authenticated');
   }
 
-  getEncryptionKey() {
-    return this.encryptionKey;
-  }
-
-  getUser() {
-    return this.user;
-  }
-
-  getCurrentWallet() {
-    return this.wallet;
-  }
-
-  hasActivePasswordSession(): boolean {
-    return this.wallet.hasSeedPhraseEncryptionKey();
-  }
-
-  expirePasswordSession() {
-    this.wallet.removeSeedPhraseEncryptionKey();
-  }
+  getEncryptionKey() { return this.encryptionKey; }
+  getUser() { return this.user; }
+  getCurrentWallet() { return this.wallet; }
+  hasActivePasswordSession() { return this.wallet.hasSeedPhraseEncryptionKey(); }
+  expirePasswordSession() { this.wallet.removeSeedPhraseEncryptionKey(); }
 
   async saveUserAndWallet() {
-    if (!this.user || !this.wallet || this.wallet.id === TEMPORARY_ID) {
-      throw new Error('Cannot persist: invalid session state');
-    }
+    if (!this.user || this.wallet.id === 'temporary') throw new Error('Cannot persist: invalid session state');
     await Account.writeCurrentUser(this.user);
     await this.wallet.savePendingWallet();
-
-    if (this.isPendingNewUser) {
-      this.isPendingNewUser = false;
-      this.emit('authenticated');
-    }
-
-    /**
-     * Cleaning up:
-     * Right now, only one "currentUser" can exist, so we remove
-     * all other entries from walletStore because they become unreachable anyway.
-     */
-    const walletTable = await this.wallet.walletStore.getSavedState();
-    if (this.user) {
-      const { id } = this.user;
-      this.wallet.walletStore.deleteMany(Object.keys(walletTable).filter((key) => key !== id));
-    }
+    if (this.isPendingNewUser) { this.isPendingNewUser = false; this.emit('authenticated'); }
+    const table = await this.wallet.walletStore.getSavedState();
+    this.wallet.walletStore.deleteMany(Object.keys(table).filter((id) => id !== this.user!.id));
   }
 
-  async logout() {
-    await Account.removeCredentials();
-    return this.reset();
-  }
+  async logout() { await Account.removeCredentials(); this.reset(); }
 
   async changePassword(user: User, oldPassword: string, newPassword: string) {
-    const passwordIsCorrect = await this.verifyPassword(user, oldPassword);
-    if (!passwordIsCorrect) {
-      throw new Error('Incorrect password');
-    }
-
-    const backup = await BrowserStorage.get(WalletStore.key);
-    await BrowserStorage.set(WalletStore.backupKey, backup);
-    const oldCredentials = await deriveUserKeys({
-      user,
-      credentials: { password: oldPassword },
-    });
-    const newCredentials = await deriveUserKeys({
-      user,
-      credentials: { password: newPassword },
-    });
-    if (!isSessionCredentials(oldCredentials) || !isSessionCredentials(newCredentials)) {
-      throw new Error('Full credentials are expected');
-    }
-    const updatedWalletRecord = await this.wallet.reencodeWalletWithNewPassword({
-      oldCredentials,
-      newCredentials,
-    });
-    /**
-     * We don't use WalletStore.save here to make Storage change strictly before the next operation.
-     * The save function for the PersistentStore is not blocking.
-     */
-    await BrowserStorage.set(WalletStore.key, {
-      [user.id]: updatedWalletRecord,
-    });
-
+    if (!await this.verifyPassword(user, oldPassword)) throw new Error('Incorrect password');
+    await BrowserStorage.set(WalletStore.backupKey, await BrowserStorage.get(WalletStore.key));
+    const oldCredentials = await userKeys(user, { password: oldPassword });
+    const newCredentials = await userKeys(user, { password: newPassword });
+    if (!isSessionCredentials(oldCredentials) || !isSessionCredentials(newCredentials)) throw new Error('Full credentials are expected');
+    const encrypted = await this.wallet.reencodeWalletWithNewPassword({ oldCredentials, newCredentials });
+    await BrowserStorage.set(WalletStore.key, { [user.id]: encrypted });
     await this.wallet.reloadWalletStore();
-    await this.setUser(user, { password: newPassword }, { isNewUser: false });
-
-    /**
-     * Remove backup in the end after successful password change
-     * To ensure that backup is not removed if something goes wrong
-     */
+    await this.setUser(user, { password: newPassword });
     await BrowserStorage.remove(WalletStore.backupKey);
   }
 
-  async restoreMnemonicWithInitialPassword(
-    user: User,
-    initialPassword: string,
-    currentPassword: string,
-  ) {
-    const passwordIsCorrect = await this.verifyPassword(user, currentPassword);
-    if (!passwordIsCorrect) {
-      throw new Error('Incorrect password');
-    }
-
-    const initialCredentials = await deriveUserKeys({
-      user,
-      credentials: { password: initialPassword },
-    });
-    if (!isSessionCredentials(initialCredentials)) {
-      throw new Error('Full credentials are expected');
-    }
-    try {
-      await this.wallet.verifyRecoveryPhraseCredentials({
-        credentials: initialCredentials,
-      });
-    } catch {
-      throw new Error('The initial password is incorrect.');
-    }
-
-    const backup = await BrowserStorage.get(WalletStore.key);
-    await BrowserStorage.set(WalletStore.backupKey, backup);
-    const currentCredentials = await deriveUserKeys({
-      user,
-      credentials: { password: currentPassword },
-    });
-    if (!isSessionCredentials(currentCredentials)) {
-      throw new Error('Full credentials are expected');
-    }
-    const updatedWalletRecord = await this.wallet.restoreMnemonicWithInitialPassword({
-      initialCredentials,
-      currentCredentials,
-    });
-    /**
-     * We don't use WalletStore.save here to make Storage change strictly before the next operation.
-     * The save function for the PersistentStore is not blocking.
-     */
-    await BrowserStorage.set(WalletStore.key, {
-      [user.id]: updatedWalletRecord,
-    });
-
+  async restoreMnemonicWithInitialPassword(user: User, initialPassword: string, currentPassword: string) {
+    if (!await this.verifyPassword(user, currentPassword)) throw new Error('Incorrect password');
+    const initialCredentials = await userKeys(user, { password: initialPassword });
+    if (!isSessionCredentials(initialCredentials)) throw new Error('Full credentials are expected');
+    try { await this.wallet.verifyRecoveryPhraseCredentials({ credentials: initialCredentials }); }
+    catch { throw new Error('The initial password is incorrect.'); }
+    await BrowserStorage.set(WalletStore.backupKey, await BrowserStorage.get(WalletStore.key));
+    const currentCredentials = await userKeys(user, { password: currentPassword });
+    if (!isSessionCredentials(currentCredentials)) throw new Error('Full credentials are expected');
+    const encrypted = await this.wallet.restoreMnemonicWithInitialPassword({ initialCredentials, currentCredentials });
+    await BrowserStorage.set(WalletStore.key, { [user.id]: encrypted });
     await this.wallet.reloadWalletStore();
-    await this.setUser(user, { password: currentPassword }, { isNewUser: false });
-
-    /**
-     * Remove backup in the end after successful password change
-     * To ensure that backup is not removed if something goes wrong
-     */
+    await this.setUser(user, { password: currentPassword });
     await BrowserStorage.remove(WalletStore.backupKey);
   }
 }
 
-Object.assign(globalThis, {
-  getSHA256HexDigest,
-  // account,
-  Account,
-});
+Object.assign(globalThis, { getSHA256HexDigest, Account });
 
 export type PublicMethodParams<T = undefined> = T extends undefined ? never : { params: T };
 
 export class AccountPublicRPC {
-  private account: Account;
-
-  constructor(account: Account) {
-    this.account = account;
-  }
-
-  async isAuthenticated() {
-    return this.account.isAuthenticated();
-  }
-
+  constructor(private account: Account) {}
+  async isAuthenticated() { return this.account.isAuthenticated(); }
   async getExistingUser(): Promise<PublicUser | null> {
     const user = await Account.readCurrentUser();
-    if (user) {
-      return { id: user.id };
-    }
-    return null;
+    return user ? { id: user.id } : null;
   }
-
-  async login({
-    params: { user, password },
-  }: PublicMethodParams<{
-    user: PublicUser;
-    password: string;
-  }>): Promise<PublicUser | null> {
-    const currentUser = await Account.readCurrentUser();
-    if (!currentUser || currentUser.id !== user.id) {
-      throw new Error(`User ${user.id} not found`);
-    }
-    const canAuthorize = await this.account.verifyPassword(currentUser, password);
-    if (canAuthorize) {
-      await this.account.login(currentUser, password);
-      return user;
-    } else {
-      throw new Error('Incorrect password');
-    }
+  async login({ params: { user, password } }: PublicMethodParams<{ user: PublicUser; password: string }>) {
+    const stored = await Account.readCurrentUser();
+    if (!stored || stored.id !== user.id) throw new Error(`User ${user.id} not found`);
+    if (!await this.account.verifyPassword(stored, password)) throw new Error('Incorrect password');
+    await this.account.login(stored, password);
+    return user;
   }
-
-  async hasActivePasswordSession() {
-    return this.account.hasActivePasswordSession();
-  }
-
-  async createUser({
-    params: { password },
-  }: PublicMethodParams<{
-    password: string; // TODO: maybe change to LocallyEncoded type?
-  }>): Promise<PublicUser> {
+  async hasActivePasswordSession() { return this.account.hasActivePasswordSession(); }
+  async createUser({ params: { password } }: PublicMethodParams<{ password: string }>): Promise<PublicUser> {
     const user = await Account.createUser(password);
     await this.account.setUser(user, { password }, { isNewUser: true });
     return { id: user.id };
   }
+  async saveUserAndWallet() { return this.account.saveUserAndWallet(); }
+  async isPendingNewUser() { return this.account.isPendingNewUser; }
+  async logout() { return this.account.logout(); }
+  async eraseAllData() { await eraseAndUpdateToLatestVersion(); await this.account.logout(); }
 
-  async saveUserAndWallet() {
-    return this.account.saveUserAndWallet();
+  async setPasskey({ params }: PublicMethodParams<{ encryptionKey: string; password: string; salt: string; id: string }>) {
+    const encryptedPassword = await encrypt(params.encryptionKey, { password: params.password });
+    return this.account.setEncryptedPassword({ encryptedPassword, salt: params.salt, id: params.id });
   }
-
-  async isPendingNewUser() {
-    return this.account.isPendingNewUser;
-  }
-
-  async logout() {
-    return this.account.logout();
-  }
-
-  async eraseAllData() {
-    await eraseAndUpdateToLatestVersion();
-    await this.account.logout(); // reset account after erasing storage
-  }
-
-  async setPasskey({
-    params: { encryptionKey, password, salt, id },
-  }: PublicMethodParams<{
-    encryptionKey: string;
-    password: string;
-    salt: string;
-    id: string;
-  }>) {
-    const encrypted = await encrypt(encryptionKey, { password });
-    return this.account.setEncryptedPassword({
-      encryptedPassword: encrypted,
-      salt,
-      id,
-    });
-  }
-
   async getPasskeyMeta() {
-    const data = await this.account.getEncryptedPassword();
-    if (!data) {
-      throw new Error('No passkey found');
-    }
-    const { id, salt } = data;
-    return { id, salt };
+    const value = await this.account.getEncryptedPassword();
+    if (!value) throw new Error('No passkey found');
+    return { id: value.id, salt: value.salt };
   }
-
   async getPassword({ params: { encryptionKey } }: PublicMethodParams<{ encryptionKey: string }>) {
-    const data = await this.account.getEncryptedPassword();
-    if (!data) {
-      throw new Error('No passkey found');
-    }
-    const decrypted = await decrypt<{ password: string }>(encryptionKey, data.encryptedPassword);
-    return decrypted.password;
+    const value = await this.account.getEncryptedPassword();
+    if (!value) throw new Error('No passkey found');
+    return (await decrypt<{ password: string }>(encryptionKey, value.encryptedPassword)).password;
   }
+  async getPasskeyEnabled() { return Boolean(await this.account.getEncryptedPassword()); }
+  async removePasskey() { return this.account.removeEncryptedPassword(); }
 
-  async getPasskeyEnabled(): Promise<boolean> {
-    const data = await this.account.getEncryptedPassword();
-    return Boolean(data);
+  private async existing(user: PublicUser) {
+    const stored = await Account.readCurrentUser();
+    if (!stored || stored.id !== user.id) throw new Error(`User ${user.id} not found`);
+    return stored;
   }
-
-  async removePasskey() {
-    return this.account.removeEncryptedPassword();
-  }
-
-  async changePassword({
-    params: { user, oldPassword, newPassword },
-  }: PublicMethodParams<{
-    oldPassword: string;
-    newPassword: string;
-    user: PublicUser;
-  }>) {
-    const currentUser = await Account.readCurrentUser();
-    if (!currentUser || currentUser.id !== user.id) {
-      throw new Error(`User ${user.id} not found`);
-    }
-    const passwordIsCorrect = await this.account.verifyPassword(currentUser, oldPassword);
-    if (!passwordIsCorrect) {
-      throw new Error('The current password is incorrect.');
-    }
-    await this.account.login(currentUser, oldPassword);
-    /**
-     * Passkey is used to encrypt/decrypt the password for passkey login.
-     * When changing the password, we need to remove the existing passkey
-     * to avoid inconsistencies.
-     */
+  async changePassword({ params }: PublicMethodParams<{ oldPassword: string; newPassword: string; user: PublicUser }>) {
+    const user = await this.existing(params.user);
+    if (!await this.account.verifyPassword(user, params.oldPassword)) throw new Error('The current password is incorrect.');
+    await this.account.login(user, params.oldPassword);
     await this.account.removeEncryptedPassword();
-    return this.account.changePassword(currentUser, oldPassword, newPassword);
+    return this.account.changePassword(user, params.oldPassword, params.newPassword);
   }
-
-  async restoreMnemonicWithInitialPassword({
-    params: { user, initialPassword, currentPassword },
-  }: PublicMethodParams<{
-    initialPassword: string;
-    currentPassword: string;
-    user: PublicUser;
-  }>) {
-    const currentUser = await Account.readCurrentUser();
-    if (!currentUser || currentUser.id !== user.id) {
-      throw new Error(`User ${user.id} not found`);
-    }
-    const passwordIsCorrect = await this.account.verifyPassword(currentUser, currentPassword);
-    if (!passwordIsCorrect) {
-      throw new Error('The current password is incorrect.');
-    }
-    await this.account.login(currentUser, currentPassword);
-    return this.account.restoreMnemonicWithInitialPassword(
-      currentUser,
-      initialPassword,
-      currentPassword,
-    );
+  async restoreMnemonicWithInitialPassword({ params }: PublicMethodParams<{ initialPassword: string; currentPassword: string; user: PublicUser }>) {
+    const user = await this.existing(params.user);
+    if (!await this.account.verifyPassword(user, params.currentPassword)) throw new Error('The current password is incorrect.');
+    await this.account.login(user, params.currentPassword);
+    return this.account.restoreMnemonicWithInitialPassword(user, params.initialPassword, params.currentPassword);
   }
 }

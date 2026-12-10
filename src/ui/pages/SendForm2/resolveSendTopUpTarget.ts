@@ -6,10 +6,6 @@ export interface DepositTarget {
   outputChain: string;
 }
 
-const TOP_UP_HINT = 1;
-const INSUFFICIENT_INPUT_BALANCE = 1;
-const INSUFFICIENT_BASE_ASSET = 2;
-
 export function resolveSendTopUpTarget({
   error,
   formState,
@@ -19,28 +15,20 @@ export function resolveSendTopUpTarget({
   formState: Pick<SendFormState2, 'inputChain' | 'inputFungibleId' | 'nftId'>;
   baseAssetId: string | null;
 }): DepositTarget | null {
-  if (!error || error.hint !== TOP_UP_HINT || !formState.inputChain) {
-    return null;
-  }
-  if (error.code === INSUFFICIENT_BASE_ASSET && baseAssetId) {
+  if (!error || error.hint !== 1 || !formState.inputChain) return null;
+  if (error.code === 2 && baseAssetId) {
     return { outputFungibleId: baseAssetId, outputChain: formState.inputChain };
   }
-  if (error.code === INSUFFICIENT_INPUT_BALANCE && !formState.nftId && formState.inputFungibleId) {
-    return {
-      outputFungibleId: formState.inputFungibleId,
-      outputChain: formState.inputChain,
-    };
+  if (error.code === 1 && !formState.nftId && formState.inputFungibleId) {
+    return { outputFungibleId: formState.inputFungibleId, outputChain: formState.inputChain };
   }
   return null;
 }
 
 export function depositPathFor(target: DepositTarget | null): string {
-  if (!target) {
-    return '/deposit';
-  }
-  const params = new URLSearchParams({
+  if (!target) return '/deposit';
+  return `/deposit/form?${new URLSearchParams({
     outputFungibleId: target.outputFungibleId,
     outputChain: target.outputChain,
-  });
-  return `/deposit/form?${params}`;
+  })}`;
 }

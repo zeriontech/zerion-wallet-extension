@@ -1,7 +1,1 @@
-export {
-  PinNetworkButton,
-  pinButtonStyles,
-  renderPinNetworkAction,
-  usePinNetworkMutation,
-  useSetPinnedNetworksMutation,
-} from './PinNetworkButton';
+export { PinNetworkButton, pinButtonStyles, renderPinNetworkAction, usePinNetworkMutation, useSetPinnedNetworksMutation } from './PinNetworkButton';

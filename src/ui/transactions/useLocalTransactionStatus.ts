@@ -1,36 +1,31 @@
-import { useStore } from 'src/shared/store/useStore';
 import { useMemo } from 'react';
 import { getTransactionObjectStatus } from 'src/modules/ethereum/transactions/getTransactionObjectStatus';
 import type { ActionStatus } from 'src/modules/zerion-api/requests/wallet-get-actions';
+import { useStore } from 'src/shared/store/useStore';
 import { localTransactionsStore } from './transactions-store';
+
+const findTransaction = (hash: string, transactions = localTransactionsStore.getState()) =>
+  transactions.find((item) => item.hash === hash || item.signature === hash);
 
 export function useTransactionStatus(hash: string | null) {
   const transactions = useStore(localTransactionsStore);
   return useMemo(() => {
-    if (hash) {
-      const tx = transactions.find((tx) => tx.hash === hash || tx.signature === hash);
-      return tx ? getTransactionObjectStatus(tx) : null;
-    } else {
-      return null;
-    }
+    if (!hash) return null;
+    const item = findTransaction(hash, transactions);
+    return item ? getTransactionObjectStatus(item) : null;
   }, [hash, transactions]);
 }
 
 export function waitForTransactionResolve(hash: string | null): Promise<ActionStatus> {
-  if (!hash) {
-    return Promise.reject(new Error('Hash is required to wait for transaction resolve'));
-  }
+  if (!hash) return Promise.reject(new Error('Hash is required to wait for transaction resolve'));
   return new Promise((resolve) => {
-    const unsub = localTransactionsStore.on('change', (transactions) => {
-      const tx = transactions.find((tx) => tx.hash === hash || tx.signature === hash);
-      if (tx) {
-        const status = getTransactionObjectStatus(tx);
-        if (status !== 'pending') {
-          resolve(status);
-          unsub();
-          return;
-        }
-      }
+    const unsubscribe = localTransactionsStore.on('change', (transactions) => {
+      const item = findTransaction(hash, transactions);
+      if (!item) return;
+      const status = getTransactionObjectStatus(item);
+      if (status === 'pending') return;
+      resolve(status);
+      unsubscribe();
     });
   });
 }

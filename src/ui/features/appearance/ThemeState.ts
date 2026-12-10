@@ -1,5 +1,2 @@
 import type { Theme } from './Theme';
-
-export interface ThemeState {
-  theme: Theme;
-}
+export interface ThemeState { theme: Theme }

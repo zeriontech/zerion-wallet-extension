@@ -4,88 +4,29 @@ import type { ButtonState } from 'src/ui/components/HoldToSignButton';
 import type { SwapFormState2 } from '../types';
 import { ADD_WALLET_PATH, isNoWalletQuote } from '../shared/isNoWalletQuote';
 
-export function resolveLabel({
-  formState,
-  quote,
-  quotesQuery,
-  state,
-  simulated,
-  isCrossEcosystem,
-  receiverEcosystemMismatch,
-  isCrossChain,
-}: {
-  formState: SwapFormState2;
-  quote: Quote2 | null;
-  quotesQuery: QuotesData<Quote2>;
-  state: ButtonState;
-  simulated: boolean;
-  isCrossEcosystem: boolean;
-  receiverEcosystemMismatch: boolean;
-  isCrossChain: boolean;
-}): string {
-  if (state === 'simulating') {
-    return 'Verifying Transaction';
-  }
-  if (simulated) {
-    return 'Confirm Swap';
-  }
-  if (!formState.outputFungibleId) {
-    return 'Select Token';
-  }
-  if (!formState.inputAmount || Number(formState.inputAmount) === 0) {
-    return 'Enter an Amount';
-  }
-  if (isCrossEcosystem && !formState.to) {
-    return 'Enter Recipient Address';
-  }
-  if (isCrossEcosystem && receiverEcosystemMismatch) {
-    return 'Unable to Swap';
-  }
-  if (isNoWalletQuote(quote)) {
-    return 'Add wallet';
-  }
-  if (quote?.error || quotesQuery.error) {
-    return 'Unable to Swap';
-  }
-  if (quotesQuery.isLoading && !quote) {
-    return 'Getting quote';
-  }
-  if (formState.to) {
-    return isCrossChain ? 'Bridge & Send Now' : 'Send Now';
-  }
-  return isCrossChain ? 'Bridge Now' : 'Swap Now';
+type Common = { quote: Quote2 | null; formState: SwapFormState2; state: ButtonState; simulated: boolean; isCrossEcosystem: boolean; receiverEcosystemMismatch: boolean };
+
+export function resolveLabel(input: Common & { quotesQuery: QuotesData<Quote2>; isCrossChain: boolean }): string {
+  const { formState, quote } = input;
+  if (input.state === 'simulating') return 'Verifying Transaction';
+  if (input.simulated) return 'Confirm Swap';
+  if (!formState.outputFungibleId) return 'Select Token';
+  if (!formState.inputAmount || Number(formState.inputAmount) === 0) return 'Enter an Amount';
+  if (input.isCrossEcosystem && !formState.to) return 'Enter Recipient Address';
+  if (input.isCrossEcosystem && input.receiverEcosystemMismatch) return 'Unable to Swap';
+  if (isNoWalletQuote(quote)) return 'Add wallet';
+  if (quote?.error || input.quotesQuery.error) return 'Unable to Swap';
+  if (input.quotesQuery.isLoading && !quote) return 'Getting quote';
+  return formState.to ? (input.isCrossChain ? 'Bridge & Send Now' : 'Send Now') : input.isCrossChain ? 'Bridge Now' : 'Swap Now';
 }
 
-export function isDisabled({
-  quote,
-  formState,
-  state,
-  simulated,
-  signing,
-  isCrossEcosystem,
-  receiverEcosystemMismatch,
-}: {
-  quote: Quote2 | null;
-  formState: SwapFormState2;
-  state: ButtonState;
-  simulated: boolean;
-  signing: boolean;
-  isCrossEcosystem: boolean;
-  receiverEcosystemMismatch: boolean;
-}) {
-  if (signing) return true;
-  if (state === 'simulating') return true;
-  if (simulated) return false;
-  if (!formState.outputFungibleId) return true;
-  if (!formState.inputAmount || Number(formState.inputAmount) === 0) return true;
-  if (isCrossEcosystem && !formState.to) return true;
-  if (isCrossEcosystem && receiverEcosystemMismatch) return true;
-  if (!quote) return true;
-  if (isNoWalletQuote(quote)) return false;
-  if (!isExecutableQuote(quote)) return true;
-  return false;
+export function isDisabled(input: Common & { signing: boolean }): boolean {
+  const state = input.formState;
+  if (input.signing || input.state === 'simulating') return true;
+  if (input.simulated) return false;
+  if (!state.outputFungibleId || !state.inputAmount || Number(state.inputAmount) === 0) return true;
+  if (input.isCrossEcosystem && (!state.to || input.receiverEcosystemMismatch)) return true;
+  return !input.quote || (!isNoWalletQuote(input.quote) && !isExecutableQuote(input.quote));
 }
 
-export function resolveLinkTarget(quote: Quote2 | null): string | null {
-  return isNoWalletQuote(quote) ? ADD_WALLET_PATH : null;
-}
+export const resolveLinkTarget = (quote: Quote2 | null): string | null => isNoWalletQuote(quote) ? ADD_WALLET_PATH : null;

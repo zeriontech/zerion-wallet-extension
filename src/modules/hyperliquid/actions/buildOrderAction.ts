@@ -1,45 +1,4 @@
-import type {
-  BuilderPayload,
-  ExchangeOrderType,
-  ExchangePlaceOrderAction,
-  ExchangePlaceOrderPayload,
-  OrderGrouping,
-} from './types';
-
-export function buildIocLimitOrderType(): ExchangeOrderType {
-  return { limit: { tif: 'Ioc' } };
-}
-
-export function buildTriggerOrderType(args: {
-  triggerPx: string;
-  isMarket: boolean;
-  tpsl: 'tp' | 'sl';
-}): ExchangeOrderType {
-  return {
-    trigger: {
-      isMarket: args.isMarket,
-      triggerPx: args.triggerPx,
-      tpsl: args.tpsl,
-    },
-  };
-}
-
-export function buildOrderAction({
-  orders,
-  grouping,
-  builder,
-}: {
-  orders: ExchangePlaceOrderPayload[];
-  grouping: OrderGrouping;
-  builder?: BuilderPayload;
-}): ExchangePlaceOrderAction {
-  const action: ExchangePlaceOrderAction = {
-    type: 'order',
-    orders,
-    grouping,
-  };
-  if (builder) {
-    action.builder = builder;
-  }
-  return action;
-}
+import type { BuilderPayload, ExchangeOrderType, ExchangePlaceOrderAction, ExchangePlaceOrderPayload, OrderGrouping } from './types';
+export const buildIocLimitOrderType = (): ExchangeOrderType => ({ limit: { tif: 'Ioc' } });
+export const buildTriggerOrderType = (args: { triggerPx: string; isMarket: boolean; tpsl: 'tp' | 'sl' }): ExchangeOrderType => ({ trigger: args });
+export function buildOrderAction({ orders, grouping, builder }: { orders: ExchangePlaceOrderPayload[]; grouping: OrderGrouping; builder?: BuilderPayload }): ExchangePlaceOrderAction { return builder ? { type: 'order', orders, grouping, builder } : { type: 'order', orders, grouping }; }

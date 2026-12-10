@@ -1,1 +1,1 @@
-export type { WalletContainer } from 'src/background/Wallet/model/types';
+export type { WalletContainer } from '../../background/Wallet/model/types';

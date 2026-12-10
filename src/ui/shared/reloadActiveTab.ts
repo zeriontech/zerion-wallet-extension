@@ -1,25 +1,4 @@
 import browser from 'webextension-polyfill';
 import { getActiveTabOrigin } from './requests/getActiveTabOrigin';
-
-export async function reloadActiveTab() {
-  const tabData = await getActiveTabOrigin();
-  const tabId = tabData?.tab.id;
-  if (tabId) {
-    browser.tabs.reload(tabId);
-  }
-}
-
-export async function reloadTabsByOrigin({ origin }: { origin: string }) {
-  const urlPattern = new URL(origin);
-
-  urlPattern.pathname = '/*';
-  urlPattern.search = '';
-  urlPattern.hash = '';
-
-  const tabs = await browser.tabs.query({ url: urlPattern.href });
-  for (const tab of tabs) {
-    if (tab.id) {
-      browser.tabs.reload(tab.id);
-    }
-  }
-}
+export async function reloadActiveTab() { const active = await getActiveTabOrigin(); if (active?.tab.id) await browser.tabs.reload(active.tab.id); }
+export async function reloadTabsByOrigin({ origin }: { origin: string }) { const pattern = new URL(origin); pattern.pathname = '/*'; pattern.search = ''; pattern.hash = ''; const tabs = await browser.tabs.query({ url: pattern.href }); await Promise.all(tabs.filter((tab) => tab.id).map((tab) => browser.tabs.reload(tab.id))); }

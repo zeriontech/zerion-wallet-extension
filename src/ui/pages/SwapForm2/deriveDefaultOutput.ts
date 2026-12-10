@@ -6,18 +6,7 @@ export const ETH_ID = 'eth';
 export const USDC_ID = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
 export const USDT_ID = '0xdac17f958d2ee523a2206206994597c13d831ec7';
 
-/** A Pay that is a confidential wrapper defaults Receive to its underlying on the same chain, unless the user chose Receive */
-export function deriveDefaultOutput({
-  inputSupportsTrading,
-  inputChain,
-  inputFungibleId,
-  outputChainId,
-  outputFungibleId,
-  defaultOutputChain,
-  outputBaseAssetId,
-  receiveFungibles,
-  positions,
-}: {
+export function deriveDefaultOutput({ inputSupportsTrading, inputChain, inputFungibleId, outputChainId, outputFungibleId, defaultOutputChain, outputBaseAssetId, receiveFungibles, positions }: {
   inputSupportsTrading: boolean;
   inputChain: string;
   inputFungibleId: string;
@@ -27,53 +16,16 @@ export function deriveDefaultOutput({
   outputBaseAssetId: string | undefined;
   receiveFungibles: ReceiveFungibles | undefined;
   positions: FungiblePosition[];
-}): {
-  outputChain: string;
-  outputFungibleId: string | undefined;
-  outputDefaultPending: boolean;
-} {
-  const underlyingFungibleId =
-    outputFungibleId == null && (outputChainId == null || outputChainId === inputChain)
-      ? findConfidentialUnderlyingFungibleId(positions, inputChain, inputFungibleId)
-      : undefined;
-  if (underlyingFungibleId) {
-    return {
-      outputChain: inputChain,
-      outputFungibleId: underlyingFungibleId,
-      outputDefaultPending: false,
-    };
-  }
-
-  const outputDefaultPending =
-    inputSupportsTrading && !receiveFungibles && outputFungibleId == null;
-
-  const defaultOutputFungibleId = ((): string | undefined => {
-    if (!inputSupportsTrading) {
-      return ETH_ID;
-    }
-    if (!receiveFungibles) {
-      return undefined;
-    }
-    const { popular, others } = receiveFungibles;
-    for (const fungible of [...popular, ...others]) {
-      if (fungible.id !== inputFungibleId) {
-        return fungible.id;
-      }
-    }
-    const fallbackList = [outputBaseAssetId, USDC_ID, USDT_ID].filter((id): id is string =>
-      Boolean(id),
-    );
-    for (const id of fallbackList) {
-      if (id !== inputFungibleId) {
-        return id;
-      }
-    }
-    return USDC_ID;
-  })();
-
-  return {
-    outputChain: defaultOutputChain,
-    outputFungibleId: defaultOutputFungibleId,
-    outputDefaultPending,
-  };
+}): { outputChain: string; outputFungibleId: string | undefined; outputDefaultPending: boolean } {
+  const underlying = outputFungibleId == null && (outputChainId == null || outputChainId === inputChain)
+    ? findConfidentialUnderlyingFungibleId(positions, inputChain, inputFungibleId) : undefined;
+  if (underlying) return { outputChain: inputChain, outputFungibleId: underlying, outputDefaultPending: false };
+  const outputDefaultPending = inputSupportsTrading && !receiveFungibles && outputFungibleId == null;
+  if (!inputSupportsTrading) return { outputChain: defaultOutputChain, outputFungibleId: ETH_ID, outputDefaultPending };
+  if (!receiveFungibles) return { outputChain: defaultOutputChain, outputFungibleId: undefined, outputDefaultPending };
+  const available = receiveFungibles ? [...receiveFungibles.popular, ...receiveFungibles.others].map(({ id }) => id) : [];
+  const selected = available.find((id) => id !== inputFungibleId)
+    ?? [outputBaseAssetId, USDC_ID, USDT_ID].find((id) => id && id !== inputFungibleId)
+    ?? USDC_ID;
+  return { outputChain: defaultOutputChain, outputFungibleId: selected, outputDefaultPending };
 }

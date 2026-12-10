@@ -1,3 +1,1 @@
-.successDialog {
-  max-width: var(--body-width);
-}
+.successDialog { box-sizing: border-box; }

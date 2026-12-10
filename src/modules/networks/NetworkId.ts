@@ -1,4 +1,1 @@
-export enum NetworkId {
-  Ethereum = 'ethereum',
-  Solana = 'solana',
-}
+export enum NetworkId { Ethereum = 'ethereum', Zero = 'zero', Solana = 'solana' }

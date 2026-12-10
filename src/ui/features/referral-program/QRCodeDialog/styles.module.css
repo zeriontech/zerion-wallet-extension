@@ -1,5 +1,1 @@
-.qrCode {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
+.qrCode { box-sizing: border-box; }

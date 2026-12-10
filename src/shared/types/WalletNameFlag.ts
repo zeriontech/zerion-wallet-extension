@@ -1,1 +1,1 @@
-export { WalletNameFlag } from 'src/background/Wallet/model/WalletNameFlag';
+export { WalletNameFlag } from '../../background/Wallet/model/WalletNameFlag';

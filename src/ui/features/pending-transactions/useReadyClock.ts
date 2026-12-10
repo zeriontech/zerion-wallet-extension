@@ -3,8 +3,11 @@ import type { PendingAction } from 'src/modules/zerion-api/requests/wallet-get-a
 import { armReadyClock, watchReadyClock } from './readyClock';
 
 export function useReadyClock(unsigned: PendingAction[]): number {
-  const [nowMs, setNowMs] = useState(Date.now);
-  useEffect(() => watchReadyClock(unsigned, setNowMs), [unsigned]);
-  useEffect(() => armReadyClock(unsigned, nowMs, () => setNowMs(Date.now())), [unsigned, nowMs]);
-  return nowMs;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => watchReadyClock(unsigned, setNow), [unsigned]);
+  useEffect(
+    () => armReadyClock(unsigned, now, () => setNow(Date.now())),
+    [unsigned, now],
+  );
+  return now;
 }

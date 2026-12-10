@@ -1,5 +1,2 @@
-import { BigNumber } from 'bignumber.js';
-
-export function toNumber(value: BigNumber.Value) {
-  return value instanceof BigNumber ? value.toNumber() : Number(value);
-}
+import BigNumber from 'bignumber.js';
+export const toNumber = (value: BigNumber.Value) => new BigNumber(value).toNumber();

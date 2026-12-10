@@ -1,7 +1,2 @@
-export {
-  resolveTransactionWarning,
-  type WarningContent,
-  type WarningVariant,
-  type ResolvedTransactionWarning,
-  type SimulationResult,
-} from './resolveTransactionWarning';
+export { getQuotesErrorFallback, resolveTransactionWarning } from './resolveTransactionWarning';
+export type { ResolvedTransactionWarning, SimulationResult, WarningContent, WarningVariant } from './resolveTransactionWarning';

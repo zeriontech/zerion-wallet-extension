@@ -1,14 +1,7 @@
-import { useLayoutEffect, useRef, useCallback } from 'react';
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyFunction = (...args: any[]) => any;
-
+import { useCallback, useLayoutEffect, useRef } from 'react';
+type AnyFunction = (...args: never[]) => unknown;
 export function useEvent<T extends AnyFunction>(callback: T) {
-  const ref = useRef<T>(callback);
-  useLayoutEffect(() => {
-    ref.current = callback;
-  });
-  return useCallback<AnyFunction>((...args) => {
-    return ref.current(...args);
-  }, []) as T;
+  const ref = useRef(callback);
+  useLayoutEffect(() => { ref.current = callback; });
+  return useCallback(((...args) => ref.current(...args)) as T, []);
 }

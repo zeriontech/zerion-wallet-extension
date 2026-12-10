@@ -3,7 +3,6 @@ import { getAddressActionsCursor } from './getAddressActionCursor';
 
 export const HISTORY_PAGE_LIMIT = 10;
 
-/** Pending lists are requested only for an own wallet and never with a date jump (product decision Q8). */
 export function getHistoryActionsParams({
   address,
   currency,

@@ -17,30 +17,24 @@ export function getSendErrorCopy(
   context: { assetSymbol?: string | null; nativeAssetSymbol?: string | null },
 ): { title: string; description: string | null } {
   if (error.code === 1) {
-    const symbol = context.assetSymbol;
     return {
-      title: symbol ? `Insufficient ${symbol} balance` : 'Insufficient balance',
+      title: context.assetSymbol
+        ? `Insufficient ${context.assetSymbol} balance`
+        : 'Insufficient balance',
       description: null,
     };
   }
   if (error.code === 2) {
-    const symbol = context.nativeAssetSymbol;
     return {
-      title: symbol ? `Insufficient ${symbol} for gas` : 'Insufficient balance for gas',
+      title: context.nativeAssetSymbol
+        ? `Insufficient ${context.nativeAssetSymbol} for gas`
+        : 'Insufficient balance for gas',
       description: null,
     };
   }
   return { title: error.message, description: null };
 }
 
-/**
- * Send-flavor resolver: surfaces simulation severity warnings and failed
- * status. No output-mismatch tier (no quote to compare against) and no
- * form-state warnings (button disabled-state handles those for Send).
- *
- * `unverified` fires only on Gray severity — Send has no expected output
- * transfer to verify against.
- */
 export function resolveSendTransactionWarning({
   simulationResult,
   backendError = null,
@@ -53,41 +47,30 @@ export function resolveSendTransactionWarning({
   nativeAssetSymbol?: string | null;
 }): ResolvedTransactionWarning {
   if (backendError) {
-    const copy = getSendErrorCopy(backendError, {
-      assetSymbol,
-      nativeAssetSymbol,
-    });
+    const copy = getSendErrorCopy(backendError, { assetSymbol, nativeAssetSymbol });
     return {
-      warning: {
-        variant: 'error',
-        title: copy.title,
-        description: copy.description ?? undefined,
-      },
+      warning: { variant: 'error', title: copy.title, description: copy.description ?? undefined },
       unverified: false,
       blocksAutoSign: true,
       dangerTitle: null,
     };
   }
-
   const warnings = readSimulationWarnings(simulationResult);
-  const status = readSimulationStatus(simulationResult);
-  const hasGraySeverity = warnings.some((w) => w.severity === 'Gray');
-
-  const topSeverity = pickHighestNonGray(warnings);
-  if (topSeverity) {
+  const unverified = warnings.some(({ severity }) => severity === 'Gray');
+  const highest = pickHighestNonGray(warnings);
+  if (highest) {
     return {
       warning: {
-        variant: severityToVariant(topSeverity.severity),
-        title: topSeverity.title,
-        description: topSeverity.description || undefined,
+        variant: severityToVariant(highest.severity),
+        title: highest.title,
+        description: highest.description || undefined,
       },
-      unverified: hasGraySeverity,
+      unverified,
       blocksAutoSign: true,
       dangerTitle: 'Proceed Anyway',
     };
   }
-
-  if (status === 'failed') {
+  if (readSimulationStatus(simulationResult) === 'failed') {
     return {
       warning: {
         variant: 'error',
@@ -95,16 +78,10 @@ export function resolveSendTransactionWarning({
         description:
           'The simulation reverted. Submitting this transaction will likely fail and waste gas.',
       },
-      unverified: hasGraySeverity,
+      unverified,
       blocksAutoSign: true,
       dangerTitle: 'Proceed Anyway',
     };
   }
-
-  return {
-    warning: null,
-    unverified: hasGraySeverity,
-    blocksAutoSign: hasGraySeverity,
-    dangerTitle: null,
-  };
+  return { warning: null, unverified, blocksAutoSign: unverified, dangerTitle: null };
 }

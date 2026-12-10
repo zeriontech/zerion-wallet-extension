@@ -1,3 +1,2 @@
-export function isObj(x: unknown): x is Record<string, unknown> {
-  return typeof x === 'object' && x != null;
-}
+export const isObj = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object';

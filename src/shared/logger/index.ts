@@ -1,52 +1,5 @@
-import { BrowserStorage } from 'src/background/webapis/storage';
-import { Store } from 'src/shared/store/store';
-
-export enum Loglevel {
-  none = 0,
-  error = 1,
-  info = 2,
-}
-
-const loglevelState = new Store<{ level: Loglevel }>({ level: Loglevel.none });
-
-const STORAGE_KEY = 'LOGLEVEL';
-
-BrowserStorage.get<Loglevel>(STORAGE_KEY).then((v) => {
-  loglevelState.setState({ level: v ?? Loglevel.none });
-});
-
-loglevelState.on('change', (state) => {
-  BrowserStorage.set(STORAGE_KEY, state.level);
-});
-
-async function setLoglevel(flag: Loglevel) {
-  loglevelState.setState({ level: flag });
-}
-
-export function logToConsole<M extends 'log' | 'table' | 'group' | 'groupEnd'>(
-  level: Loglevel,
-  consoleMethod: M,
-  ...args: Parameters<(typeof console)[M]>
-) {
-  if (level & loglevelState.getState().level) {
-    console[consoleMethod](...args); // eslint-disable-line no-console
-  }
-}
-
-export function log(level: Loglevel, ...args: Parameters<(typeof console)['log']>) {
-  return logToConsole(level, 'log', ...args);
-}
-
-export function logTable(level: Loglevel, ...args: Parameters<(typeof console)['table']>) {
-  return logToConsole(level, 'table', ...args);
-}
-
-Object.assign(globalThis, {
-  logger: {
-    Loglevel,
-    setLoglevel,
-    logEverything: () => setLoglevel(Loglevel.info),
-    logErrorsOnly: () => setLoglevel(Loglevel.error),
-    logNothing: () => setLoglevel(Loglevel.none),
-  },
-});
+export enum Loglevel { debug, info, warn, error, silent }
+let current = process.env.NODE_ENV === 'development' ? Loglevel.debug : Loglevel.warn;
+export function logToConsole<M extends 'log' | 'table' | 'group' | 'groupEnd'>(level: Loglevel, method: M, ...args: Parameters<Console[M]>) { if (level >= current && level < Loglevel.silent) (console[method] as (...args: unknown[]) => void)(...args); }
+export const log = (level: Loglevel, ...args: unknown[]) => logToConsole(level, 'log', ...args);
+export const logTable = (level: Loglevel, ...args: Parameters<Console['table']>) => logToConsole(level, 'table', ...args);

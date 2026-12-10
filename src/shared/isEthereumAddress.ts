@@ -1,5 +1,1 @@
-const ETHEREUM_ADDRESS_REGEXP = /^0x[a-fA-F0-9]{40}$/;
-
-export function isEthereumAddress(address: string) {
-  return ETHEREUM_ADDRESS_REGEXP.test(address);
-}
+export const isEthereumAddress = (address: string) => /^0x[0-9a-f]{40}$/i.test(address);

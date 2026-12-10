@@ -8,318 +8,102 @@ export interface CandlestickPoint {
   c: number;
 }
 
-interface CandlestickElementOptions {
-  upColor: string;
-  downColor: string;
-  borderUpColor: string;
-  borderDownColor: string;
-  wickUpColor: string;
-  wickDownColor: string;
-  bodyWidth: number;
-}
-
-interface CandlestickElementProps {
-  x: number;
-  yOpen: number;
-  yHigh: number;
-  yLow: number;
-  yClose: number;
-  width: number;
-}
+type Parsed = CandlestickPoint & { y: number };
 
 export class CandlestickElement extends BarElement {
   static id = 'candlestick';
+  static defaults = { ...BarElement.defaults, upColor: '#01a345', downColor: '#e02f44', bodyWidth: 8 };
 
-  static defaults = {
-    ...BarElement.defaults,
-    upColor: '#01a345',
-    downColor: '#e02f44',
-    borderUpColor: '#01a345',
-    borderDownColor: '#e02f44',
-    wickUpColor: '#01a345',
-    wickDownColor: '#e02f44',
-    bodyWidth: 8,
-  };
-
-  static defaultRoutes = {};
-
-  // @ts-expect-error custom options shape diverges from BarElement's BarOptions
-  declare options: CandlestickElementOptions;
-
-  draw(ctx: CanvasRenderingContext2D): void {
-    const { x, yOpen, yHigh, yLow, yClose, width } = this as unknown as CandlestickElementProps;
-    const opts = this.options;
-
-    const isUp = yClose <= yOpen;
-    const bodyColor = isUp ? opts.upColor : opts.downColor;
-    const wickColor = isUp ? opts.wickUpColor : opts.wickDownColor;
-    const bodyWidth = Math.max(1, Math.min(width, opts.bodyWidth));
-
+  draw(ctx: CanvasRenderingContext2D) {
+    const point = this as unknown as {
+      x: number;
+      yOpen: number;
+      yHigh: number;
+      yLow: number;
+      yClose: number;
+      width: number;
+      options: { upColor: string; downColor: string; bodyWidth: number };
+    };
+    const up = point.yClose <= point.yOpen;
+    const width = Math.max(1, Math.min(point.width, point.options.bodyWidth));
+    const top = Math.min(point.yOpen, point.yClose);
     ctx.save();
-
-    ctx.strokeStyle = wickColor;
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = ctx.fillStyle = up ? point.options.upColor : point.options.downColor;
     ctx.beginPath();
-    ctx.moveTo(x, yHigh);
-    ctx.lineTo(x, yLow);
+    ctx.moveTo(point.x, point.yHigh);
+    ctx.lineTo(point.x, point.yLow);
     ctx.stroke();
-
-    const top = Math.min(yOpen, yClose);
-    const bottom = Math.max(yOpen, yClose);
-    const height = Math.max(1, bottom - top);
-    const left = x - bodyWidth / 2;
-    const radius = Math.min(2, bodyWidth / 2, height / 2);
-
-    ctx.fillStyle = bodyColor;
-    ctx.beginPath();
-    ctx.roundRect(left, top, bodyWidth, height, radius);
-    ctx.fill();
-
+    ctx.fillRect(point.x - width / 2, top, width, Math.max(1, Math.abs(point.yClose - point.yOpen)));
     ctx.restore();
   }
 
-  tooltipPosition(): { x: number; y: number } {
-    const { x, yHigh, yLow } = this as unknown as CandlestickElementProps;
+  private geometry() {
+    return this as unknown as { x: number; yHigh: number; yLow: number; width: number };
+  }
+
+  tooltipPosition() {
+    const { x, yHigh, yLow } = this.geometry();
     return { x, y: (yHigh + yLow) / 2 };
   }
 
-  getRange(axis: 'x' | 'y'): number {
-    const { width } = this as unknown as CandlestickElementProps;
-    return axis === 'x' ? width / 2 : 0;
-  }
-
-  inRange(mouseX: number, mouseY: number, useFinalPosition?: boolean): boolean {
-    const { x, yHigh, yLow, width } = this as unknown as CandlestickElementProps;
-    void useFinalPosition;
-    return mouseX >= x - width / 2 && mouseX <= x + width / 2 && mouseY >= yHigh && mouseY <= yLow;
-  }
-
-  inXRange(mouseX: number, useFinalPosition?: boolean): boolean {
-    const { x, width } = this as unknown as CandlestickElementProps;
-    void useFinalPosition;
-    return mouseX >= x - width / 2 && mouseX <= x + width / 2;
-  }
-
-  inYRange(mouseY: number, useFinalPosition?: boolean): boolean {
-    const { yHigh, yLow } = this as unknown as CandlestickElementProps;
-    void useFinalPosition;
-    return mouseY >= yHigh && mouseY <= yLow;
-  }
-
-  getCenterPoint(): { x: number; y: number } {
-    return this.tooltipPosition();
-  }
-}
-
-interface ParsedCandle {
-  x: number;
-  y: number;
-  o: number;
-  h: number;
-  l: number;
-  c: number;
+  getRange(axis: 'x' | 'y') { return axis === 'x' ? this.geometry().width / 2 : 0; }
+  inRange(x: number, y: number) { return this.inXRange(x) && this.inYRange(y); }
+  inXRange(x: number) { const point = this.geometry(); return x >= point.x - point.width / 2 && x <= point.x + point.width / 2; }
+  inYRange(y: number) { const point = this.geometry(); return y >= point.yHigh && y <= point.yLow; }
+  getCenterPoint() { return this.tooltipPosition(); }
 }
 
 export class CandlestickController extends BarController {
   static id = 'candlestick';
-
-  static defaults = {
-    ...BarController.defaults,
-    dataElementType: CandlestickElement.id,
-    datasets: {
-      categoryPercentage: 1,
-      barPercentage: 0.9,
-    },
-  };
-
-  static overrides = {
-    interaction: {
-      mode: 'index' as const,
-      intersect: false,
-    },
-    scales: {
-      x: { type: 'time' as const },
-      y: { type: 'linear' as const },
-    },
-  };
+  static defaults = { ...BarController.defaults, dataElementType: CandlestickElement.id };
+  static overrides = { interaction: { mode: 'index' as const, intersect: false }, scales: { x: { type: 'time' as const }, y: { type: 'linear' as const } } };
 
   parseObjectData(
-    meta: { iScale?: { parse: (value: unknown) => unknown } },
+    meta: { iScale?: { parse(value: unknown): unknown } },
     data: CandlestickPoint[],
     start: number,
     count: number,
-  ): ParsedCandle[] {
-    const parsed: ParsedCandle[] = [];
-    for (let i = start; i < start + count; i += 1) {
-      const point = data[i];
-      const parsedX = meta.iScale ? meta.iScale.parse(point.x) : point.x;
-      parsed.push({
-        x: typeof parsedX === 'number' ? parsedX : Number(parsedX),
-        y: point.c,
-        o: point.o,
-        h: point.h,
-        l: point.l,
-        c: point.c,
-      });
-    }
-    return parsed;
+  ): Parsed[] {
+    return data.slice(start, start + count).map((point) => ({
+      ...point,
+      x: Number(meta.iScale?.parse(point.x) ?? point.x),
+      y: point.c,
+    }));
   }
 
-  getMinMax(scale: { axis: string }): {
-    min: number;
-    max: number;
-  } {
-    const meta = this.getMeta();
-    const parsed = (meta._parsed ?? []) as ParsedCandle[];
-    if (parsed.length === 0) {
-      return { min: 0, max: 1 };
-    }
-    if (scale.axis === 'y') {
-      const xScale = this.chart.scales.x as
-        | {
-            min?: number;
-            max?: number;
-            _userMin?: number;
-            _userMax?: number;
-          }
-        | undefined;
-      const xMin = Number.isFinite(xScale?._userMin) ? (xScale?._userMin as number) : xScale?.min;
-      const xMax = Number.isFinite(xScale?._userMax) ? (xScale?._userMax as number) : xScale?.max;
-      const useViewport =
-        Number.isFinite(xMin) && Number.isFinite(xMax) && (xMax as number) > (xMin as number);
-
-      const candleInterval =
-        parsed.length > 1 ? (parsed[parsed.length - 1].x - parsed[0].x) / (parsed.length - 1) : 0;
-
-      let lo: ParsedCandle | null = null;
-      let hi: ParsedCandle | null = null;
-      const collect = (p: ParsedCandle) => {
-        if (lo == null || p.l < lo.l) lo = p;
-        if (hi == null || p.h > hi.h) hi = p;
-      };
-
-      if (useViewport) {
-        const viewportMin = (xMin as number) - candleInterval;
-        const viewportMax = xMax as number;
-        for (const p of parsed) {
-          if (p.x >= viewportMin && p.x <= viewportMax) collect(p);
-        }
-        if (lo == null || hi == null) {
-          const fallbackStart = Math.max(0, parsed.length - 10);
-          for (let i = fallbackStart; i < parsed.length; i += 1) {
-            collect(parsed[i]);
-          }
-        }
-      } else {
-        for (const p of parsed) collect(p);
-      }
-
-      const minLow = (lo as ParsedCandle | null)?.l ?? 0;
-      const maxHigh = (hi as ParsedCandle | null)?.h ?? 1;
-      const range = Math.max(maxHigh - minLow, 1e-9);
-      const pad = range * 0.08;
-      return { min: minLow - pad, max: maxHigh + pad };
-    }
-    let min = Infinity;
-    let max = -Infinity;
-    for (const p of parsed) {
-      if (p.x < min) min = p.x;
-      if (p.x > max) max = p.x;
-    }
-    return { min, max };
+  getMinMax(scale: { axis: string }) {
+    const parsed = (this.getMeta()._parsed ?? []) as Parsed[];
+    if (!parsed.length) return { min: 0, max: 1 };
+    if (scale.axis === 'x') return { min: parsed[0].x, max: parsed[parsed.length - 1].x };
+    const low = Math.min(...parsed.map((point) => point.l));
+    const high = Math.max(...parsed.map((point) => point.h));
+    const padding = Math.max(high - low, 1e-9) * 0.08;
+    return { min: low - padding, max: high + padding };
   }
 
-  getLabelAndValue(index: number): { label: string; value: string } {
-    const meta = this.getMeta();
-    const parsed = (meta._parsed?.[index] ?? {}) as ParsedCandle;
-    return {
-      label: String(parsed.x ?? ''),
-      value: `O ${parsed.o} H ${parsed.h} L ${parsed.l} C ${parsed.c}`,
-    };
+  getLabelAndValue(index: number) {
+    const point = (this.getMeta()._parsed?.[index] ?? {}) as Partial<Parsed>;
+    return { label: String(point.x ?? ''), value: `O ${point.o} H ${point.h} L ${point.l} C ${point.c}` };
   }
 
-  updateElements(
-    elements: Element[],
-    start: number,
-    count: number,
-    mode: 'default' | 'reset' | 'hide' | 'show' | 'none' | 'active' | 'resize',
-  ): void {
+  updateElements(elements: Element[], start: number, count: number, mode: 'default' | 'reset' | 'hide' | 'show' | 'none' | 'active' | 'resize') {
     const meta = this.getMeta();
-    const dataset = this.getDataset() as { data: CandlestickPoint[] };
-    const xScale = meta.xScale;
-    const yScale = meta.yScale;
-    if (!xScale || !yScale) {
-      return;
-    }
-    const reset = mode === 'reset';
-    const baseY = yScale.getBasePixel();
-
-    let pixelWidth = 8;
-    if (count > 1) {
-      const first = (meta._parsed?.[0] ?? {}) as ParsedCandle;
-      const last = (meta._parsed?.[count - 1] ?? {}) as ParsedCandle;
-      if (first.x != null && last.x != null) {
-        pixelWidth = Math.max(
-          2,
-          Math.min(
-            14,
-            Math.abs(
-              (xScale.getPixelForValue(last.x) - xScale.getPixelForValue(first.x)) /
-                Math.max(1, count - 1),
-            ) * 0.8,
-          ),
-        );
-      }
-    }
-
-    for (let i = start; i < start + count; i += 1) {
-      const element = elements[i] as unknown as CandlestickElementProps & {
-        active?: boolean;
-        options?: CandlestickElementOptions;
-      };
-      const parsed = (meta._parsed?.[i] ?? {}) as ParsedCandle;
-      const raw = dataset.data[i];
-      const xValue = parsed.x ?? raw?.x ?? 0;
-
-      const x = xScale.getPixelForValue(xValue);
-      const yOpen = reset ? baseY : yScale.getPixelForValue(parsed.o ?? raw.o);
-      const yHigh = reset ? baseY : yScale.getPixelForValue(parsed.h ?? raw.h);
-      const yLow = reset ? baseY : yScale.getPixelForValue(parsed.l ?? raw.l);
-      const yClose = reset ? baseY : yScale.getPixelForValue(parsed.c ?? raw.c);
-
-      const properties: CandlestickElementProps & {
-        options?: CandlestickElementOptions;
-      } = {
+    if (!meta.xScale || !meta.yScale) return;
+    const data = (meta._parsed ?? []) as Parsed[];
+    const width = count > 1 ? Math.max(2, Math.abs(meta.xScale.getPixelForValue(data[1].x) - meta.xScale.getPixelForValue(data[0].x)) * 0.75) : 8;
+    for (let index = start; index < start + count; index += 1) {
+      const point = data[index];
+      const x = meta.xScale.getPixelForValue(point.x);
+      const base = meta.yScale.getBasePixel();
+      this.updateElement(elements[index], index, {
         x,
-        yOpen,
-        yHigh,
-        yLow,
-        yClose,
-        width: pixelWidth,
-      };
-
-      const sharedOptions = this.resolveDataElementOptions(i, mode);
-      properties.options = sharedOptions as unknown as CandlestickElementOptions;
-
-      this.updateElement(
-        element as unknown as Element,
-        i,
-        properties as unknown as Record<string, unknown>,
-        mode,
-      );
+        y: mode === 'reset' ? base : meta.yScale.getPixelForValue(point.c),
+        yOpen: mode === 'reset' ? base : meta.yScale.getPixelForValue(point.o),
+        yHigh: mode === 'reset' ? base : meta.yScale.getPixelForValue(point.h),
+        yLow: mode === 'reset' ? base : meta.yScale.getPixelForValue(point.l),
+        yClose: mode === 'reset' ? base : meta.yScale.getPixelForValue(point.c),
+        width,
+      }, mode);
     }
-  }
-}
-
-declare module 'chart.js' {
-  interface ChartTypeRegistry {
-    candlestick: {
-      chartOptions: ChartTypeRegistry['bar']['chartOptions'];
-      datasetOptions: ChartTypeRegistry['bar']['datasetOptions'];
-      defaultDataPoint: CandlestickPoint;
-      metaExtensions: ChartTypeRegistry['bar']['metaExtensions'];
-      parsedDataType: ParsedCandle;
-      scales: 'time' | 'linear';
-    };
   }
 }

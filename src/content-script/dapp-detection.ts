@@ -1,77 +1,13 @@
-import type { EthereumProvider } from 'src/modules/ethereum/provider';
-
-let didHandleWindowAccess = false;
-let dappDetectionIsPossible = true;
-
-type ForeignProvider = EthereumProvider & { isRabby?: boolean };
-
-const state = {
-  dappDetected: false,
-  dappIsZerionAware: false,
-};
-
-const listeners: Array<(value: typeof state) => void> = [];
-const notify = () => listeners.forEach((l) => l(state));
-
-export function onChange(listener: (value: typeof state) => void) {
-  listeners.push(listener);
-  if (state.dappDetected) {
-    listener(state);
-  }
-}
-
-function trackZerionFlagAccess(ourProvider: EthereumProvider) {
-  Object.defineProperty(ourProvider, 'isZerion', {
-    get() {
-      state.dappIsZerionAware = true;
-      notify();
-      return ourProvider.isMetaMask ? undefined : true;
-    },
-  });
-}
-
-export async function initialize(ourProvider: EthereumProvider) {
-  trackZerionFlagAccess(ourProvider);
-  const isDapp = await ourProvider.request({ method: 'wallet_isKnownDapp' });
-  if (isDapp) {
-    state.dappDetected = true;
-    notify();
-  }
-}
-
-export function handleForeignProvider(provider: ForeignProvider) {
-  if (provider.isRabby) {
-    // rabby tries to access window.ethereum as well as all its properties,
-    // making dapp detection impossible
-    dappDetectionIsPossible = false;
-  }
-}
-
-export function onBeforeAssignToWindow(provider: ForeignProvider | undefined) {
-  if (provider) {
-    handleForeignProvider(provider);
-  }
-}
-
-export function onAccessThroughWindow() {
-  if (!didHandleWindowAccess) {
-    didHandleWindowAccess = true;
-    if (dappDetectionIsPossible) {
-      state.dappDetected = true;
-      notify();
-    }
-  }
-}
-
-let didRegisterEip6963Support = false;
-
-export function registerEip6963SupportOnce(ourProvider: EthereumProvider) {
-  if (didRegisterEip6963Support) {
-    return;
-  }
-  ourProvider.request({
-    method: 'wallet_registerEip6963Support',
-    params: [{ origin: window.location.origin }],
-  });
-  didRegisterEip6963Support = true;
-}
+type Provider = { isMetaMask?: boolean; isZerion?: boolean; isRabby?: boolean; request(args: { method: string; params?: unknown[] }): Promise<unknown> };
+const state = { dappDetected: false, dappIsZerionAware: false };
+const listeners: ((state: typeof state) => void)[] = [];
+const notify = () => listeners.forEach((listener) => listener(state));
+export function onChange(listener: (state: typeof state) => void) { listeners.push(listener); if (state.dappDetected) listener(state); }
+export async function initialize(provider: Provider) { Object.defineProperty(provider, 'isZerion', { get() { state.dappIsZerionAware = true; notify(); return provider.isMetaMask ? undefined : true; } }); if (await provider.request({ method: 'wallet_isKnownDapp' })) { state.dappDetected = true; notify(); } }
+let possible = true;
+export function handleForeignProvider(provider: Provider) { if (provider.isRabby) possible = false; }
+export function onBeforeAssignToWindow(provider?: Provider) { if (provider) handleForeignProvider(provider); }
+let accessed = false;
+export function onAccessThroughWindow() { if (!accessed && possible) { state.dappDetected = true; notify(); } accessed = true; }
+let registered = false;
+export function registerEip6963SupportOnce(provider: Provider) { if (!registered) provider.request({ method: 'wallet_registerEip6963Support', params: [{ origin: location.origin }] }); registered = true; }

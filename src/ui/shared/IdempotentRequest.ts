@@ -1,18 +1,12 @@
-/**
- * Although this is a very naive implementation for an idemponent wrapper,
- * it helps with cases where we need to invoke mutations inside useEffect hooks,
- * which may be run more than once in react's concurrent mode
- */
 export class IdempotentRequest {
-  private map: Record<string, Promise<unknown>> = {};
-
-  request<T>(key: string, cb: () => Promise<T>): Promise<T> {
-    if (!this.map[key]) {
-      this.map[key] = cb();
-      this.map[key].then(() => {
-        delete this.map[key];
-      });
+  private active = new Map<string, Promise<unknown>>();
+  request<T>(key: string, callback: () => Promise<T>): Promise<T> {
+    let task = this.active.get(key) as Promise<T> | undefined;
+    if (!task) {
+      task = callback();
+      this.active.set(key, task);
+      task.then(() => this.active.delete(key));
     }
-    return this.map[key] as Promise<T>;
+    return task;
   }
 }

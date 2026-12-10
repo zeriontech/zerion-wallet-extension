@@ -1,18 +1,1 @@
-@keyframes twinkleAnimation {
-  0% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.2;
-    transform: scale(0.9);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.twinkle {
-  animation: twinkleAnimation 1000ms infinite linear;
-}
+.twinkle{animation:twinkle 1.5s ease-in-out infinite}@keyframes twinkle{50%{opacity:.4}}

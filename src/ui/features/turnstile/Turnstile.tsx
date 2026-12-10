@@ -1,36 +1,29 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useWindowSizeStore } from 'src/ui/shared/useWindowSizeStore';
 import { invariant } from 'src/shared/invariant';
 import { isObj } from 'src/shared/isObj';
-import { BottomSheetDialog } from 'src/ui/ui-kit/ModalDialogs/BottomSheetDialog';
-import { queryClient } from 'src/ui/shared/requests/queryClient';
 import { walletPort } from 'src/ui/shared/channels';
+import { queryClient } from 'src/ui/shared/requests/queryClient';
+import { useWindowSizeStore } from 'src/ui/shared/useWindowSizeStore';
+import { BottomSheetDialog } from 'src/ui/ui-kit/ModalDialogs/BottomSheetDialog';
 import { WebAppMessageHandler } from '../referral-program/WebAppMessageHandler';
 import { emitter } from './events';
 
-function TurnstileDialog() {
+function ChallengeDialog() {
   const { innerWidth } = useWindowSizeStore();
-  const turnstileWidgetHeight = 88;
-  const turnstileWidgetWidth = innerWidth - 32;
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-
-  useEffect(() => {
-    dialogRef.current?.showModal();
-  }, []);
-
-  const handleTurnstileToken = useCallback((params: unknown) => {
+  const ref = useRef<HTMLDialogElement | null>(null);
+  useEffect(() => ref.current?.showModal(), []);
+  const receiveToken = useCallback((params: unknown) => {
     invariant(
       isObj(params) && typeof params.token === 'string',
       'Got invalid payload from set-turnstile-token web app message',
     );
-    dialogRef.current?.close();
+    ref.current?.close();
     queryClient.refetchQueries();
     emitter.emit('turnstileClosed');
   }, []);
-
   return (
     <BottomSheetDialog
-      ref={dialogRef}
+      ref={ref}
       height="fit-content"
       closeOnClickOutside={false}
       containerStyle={{ backgroundColor: 'var(--z-index-0)' }}
@@ -38,12 +31,12 @@ function TurnstileDialog() {
       <WebAppMessageHandler
         pathname="/turnstile.html"
         callbackName="set-turnstile-token"
-        callbackFn={handleTurnstileToken}
+        callbackFn={receiveToken}
         hidden={false}
         style={{
-          width: turnstileWidgetWidth,
+          width: innerWidth - 32,
           maxWidth: 'calc(var(--sheet-dialog-max-width) - 32px)',
-          height: turnstileWidgetHeight,
+          height: 88,
           border: 'none',
           colorScheme: 'auto',
         }}
@@ -53,19 +46,14 @@ function TurnstileDialog() {
 }
 
 export function TurnstileTokenHandler() {
-  const [showDialog, setShowDialog] = useState(false);
-  useEffect(() => {
-    return emitter.on('openTurnstile', () => {
-      setShowDialog(true);
+  const [open, setOpen] = useState(false);
+  useEffect(
+    () => emitter.on('openTurnstile', () => {
+      setOpen(true);
       walletPort.request('trackUiEvent', { name: 'cloudflareChallengeIssued' });
-    });
-  }, []);
-
-  useEffect(() => {
-    return emitter.on('turnstileClosed', () => {
-      setShowDialog(false);
-    });
-  }, []);
-
-  return showDialog ? <TurnstileDialog /> : null;
+    }),
+    [],
+  );
+  useEffect(() => emitter.on('turnstileClosed', () => setOpen(false)), []);
+  return open ? <ChallengeDialog /> : null;
 }

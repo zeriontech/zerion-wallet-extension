@@ -1,69 +1,14 @@
-import React, { useMemo } from 'react';
-import { BlockieImg } from 'src/ui/components/BlockieImg';
-import { truncateAddress } from 'src/ui/shared/truncateAddress';
-import { Media } from 'src/ui/ui-kit/Media';
-import { Surface } from 'src/ui/ui-kit/Surface';
-import { UIText } from 'src/ui/ui-kit/UIText';
-import { toChecksumAddress } from 'src/modules/ethereum/toChecksumAddress';
+import React from 'react';
 import type { NetworkInfo } from 'src/modules/networks/NetworkInfo';
+import { toChecksumAddress } from 'src/modules/ethereum/toChecksumAddress';
+import { truncateAddress } from 'src/ui/shared/truncateAddress';
+import { BlockieImg } from '../../BlockieImg';
 import { NetworkIcon } from '../../NetworkIcon';
-import { CopyableAddress } from '../CopyableAddress';
 
-export function RecipientLine({
-  caption,
-  recipientAddress,
-  recipientName,
-  network,
-  showNetworkIcon,
-  onCopy,
-}: {
-  caption: string;
-  recipientAddress: string;
-  recipientName: string | null;
-  network: NetworkInfo;
-  showNetworkIcon: boolean;
-  onCopy: () => void;
+export function RecipientLine({ caption, recipientAddress, recipientName, network, showNetworkIcon, onCopy }: {
+  caption: string; recipientAddress: string; recipientName: string | null; network: NetworkInfo; showNetworkIcon: boolean; onCopy: () => void;
 }) {
-  const checksumAddress = useMemo(() => toChecksumAddress(recipientAddress), [recipientAddress]);
-
-  const showRecipientName = recipientName && recipientName !== recipientAddress;
-  const displayedAddress = showRecipientName ? recipientName : truncateAddress(checksumAddress, 15);
-
-  return (
-    <Surface style={{ borderRadius: 8, padding: '10px 12px' }}>
-      <Media
-        image={
-          <div style={{ position: 'relative', overflow: 'hidden' }}>
-            <BlockieImg address={checksumAddress} size={36} borderRadius={8} />
-            {showNetworkIcon ? (
-              <div style={{ position: 'absolute', bottom: -2, right: -2 }}>
-                <NetworkIcon
-                  size={20}
-                  name={network?.name || null}
-                  src={network?.iconUrl || ''}
-                  style={{
-                    borderRadius: 8,
-                    border: '2px solid var(--neutral-100)',
-                  }}
-                />
-              </div>
-            ) : null}
-          </div>
-        }
-        vGap={0}
-        text={
-          <UIText kind="caption/regular" color="var(--neutral-500)">
-            {caption}
-          </UIText>
-        }
-        detailText={
-          <UIText kind="small/regular" color="var(--neutral-500)" title={checksumAddress}>
-            <CopyableAddress address={checksumAddress} onCopy={onCopy}>
-              {displayedAddress}
-            </CopyableAddress>
-          </UIText>
-        }
-      />
-    </Surface>
-  );
+  const address = toChecksumAddress(recipientAddress);
+  const label = recipientName && recipientName !== recipientAddress ? recipientName : truncateAddress(address, 15);
+  return <div><span style={{ position: 'relative' }}><BlockieImg address={address} size={36} borderRadius={8} />{showNetworkIcon ? <NetworkIcon size={20} name={network.name} src={network.iconUrl ?? ''} /> : null}</span><small>{caption}</small><button type="button" title={address} onClick={() => { void navigator.clipboard.writeText(address); onCopy(); }}>{label}</button></div>;
 }

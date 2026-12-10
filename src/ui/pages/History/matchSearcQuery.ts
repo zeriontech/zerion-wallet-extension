@@ -1,91 +1,28 @@
-import { isTruthy } from 'src/shared/isTruthy';
 import type { LocalAddressAction } from 'src/modules/ethereum/transactions/addressAction';
-import type { Collection, NFTPreview } from 'src/modules/zerion-api/requests/wallet-get-actions';
-import type { Fungible } from 'src/modules/zerion-api/types/Fungible';
 
-function fungibleMatches(query: string, fungible: Fungible | null) {
-  if (!fungible) {
-    return false;
-  }
-  return [fungible.name, fungible.symbol, fungible.id]
-    .filter(isTruthy)
-    .map((s) => s.toLowerCase())
-    .some((s) => s.includes(query));
+function normalizedIncludes(query: string, values: unknown[]) {
+  return values.some((value) => typeof value === 'string' && value.toLowerCase().includes(query));
 }
 
-function nftMatches(query: string, nft: NFTPreview | null) {
-  if (!nft) {
-    return false;
+function matches(query: string, rawAction: LocalAddressAction) {
+  const action = rawAction as any;
+  if (normalizedIncludes(query, [action.type?.displayValue, action.type?.value])) return true;
+  if (typeof action.status === 'string' && action.status.includes(query)) return true;
+  if (action.label?.contract?.address.includes(query) || action.label?.wallet?.address.includes(query)) return true;
+  for (const transfer of action.content?.transfers ?? []) {
+    if (normalizedIncludes(query, [transfer.fungible?.name, transfer.fungible?.symbol, transfer.fungible?.id,
+      transfer.nft?.metadata?.name, transfer.nft?.contractAddress, transfer.nft?.tokenId])) return true;
   }
-  return [nft.metadata?.name, nft.contractAddress, nft.tokenId]
-    .filter(isTruthy)
-    .map((s) => s.toLowerCase())
-    .some((s) => s.includes(query));
-}
-
-function collectionMatches(query: string, collection: Collection | null) {
-  if (!collection) {
-    return false;
+  for (const approval of action.content?.approvals ?? []) {
+    if (normalizedIncludes(query, [approval.fungible?.name, approval.fungible?.symbol, approval.fungible?.id,
+      approval.nft?.metadata?.name, approval.nft?.contractAddress, approval.nft?.tokenId,
+      approval.collection?.name, approval.collection?.id])) return true;
   }
-  return [collection.name, collection.id]
-    .filter(isTruthy)
-    .map((s) => s.toLowerCase())
-    .some((s) => s.includes(query));
-}
-
-function isMatchForQuery(query: string, action: LocalAddressAction) {
-  if (
-    action.type.displayValue.toLowerCase().includes(query) ||
-    action.type.value.toLowerCase().includes(query)
-  ) {
-    return true;
-  }
-  if (action.status.includes(query)) {
-    return true;
-  }
-
-  if (
-    action.label?.contract?.address.includes(query) ||
-    action.label?.wallet?.address.includes(query)
-  ) {
-    return true;
-  }
-
-  if (
-    action.content?.transfers?.some(
-      (transfer) => fungibleMatches(query, transfer.fungible) || nftMatches(query, transfer.nft),
-    )
-  ) {
-    return true;
-  }
-
-  if (
-    action.content?.approvals?.some(
-      (transfer) =>
-        fungibleMatches(query, transfer.fungible) ||
-        nftMatches(query, transfer.nft) ||
-        collectionMatches(query, transfer.collection),
-    )
-  ) {
-    return true;
-  }
-
   return false;
 }
 
-/**
- * @param extraTerms Additional strings a word may match, e.g. asset
- * identifiers of a local action whose content has not been fetched yet
- */
-export function isMatchForAllWords(
-  query: string,
-  action: LocalAddressAction,
-  extraTerms?: string[],
-) {
-  const words = query.trim().split(/\s+/);
-  return words.every(
-    (word) =>
-      isMatchForQuery(word, action) ||
-      extraTerms?.some((term) => term.toLowerCase().includes(word)),
-  );
+export function isMatchForAllWords(query: string, action: LocalAddressAction, extraTerms?: string[]) {
+  return query.trim().split(/\s+/).every((word) => {
+    return matches(word, action) || Boolean(extraTerms?.some((term) => term.toLowerCase().includes(word)));
+  });
 }

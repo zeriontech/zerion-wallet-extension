@@ -1,102 +1,45 @@
-import type React from 'react';
-import { useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { UIContext } from '../UIContext';
 
-function setStyleProperty(node: HTMLElement, key: string, value: unknown) {
-  if (key.startsWith('--')) {
-    node.style.setProperty(key, value as string);
-  } else {
-    // @ts-ignore
-    node.style[key] = value;
-  }
-}
-
-function getStyleProperty(node: HTMLElement, key: string) {
-  if (key.startsWith('--')) {
-    return node.style.getPropertyValue(key);
-  } else {
-    // @ts-ignore key is keyof CSSProperties
-    return node.style[key];
-  }
-}
-
 export function useBodyStyle(style: React.CSSProperties) {
-  const prevValuesRef = useRef<React.CSSProperties>({});
-
+  const previous = useRef<Record<string, string>>({});
   useLayoutEffect(() => {
-    for (const untypedKey in style) {
-      const key = untypedKey as keyof typeof style;
-      if (key in prevValuesRef.current === false) {
-        // @ts-ignore
-        prevValuesRef.current[key] = getStyleProperty(document.body, key);
-      }
-      setStyleProperty(document.body, key, style[key]);
+    for (const [key, value] of Object.entries(style)) {
+      const property = key.startsWith('--') ? key : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+      if (!(property in previous.current)) previous.current[property] = document.body.style.getPropertyValue(property);
+      document.body.style.setProperty(property, String(value));
     }
   }, [style]);
-  useLayoutEffect(() => {
-    const prevValues = prevValuesRef.current;
-    return () => {
-      for (const untypedKey in prevValues) {
-        const key = untypedKey as keyof typeof style;
-        setStyleProperty(document.body, key, prevValues[key]);
-      }
-    };
+  useLayoutEffect(() => () => {
+    for (const [key, value] of Object.entries(previous.current)) document.body.style.setProperty(key, value);
   }, []);
 }
 
-const bgClassNames = {
-  neutral: 'neutral-bg',
-  white: 'white-bg',
-  transparent: 'transparent-bg',
-} as const;
+type BackgroundKind = { kind: 'neutral' | 'white' | 'transparent' };
+export const whiteBackgroundKind: BackgroundKind = { kind: 'white' };
 
-type Props = { kind: 'neutral' | 'white' | 'transparent' };
-
-export const whiteBackgroundKind: Props = { kind: 'white' };
-
-export function useBackgroundKind({ kind }: Props) {
+export function useBackgroundKind({ kind }: BackgroundKind) {
   const { uiScrollRootElement } = useContext(UIContext);
-
   useEffect(() => {
-    const className = bgClassNames[kind];
+    const className = `${kind}-bg`;
     uiScrollRootElement.classList.add(className);
-    return () => {
-      uiScrollRootElement.classList.remove(className);
-    };
-  }, [kind, uiScrollRootElement.classList]);
+    return () => uiScrollRootElement.classList.remove(className);
+  }, [kind, uiScrollRootElement]);
 }
 
-/** TODO: Deprecate <Background /> in favour of useBackgroundKind() */
-/** @deprecated */
-export function Background({
-  children,
-  backgroundColor,
-  backgroundKind,
-}: React.HTMLAttributes<HTMLDivElement> & {
-  backgroundColor?: React.CSSProperties['backgroundColor'];
-  backgroundKind?: 'neutral' | 'white' | 'transparent';
-}) {
+export function Background({ children, backgroundColor, backgroundKind }: any) {
   const { uiScrollRootElement } = useContext(UIContext);
   useEffect(() => {
-    if (!backgroundKind) {
-      return;
-    }
-    const className = bgClassNames[backgroundKind];
+    if (!backgroundKind) return;
+    const className = `${backgroundKind}-bg`;
     uiScrollRootElement.classList.add(className);
-    return () => {
-      uiScrollRootElement.classList.remove(className);
-    };
-  }, [backgroundKind, uiScrollRootElement.classList]);
+    return () => uiScrollRootElement.classList.remove(className);
+  }, [backgroundKind, uiScrollRootElement]);
   useEffect(() => {
-    if (!backgroundColor) {
-      return;
-    }
-    const previousValue = uiScrollRootElement.style.getPropertyValue('--background');
+    if (!backgroundColor) return;
+    const previous = uiScrollRootElement.style.backgroundColor;
     uiScrollRootElement.style.backgroundColor = backgroundColor;
-    return () => {
-      uiScrollRootElement.style.backgroundColor = previousValue;
-    };
-  }, [backgroundColor, uiScrollRootElement.style]);
-
-  return children as JSX.Element;
+    return () => { uiScrollRootElement.style.backgroundColor = previous; };
+  }, [backgroundColor, uiScrollRootElement]);
+  return children;
 }

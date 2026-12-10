@@ -14,7 +14,7 @@ export type DnaActionPayload =
         version: string;
       };
     }
-  | { gm: object } // gm: {}
+  | { gm: object }
   | {
       claimPerk: {
         extensionBackground: {

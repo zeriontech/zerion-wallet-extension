@@ -1,22 +1,17 @@
 import BigNumber from 'bignumber.js';
 import { capitalize } from 'src/shared/capitalize';
-import type { AssetChartActions } from 'src/modules/zerion-api/requests/asset-get-chart';
 import type { Asset } from 'src/modules/zerion-api/requests/asset-get-fungible-full-info';
 import { formatPriceValue } from 'src/shared/units/formatPriceValue';
 import { formatTokenValue } from 'src/shared/units/formatTokenValue';
 import { ellipsis, minus } from 'src/shared/typography';
-
-function trimAssetSymbolForTooltip(symbol: string) {
-  return symbol.length > 5 ? `${symbol.slice(0, 5)}${ellipsis}` : symbol;
-}
+import type { AssetChartAction } from './types';
 
 type AssetChartPointAction = {
   title: string;
   balance: string;
   value: string;
-  direction: AssetChartActions['total']['direction'];
+  direction: AssetChartAction['direction'];
 };
-
 const SMALL_QUANTITY_THRESHOLD = 0.0000001;
 
 export function serializeAssetChartActions({
@@ -24,21 +19,20 @@ export function serializeAssetChartActions({
   asset,
   currency,
 }: {
-  action: AssetChartActions['total'];
+  action: AssetChartAction;
   asset: Asset;
   currency: string;
 }) {
-  const isSmallQuantity = new BigNumber(action.quantity).abs().lt(SMALL_QUANTITY_THRESHOLD);
+  const quantity = new BigNumber(action.quantity);
+  const small = quantity.abs().lt(SMALL_QUANTITY_THRESHOLD);
+  const symbol = asset.symbol.length > 5 ? `${asset.symbol.slice(0, 5)}${ellipsis}` : asset.symbol;
+  const magnitude = small ? SMALL_QUANTITY_THRESHOLD : quantity.abs();
   const data: AssetChartPointAction = {
     title: capitalize(action.type || 'total'),
-    balance: `${new BigNumber(action.quantity).isPositive() ? '+' : minus}${
-      isSmallQuantity ? '<' : ''
-    }${formatTokenValue(
-      isSmallQuantity ? SMALL_QUANTITY_THRESHOLD : new BigNumber(action.quantity).abs(),
-      trimAssetSymbolForTooltip(asset.symbol),
-      {
-        notation: new BigNumber(action.quantity).abs().gte(100000) ? 'compact' : undefined,
-      },
+    balance: `${quantity.isPositive() ? '+' : minus}${small ? '<' : ''}${formatTokenValue(
+      magnitude,
+      symbol,
+      { notation: quantity.abs().gte(100000) ? 'compact' : undefined },
     )}`,
     value: formatPriceValue(Math.abs(action.value), 'en', currency),
     direction: action.direction,

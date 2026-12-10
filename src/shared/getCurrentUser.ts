@@ -1,8 +1,3 @@
-import { BrowserStorage } from 'src/background/webapis/storage';
-import type { User } from './types/User';
-
+import { BrowserStorage } from '../background/webapis/storage';
 export const currentUserKey = 'currentUser';
-
-export async function getCurrentUser() {
-  return BrowserStorage.get<User>(currentUserKey);
-}
+export const getCurrentUser = () => BrowserStorage.get(currentUserKey);

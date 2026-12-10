@@ -2,18 +2,12 @@ import { Store } from 'src/shared/store/store';
 
 export const hiddenPendingActionsStore = new Store<ReadonlySet<string>>(new Set());
 
-export function hidePendingAction(pendingActionId: string): void {
-  const hidden = hiddenPendingActionsStore.getState();
-  if (!hidden.has(pendingActionId)) {
-    hiddenPendingActionsStore.setState(new Set([...hidden, pendingActionId]));
-  }
+export function hidePendingAction(id: string): void {
+  const current = hiddenPendingActionsStore.getState();
+  if (!current.has(id)) hiddenPendingActionsStore.setState(new Set(current).add(id));
 }
 
-export function unhidePendingAction(pendingActionId: string): void {
-  const hidden = hiddenPendingActionsStore.getState();
-  if (hidden.has(pendingActionId)) {
-    const next = new Set(hidden);
-    next.delete(pendingActionId);
-    hiddenPendingActionsStore.setState(next);
-  }
+export function unhidePendingAction(id: string): void {
+  const next = new Set(hiddenPendingActionsStore.getState());
+  if (next.delete(id)) hiddenPendingActionsStore.setState(next);
 }

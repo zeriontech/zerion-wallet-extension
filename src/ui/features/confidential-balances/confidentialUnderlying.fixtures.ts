@@ -1,6 +1,5 @@
 import type { FungiblePosition } from 'src/modules/zerion-api/requests/wallet-get-simple-positions';
 
-/** Web @ 60bd6e501 `confidentialUnderlying.ts`, copied as the expected table: [wrapper address, underlying fungible id] */
 export const WEB_BACKEND_SUPPORTED: Array<[string, string]> = [
   ['0xe978f22157048e5db8e5d07971376e86671672b2', '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'],
   ['0xae0207c757aa2b4019ad96edd0092ddc63ef0c50', '0xdac17f958d2ee523a2206206994597c13d831ec7'],

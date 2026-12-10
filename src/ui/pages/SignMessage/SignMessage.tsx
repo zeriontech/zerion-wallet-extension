@@ -1,315 +1,89 @@
 import React, { useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
-import { PageColumn } from 'src/ui/components/PageColumn';
-import { PageTop } from 'src/ui/components/PageTop';
-import { walletPort, windowPort } from 'src/ui/shared/channels';
-import { Spacer } from 'src/ui/ui-kit/Spacer';
-import { UIText } from 'src/ui/ui-kit/UIText';
-import { VStack } from 'src/ui/ui-kit/VStack';
-import { Button } from 'src/ui/ui-kit/Button';
-import { useBackgroundKind } from 'src/ui/components/Background';
-import { PageStickyFooter } from 'src/ui/components/PageStickyFooter';
-import { toUtf8String } from 'src/modules/ethereum/message-signing/toUtf8String';
-import { invariant } from 'src/shared/invariant';
-import { HStack } from 'src/ui/ui-kit/HStack';
-import { WalletDisplayName } from 'src/ui/components/WalletDisplayName';
-import { WalletAvatar } from 'src/ui/components/WalletAvatar';
-import { focusNode } from 'src/ui/shared/focusNode';
-import type { ExternallyOwnedAccount } from 'src/shared/types/ExternallyOwnedAccount';
-import { NavigationTitle } from 'src/ui/components/NavigationTitle';
-import type { SignMsgBtnHandle } from 'src/ui/components/SignMessageButton';
-import { SignMessageButton } from 'src/ui/components/SignMessageButton';
-import { usePreferences } from 'src/ui/features/preferences';
-import { wait } from 'src/shared/wait';
-import { isSolanaAddress } from 'src/modules/solana/shared';
 import { ethers } from 'ethers';
-import { whiteBackgroundKind } from 'src/ui/components/Background/Background';
-import { RequestInitiator } from 'src/ui/components/RequestInitiator';
+import { useSearchParams } from 'react-router-dom';
+import { toUtf8String } from 'src/modules/ethereum/message-signing/toUtf8String';
+import { isSolanaAddress } from 'src/modules/solana/shared';
+import { invariant } from 'src/shared/invariant';
+import type { ExternallyOwnedAccount } from 'src/shared/types/ExternallyOwnedAccount';
+import { SignMessageButton, type SignMsgBtnHandle } from 'src/ui/components/SignMessageButton';
 import { SiteFaviconImg } from 'src/ui/components/SiteFaviconImg';
-import { usePhishingDefenceStatus } from 'src/ui/components/PhishingDefence/usePhishingDefenceStatus';
-import { DappSecurityCheck, SecurityStatusBackground } from 'src/ui/shared/security-check';
-import SignatureIcon from 'jsx:src/ui/assets/signature.svg';
-import { UnstyledButton } from 'src/ui/ui-kit/UnstyledButton';
-import ArrowDownIcon from 'jsx:src/ui/assets/caret-down-filled.svg';
-import { BottomSheetDialog } from 'src/ui/ui-kit/ModalDialogs/BottomSheetDialog';
-import { DialogButtonValue } from 'src/ui/ui-kit/ModalDialogs/DialogTitle';
-import CopyIcon from 'jsx:src/ui/assets/copy.svg';
-import { useCopyToClipboard } from 'src/ui/shared/useCopyToClipboard';
-import { ErrorMessage } from 'src/ui/shared/error-display/ErrorMessage';
-import { getError } from 'src/shared/errors/getErrorBase';
-import { getHardwareError } from '@zeriontech/hardware-wallet-connection';
-import { useGlobalPreferences } from 'src/ui/features/preferences/usePreferences';
-import type { PopoverToastHandle } from '../Settings/PopoverToast';
-import { PopoverToast } from '../Settings/PopoverToast';
+import { WalletAvatar } from 'src/ui/components/WalletAvatar';
+import { WalletDisplayName } from 'src/ui/components/WalletDisplayName';
+import { walletPort, windowPort } from 'src/ui/shared/channels';
 
-function SignMessageContent({
-  message,
-  origin,
-  clientScope: clientScopeParam,
+function MessageRequest({
   wallet,
+  origin,
+  message,
+  windowId,
+  clientScope,
 }: {
-  message: string;
-  origin: string;
-  clientScope: string | null;
   wallet: ExternallyOwnedAccount;
+  origin: string;
+  message: string;
+  windowId: string;
+  clientScope: string | null;
 }) {
-  useBackgroundKind(whiteBackgroundKind);
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const toastRef = useRef<PopoverToastHandle>(null);
-  const [params] = useSearchParams();
-  const windowId = params.get('windowId');
-  const { preferences } = usePreferences();
-  const { globalPreferences } = useGlobalPreferences();
-  invariant(windowId, 'windowId get-parameter is required');
-  const handleSignSuccess = (signature: string) => windowPort.confirm(windowId, signature);
-
-  const clientScope = clientScopeParam || 'External Dapp';
-
-  const signMsgBtnRef = useRef<SignMsgBtnHandle | null>(null);
-  const securityQuery = usePhishingDefenceStatus(origin);
-
-  const { mutate: confirmRequest, ...confirmMutation } = useMutation({
+  const signer = useRef<SignMsgBtnHandle>(null);
+  const mutation = useMutation({
     mutationFn: async () => {
-      invariant(signMsgBtnRef.current, 'SignMessageButton not found');
+      invariant(signer.current, 'SignMessageButton not found');
       if (isSolanaAddress(wallet.address)) {
-        invariant(
-          ethers.isHexString(message),
-          'Solana message is expected to be serialized to hex string',
-        );
-        return signMsgBtnRef.current.signMessage({
+        invariant(ethers.isHexString(message), 'Solana message is expected to be serialized to hex string');
+        return signer.current.signMessage({
           messageHex: message,
           initiator: origin,
-          clientScope,
-        });
-      } else {
-        return signMsgBtnRef.current.personalSign({
-          params: [message],
-          initiator: origin,
-          clientScope,
+          clientScope: clientScope || 'External Dapp',
         });
       }
+      return signer.current.personalSign({
+        params: [message],
+        initiator: origin,
+        clientScope: clientScope || 'External Dapp',
+      });
     },
-    // The value returned by onMutate can be accessed in
-    // a global onError handler (src/ui/shared/requests/queryClient.ts)
-    // TODO: refactor to just emit error directly from the mutationFn
-    onMutate: () => 'signMessage',
-    onSuccess: async (signature) => {
-      if (preferences?.enableHoldToSignButton) {
-        // small delay to show success state to the user before closing the popup
-        await wait(500);
-      }
-      handleSignSuccess(signature);
-    },
+    onSuccess: (signature) => windowPort.confirm(windowId, signature),
   });
-
-  const handleReject = () => windowPort.reject(windowId);
-  const messageText = toUtf8String(message);
-
-  const { handleCopy } = useCopyToClipboard({
-    text: messageText,
-    onSuccess: () => toastRef.current?.showToast(),
-  });
-
+  const text = toUtf8String(message);
   return (
-    <>
-      <SecurityStatusBackground />
-      <PopoverToast
-        ref={toastRef}
-        style={{
-          bottom: 'calc(100px + var(--technical-panel-bottom-height, 0px))',
-        }}
-      >
-        Copied to Clipboard
-      </PopoverToast>
-      <BottomSheetDialog ref={dialogRef} height="fit-content">
-        <VStack gap={24}>
-          <VStack
-            gap={0}
-            style={{
-              backgroundColor: 'var(--neutral-100)',
-              borderRadius: 12,
-              padding: '12px 16px',
-            }}
-          >
-            <UIText kind="small/regular" color="var(--neutral-600)">
-              Message
-            </UIText>
-            <UIText kind="body/regular" style={{ maxHeight: '80vh', overflowY: 'auto' }}>
-              {messageText}
-            </UIText>
-          </VStack>
-          <form method="dialog" onSubmit={(event) => event.stopPropagation()}>
-            <Button
-              value={DialogButtonValue.cancel}
-              kind="primary"
-              style={{ width: '100%' }}
-              onClick={handleCopy}
-            >
-              <HStack gap={8} alignItems="center" justifyContent="center">
-                <span>Copy Message</span>
-                <CopyIcon />
-              </HStack>
-            </Button>
-          </form>
-        </VStack>
-      </BottomSheetDialog>
-      <NavigationTitle title={null} documentTitle="Sign Message" />
-      <PageTop />
-      <PageColumn>
-        <VStack gap={8}>
-          <VStack
-            gap={8}
-            style={{
-              justifyItems: 'center',
-              paddingBlock: 24,
-              border: '1px solid var(--neutral-200)',
-              backgroundColor: 'var(--light-background-transparent)',
-              backdropFilter: 'blur(16px)',
-              borderRadius: 12,
-            }}
-          >
-            <SiteFaviconImg
-              size={64}
-              style={{ borderRadius: 16 }}
-              url={origin}
-              alt={`Logo for ${origin}`}
-            />
-            <UIText kind="headline/h2">Sign Message</UIText>
-            <UIText kind="small/accent" color="var(--neutral-500)">
-              <RequestInitiator origin={origin} />
-            </UIText>
-            <HStack gap={8} alignItems="center">
-              <WalletAvatar address={wallet.address} size={20} active={false} borderRadius={6} />
-              <UIText kind="small/regular">
-                <WalletDisplayName wallet={wallet} />
-              </UIText>
-            </HStack>
-          </VStack>
-          <UnstyledButton
-            onClick={() => dialogRef.current?.showModal()}
-            className="parent-hover"
-            style={{
-              textAlign: 'start',
-              padding: '12px 12px 0',
-              backgroundColor: 'var(--neutral-100)',
-              borderRadius: 12,
-              ['--parent-content-color' as string]: 'var(--neutral-500)',
-              ['--parent-hovered-content-color' as string]: 'var(--black)',
-            }}
-          >
-            <HStack gap={16} justifyContent="space-between">
-              <HStack gap={8}>
-                <SignatureIcon />
-                <VStack gap={0} style={{ position: 'relative' }}>
-                  <UIText kind="small/regular" color="var(--neutral-600)">
-                    Message
-                  </UIText>
-                  <UIText
-                    kind="body/accent"
-                    style={{
-                      position: 'relative',
-                      display: '-webkit-box',
-                      WebkitLineClamp: 3,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden',
-                      minHeight: 72,
-                    }}
-                  >
-                    {messageText}
-                  </UIText>
-                  <div
-                    style={{
-                      position: 'absolute',
-                      inset: '0 0 0 0',
-                      pointerEvents: 'none',
-                      background:
-                        'linear-gradient(180deg, transparent 50%, var(--neutral-100) 100%)',
-                    }}
-                  />
-                </VStack>
-              </HStack>
-              <ArrowDownIcon
-                className="content-hover"
-                style={{ width: 24, height: 24, alignSelf: 'center' }}
-              />
-            </HStack>
-          </UnstyledButton>
-          <DappSecurityCheck
-            status={securityQuery.data?.status}
-            isLoading={securityQuery.isLoading}
-          />
-        </VStack>
-      </PageColumn>
-      <PageStickyFooter>
-        <Spacer height={16} />
-        <VStack
-          style={{
-            textAlign: 'center',
-            marginTop: 'auto',
-            paddingBottom: 24,
-            paddingTop: 8,
-          }}
-          gap={8}
-        >
-          {confirmMutation.isError ? (
-            <ErrorMessage
-              error={getError(confirmMutation.error)}
-              hardwareError={getHardwareError(confirmMutation.error)}
-            />
-          ) : null}
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: preferences?.enableKeyboardShortcutToSign
-                ? '1fr 2fr'
-                : '1fr 1fr',
-              gap: 8,
-            }}
-          >
-            <Button kind="regular" type="button" onClick={handleReject} ref={focusNode}>
-              Cancel
-            </Button>
-            {preferences && globalPreferences ? (
-              <SignMessageButton
-                ref={signMsgBtnRef}
-                wallet={wallet}
-                onClick={() => confirmRequest()}
-                disabled={confirmMutation.isLoading}
-                holdToSign={preferences.enableHoldToSignButton}
-                bluetoothSupportEnabled={globalPreferences.bluetoothSupportEnabled}
-                keyboardShortcutEnabled={preferences.enableKeyboardShortcutToSign}
-              />
-            ) : null}
-          </div>
-        </VStack>
-      </PageStickyFooter>
-    </>
+    <main style={{ display: 'grid', gap: 16, padding: 16 }}>
+      <header style={{ textAlign: 'center' }}>
+        <SiteFaviconImg url={origin} size={64} alt={`Logo for ${origin}`} />
+        <h1>Sign Message</h1>
+        <div>{origin}</div>
+        <div><WalletAvatar address={wallet.address} size={20} /><WalletDisplayName wallet={wallet} /></div>
+      </header>
+      <section><strong>Message</strong><pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{text}</pre></section>
+      {mutation.isError ? <div role="alert">{String(mutation.error)}</div> : null}
+      <footer style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        <button type="button" onClick={() => windowPort.reject(windowId)}>Cancel</button>
+        <SignMessageButton
+          ref={signer}
+          wallet={wallet}
+          onClick={() => mutation.mutate()}
+          disabled={mutation.isLoading}
+          holdToSign={false}
+          bluetoothSupportEnabled={false}
+        />
+      </footer>
+    </main>
   );
 }
 
 export function SignMessage() {
   const [params] = useSearchParams();
-  const { data: wallet, isLoading } = useQuery({
+  const walletQuery = useQuery({
     queryKey: ['wallet/uiGetCurrentWallet'],
-    queryFn: () => walletPort.request('uiGetCurrentWallet'),
+    queryFn: () => walletPort.request<string, undefined, ExternallyOwnedAccount>('uiGetCurrentWallet'),
     useErrorBoundary: true,
   });
-  if (isLoading || !wallet) {
-    return null;
-  }
-  const clientScope = params.get('clientScope');
+  if (walletQuery.isLoading || !walletQuery.data) return null;
   const origin = params.get('origin');
   const message = params.get('message');
+  const windowId = params.get('windowId');
   invariant(origin, 'origin get-parameter is required for this view');
   invariant(message, 'message get-parameter is required for this view');
-  return (
-    <SignMessageContent
-      message={message}
-      origin={origin}
-      clientScope={clientScope}
-      wallet={wallet}
-    />
-  );
+  invariant(windowId, 'windowId get-parameter is required');
+  return <MessageRequest wallet={walletQuery.data} origin={origin} message={message} windowId={windowId} clientScope={params.get('clientScope')} />;
 }

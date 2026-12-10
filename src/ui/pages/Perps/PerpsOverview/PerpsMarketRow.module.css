@@ -1,13 +1,1 @@
-.row {
-  display: block;
-  padding: 8px 16px;
-  margin-inline: 8px;
-  border-radius: 13px;
-  transition: background-color 0.15s ease;
-}
-
-@media (hover: hover) {
-  .row:hover {
-    background-color: var(--neutral-100);
-  }
-}
+.row { display: block; padding: 12px 16px; }

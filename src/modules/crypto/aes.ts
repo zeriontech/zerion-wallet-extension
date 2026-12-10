@@ -9,75 +9,25 @@ import { createCryptoKey, createSalt } from './key';
 import { getRandomUint8Array } from './random';
 import type { Encrypted } from './types';
 
-const VERSION = 1;
-
-function getIV() {
-  return getRandomUint8Array(16);
-}
-
-async function encryptObject<T>(
-  password: string,
-  obj: T,
-  salt: string = createSalt(),
-): Promise<Encrypted> {
-  const dataJSON = JSON.stringify(obj);
-  const dataArray = utf8ToUint8Array(dataJSON);
-
-  const iv = getIV();
+export async function encrypt<T>(password: string, value: T, salt = createSalt()): Promise<string> {
+  const iv = getRandomUint8Array(16);
   const key = await createCryptoKey(password, salt);
-
-  const encryptedBuffer = await globalThis.crypto.subtle.encrypt(
+  const data = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv },
     key,
-    dataArray,
+    utf8ToUint8Array(JSON.stringify(value)),
   );
-
-  const ivBase64 = arrayBufferToBase64(iv);
-  const encryptedBase64 = arrayBufferToBase64(encryptedBuffer);
-
-  return {
-    iv: ivBase64,
-    data: encryptedBase64,
-    salt,
-    version: VERSION,
-  };
+  return JSON.stringify({ data: arrayBufferToBase64(data), iv: arrayBufferToBase64(iv), salt, version: 1 });
 }
 
-/**
- * Encrypts data with a given password.
- */
-export async function encrypt<T>(
-  password: string,
-  obj: T,
-  salt: string = createSalt(),
-): Promise<string> {
-  const encrypted = await encryptObject(password, obj, salt);
-  return JSON.stringify(encrypted);
-}
-
-export async function decryptObject<T>(password: string, encrypted: Encrypted): Promise<T> {
-  const { iv: ivBase64, data: dataBase64, salt } = encrypted;
-  const dataArray = base64ToUint8Array(dataBase64);
-
-  const iv = base64ToArrayBuffer(ivBase64);
-  const key = await createCryptoKey(password, salt);
-
-  const decryptedBuffer = await globalThis.crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv },
+export async function decryptObject<T>(password: string, value: Encrypted): Promise<T> {
+  const key = await createCryptoKey(password, value.salt);
+  const data = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: base64ToArrayBuffer(value.iv) },
     key,
-    dataArray,
+    base64ToUint8Array(value.data),
   );
-
-  const decryptedArray = new Uint8Array(decryptedBuffer);
-  const decryptedString = uint8ArrayToUtf8(decryptedArray);
-
-  return JSON.parse(decryptedString);
+  return JSON.parse(uint8ArrayToUtf8(new Uint8Array(data))) as T;
 }
-
-/**
- * Decrypts a given JSON string.
- */
-export async function decrypt<T>(password: string, json: string): Promise<T> {
-  const encrypted = JSON.parse(json) as Encrypted;
-  return decryptObject(password, encrypted);
-}
+export const decrypt = <T>(password: string, json: string) =>
+  decryptObject<T>(password, JSON.parse(json) as Encrypted);

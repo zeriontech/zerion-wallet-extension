@@ -4,15 +4,8 @@ import { getPendingStatus } from './getPendingStatus';
 
 export function getPendingStatusLabel(item: PendingAction, nowMs: number): string {
   const status = getPendingStatus(item, nowMs);
-  switch (status.kind) {
-    case 'readyToSign':
-      return 'Ready to sign';
-    case 'readyIn':
-      return `Ready to sign ${dayjs(status.readyAt).from(nowMs)}`;
-    case 'notReadyYet':
-      return 'Not ready yet';
-    case 'inProgress':
-    case 'broadcasted':
-      return 'Pending';
-  }
+  if (status.kind === 'readyToSign') return 'Ready to sign';
+  if (status.kind === 'readyIn') return `Ready to sign ${dayjs(status.readyAt).from(nowMs)}`;
+  if (status.kind === 'notReadyYet') return 'Not ready yet';
+  return 'Pending';
 }

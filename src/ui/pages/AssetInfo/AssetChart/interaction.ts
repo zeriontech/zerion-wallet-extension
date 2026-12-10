@@ -9,55 +9,19 @@ declare module 'chart.js' {
   }
 }
 
-function getDistance(point1: { x: number; y: number }, point2: { x: number; y: number }) {
-  return Math.sqrt(Math.pow(point2.x - point1.x, 2) + Math.pow(point2.y - point1.y, 2));
-}
-
-Interaction.modes.magneticActions = function (chart, e) {
-  const indexPoints = Interaction.modes.index(chart, e, {
-    axis: 'x',
-    intersect: false,
-  });
-  const activePoint = indexPoints[0];
-
-  if (!activePoint) {
-    return [];
-  }
-
-  const magneticRadius = 4;
-  let closestPointWithExtra: InteractionItem | null = null;
-  const position = getRelativePosition(e, chart);
-
+Interaction.modes.magneticActions = (chart, event) => {
+  const fallback = Interaction.modes.index(chart, event, { axis: 'x', intersect: false })[0];
+  if (!fallback) return [];
+  const position = getRelativePosition(event, chart);
+  let closest: InteractionItem | undefined;
   Interaction.evaluateInteractionItems(chart, 'xy', position, (element, datasetIndex, index) => {
-    if (Math.abs(element.x - position.x) > magneticRadius) {
-      return;
-    }
-    if ('raw' in element && Boolean((element.raw as ParsedAssetChartPoint)?.extra)) {
-      if (!closestPointWithExtra) {
-        closestPointWithExtra = {
-          element,
-          datasetIndex,
-          index,
-        };
-      } else if (
-        Math.abs(element.x - position.x) < Math.abs(closestPointWithExtra.element.x - position.x)
-      ) {
-        closestPointWithExtra = {
-          element,
-          datasetIndex,
-          index,
-        };
+    if (Math.abs(element.x - position.x) <= 4 && 'raw' in element && (element.raw as ParsedAssetChartPoint)?.extra) {
+      if (!closest || Math.abs(element.x - position.x) < Math.abs(closest.element.x - position.x)) {
+        closest = { element, datasetIndex, index };
       }
     }
   });
-
-  const activePointMagneticRadius = 8;
-  if (
-    !closestPointWithExtra ||
-    getDistance(position, activePoint.element) < activePointMagneticRadius
-  ) {
-    return [activePoint];
-  }
-
-  return [closestPointWithExtra];
+  const dx = fallback.element.x - position.x;
+  const dy = fallback.element.y - position.y;
+  return !closest || Math.hypot(dx, dy) < 8 ? [fallback] : [closest];
 };

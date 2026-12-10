@@ -1,76 +1,23 @@
-import { pushUnique, removeFromArray } from 'src/shared/array-mutations';
 import type { RuntimePort } from '../webapis/RuntimePort';
-
 export type PortMessageHandler = (port: RuntimePort, msg: unknown) => void | boolean;
-
 export class PortRegistry {
-  private ports: RuntimePort[];
-  private handlers: PortMessageHandler[];
-  listener: (msg: unknown, port: RuntimePort) => void;
-  private listeners: {
-    onDisconnect: Set<(port: RuntimePort) => void>;
-  };
-
-  constructor() {
-    this.ports = [];
-    this.handlers = [];
-
-    this.listener = (msg: unknown, port: RuntimePort) => {
-      for (const handler of this.handlers) {
-        const didHandle = handler(port, msg);
-        if (didHandle) {
-          break;
-        }
-      }
-    };
-
-    this.listeners = {
-      onDisconnect: new Set(),
-    };
-  }
-
+  private ports: RuntimePort[] = [];
+  private handlers: PortMessageHandler[] = [];
+  private disconnect = new Set<(port: RuntimePort) => void>();
+  listener = (msg: unknown, port: RuntimePort) => { for (const handler of this.handlers) if (handler(port, msg)) break; };
   addListener(event: 'disconnect', listener: (port: RuntimePort) => void) {
-    if (event === 'disconnect') {
-      this.listeners.onDisconnect.add(listener);
-      return () => {
-        this.listeners.onDisconnect.delete(listener);
-      };
-    } else {
-      throw new Error('Unsupported event');
-    }
+    if (event !== 'disconnect') throw new Error('Unsupported event');
+    this.disconnect.add(listener);
+    return () => this.disconnect.delete(listener);
   }
-
   register(port: RuntimePort) {
-    pushUnique(this.ports, port);
+    if (!this.ports.includes(port)) this.ports.push(port);
     port.onMessage.addListener(this.listener);
-
-    const disconnectHandler = () => {
-      port.onMessage.removeListener(this.listener);
-      for (const eventListener of this.listeners.onDisconnect) {
-        eventListener(port);
-      }
-      this.unregister(port);
-      port.onDisconnect.removeListener(disconnectHandler);
-    };
-    port.onDisconnect.addListener(disconnectHandler);
+    const cleanup = () => { port.onMessage.removeListener(this.listener); this.disconnect.forEach((fn) => fn(port)); this.unregister(port); port.onDisconnect.removeListener(cleanup); };
+    port.onDisconnect.addListener(cleanup);
   }
-
-  unregister(port: RuntimePort) {
-    removeFromArray(this.ports, port);
-  }
-
-  getActivePorts() {
-    return this.ports;
-  }
-
-  addMessageHandler(handler: PortMessageHandler) {
-    this.handlers.push(handler);
-  }
-
-  postMessage<T>({ portName, message }: { portName: string; message: T }) {
-    const port = this.ports.find((port) => port.name === portName);
-    if (port) {
-      port.postMessage(message);
-    }
-  }
+  unregister(port: RuntimePort) { this.ports = this.ports.filter((item) => item !== port); }
+  getActivePorts() { return this.ports; }
+  addMessageHandler(handler: PortMessageHandler) { this.handlers.push(handler); }
+  postMessage<T>({ portName, message }: { portName: string; message: T }) { this.ports.find(({ name }) => name === portName)?.postMessage(message); }
 }

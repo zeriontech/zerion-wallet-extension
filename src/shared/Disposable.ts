@@ -1,12 +1,10 @@
 export class Disposable {
-  private disposables: Array<() => void> = [];
-
-  add(disposable: () => void) {
-    this.disposables.push(disposable);
+  private callbacks: (() => void)[] = [];
+  add(callback: () => void) {
+    this.callbacks.push(callback);
+    return callback;
   }
-
-  clearAll() {
-    this.disposables.forEach((disposable) => disposable());
-    this.disposables.length = 0;
+  dispose() {
+    for (const callback of this.callbacks.splice(0)) callback();
   }
 }

@@ -1,4 +1,1 @@
-export enum Theme {
-  light,
-  dark,
-}
+export enum Theme { light, dark }

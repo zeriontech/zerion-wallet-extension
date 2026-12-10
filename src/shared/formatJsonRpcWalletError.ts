@@ -1,17 +1,11 @@
-import { formatJsonRpcError } from '@walletconnect/jsonrpc-utils';
 import { toEnumerableError } from './errors/toEnumerableError';
 
 export function formatJsonRpcWalletError(id: number, error: Error) {
-  // if (!error || typeof error === 'string' || isReservedErrorCode(error.code)) {
-  if (!error || typeof error === 'string') {
-    return formatJsonRpcError(id, error);
-  } else if ('code' in error === false) {
-    return formatJsonRpcError(id, error.message);
-  } else {
-    return {
-      id,
-      jsonrpc: '2.0',
-      error: toEnumerableError(error),
-    };
-  }
+  return {
+    id,
+    jsonrpc: '2.0' as const,
+    error: error && typeof error !== 'string' && 'code' in error
+      ? toEnumerableError(error)
+      : { code: -32603, message: error?.message || String(error) },
+  };
 }

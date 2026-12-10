@@ -1,50 +1,32 @@
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { WindowSize } from 'src/ui-lab/components/WindowSize';
 import type { Readme } from 'src/ui-lab/types';
 import { ViewSuspense } from 'src/ui/components/ViewSuspense';
+import { WindowSize } from 'src/ui-lab/components/WindowSize';
 import { SendTransaction } from './SendTransaction';
 import { sample } from './transactions.sample';
 
-const sampleOrigins = [
-  'https://app.zerion.io/',
-  'https://app.uniswap.org/',
-  'https://app.sushi.com/',
-];
+const origins = ['https://app.zerion.io/', 'https://app.uniswap.org/', 'https://app.sushi.com/'];
+
 export const readme: Readme = {
   id: 'send-transaction',
   name: 'SendTransaction',
   description: null,
-  component: () => (
-    <div
-      style={{
-        display: 'grid',
-        gridGap: 12,
-        gridTemplateColumns: 'repeat(5, minmax(360px, 700px))',
-        overflowX: 'auto',
-      }}
-    >
-      {Object.entries(sample).map(([key, tx], index) => (
-        <div key={index}>
-          {key}
-
-          <MemoryRouter
-            initialEntries={[
-              `/sendTransaction?${new URLSearchParams({
-                origin: sampleOrigins[index % sampleOrigins.length],
-                transaction: JSON.stringify(tx),
-                windowId: String(index),
-              })}`,
-            ]}
-          >
-            <WindowSize>
-              <ViewSuspense>
-                <SendTransaction />
-              </ViewSuspense>
-            </WindowSize>
+  component() {
+    return <main style={{ display: 'flex', gap: 12, overflowX: 'auto' }}>
+      {Object.entries(sample).map(([name, transaction], index) => {
+        const query = new URLSearchParams({
+          origin: origins[index % origins.length],
+          transaction: JSON.stringify(transaction),
+          windowId: String(index),
+        });
+        return <section key={name} style={{ minWidth: 360 }}>
+          <header>{name}</header>
+          <MemoryRouter initialEntries={[`/sendTransaction?${query}`]}>
+            <WindowSize><ViewSuspense><SendTransaction /></ViewSuspense></WindowSize>
           </MemoryRouter>
-        </div>
-      ))}
-    </div>
-  ),
+        </section>;
+      })}
+    </main>;
+  },
 };

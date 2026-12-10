@@ -1,94 +1,25 @@
 import { useCallback, useMemo } from 'react';
-import { useSearchParamsObj } from 'src/ui/shared/forms/useSearchParamsObj';
-import { CLEARED_NETWORK_FEE_OVERRIDES } from 'src/ui/shared/forms/networkFeeConfiguration';
-import { usePinDefaultInput } from 'src/ui/shared/forms/usePinDefaultInput';
-import { getAddressType } from 'src/shared/wallet/classifiers';
 import { NetworkId } from 'src/modules/networks/NetworkId';
 import type { FungiblePosition } from 'src/modules/zerion-api/requests/wallet-get-simple-positions';
+import { getAddressType } from 'src/shared/wallet/classifiers';
+import { CLEARED_NETWORK_FEE_OVERRIDES } from 'src/ui/shared/forms/networkFeeConfiguration';
+import { usePinDefaultInput } from 'src/ui/shared/forms/usePinDefaultInput';
+import { useSearchParamsObj } from 'src/ui/shared/forms/useSearchParamsObj';
 import type { HandleChangeFunction, SendFormState2 } from './types';
 
-const ETH_ID = 'eth';
-const SOL_ID = '11111111111111111111111111111111';
-
-function useDefaultFormState({
-  address,
-  positions,
-}: {
-  address: string;
-  positions: FungiblePosition[];
-}): SendFormState2 {
-  return useMemo(() => {
-    const biggest = [...positions]
-      .filter((p) => p.amount.value)
-      .sort((a, b) => (b.amount.value || 0) - (a.amount.value || 0))[0];
-
-    if (biggest) {
-      return {
-        inputChain: biggest.chain.id,
-        inputFungibleId: biggest.fungible.id,
-      };
-    }
-
+export function useFormState({ address, positions }: { address: string; positions: FungiblePosition[] }) {
+  const [stored, setStored] = useSearchParamsObj<SendFormState2>();
+  const fallback = useMemo<SendFormState2>(() => {
+    const largest = [...positions].filter((item) => item.amount.value).sort((a, b) => (b.amount.value ?? 0) - (a.amount.value ?? 0))[0];
+    if (largest) return { inputChain: largest.chain.id, inputFungibleId: largest.fungible.id };
     return getAddressType(address) === 'evm'
-      ? { inputChain: NetworkId.Ethereum, inputFungibleId: ETH_ID }
-      : { inputChain: NetworkId.Solana, inputFungibleId: SOL_ID };
+      ? { inputChain: NetworkId.Ethereum, inputFungibleId: 'eth' }
+      : { inputChain: NetworkId.Solana, inputFungibleId: '11111111111111111111111111111111' };
   }, [address, positions]);
-}
-
-export function useFormState({
-  address,
-  positions,
-}: {
-  address: string;
-  positions: FungiblePosition[];
-}) {
-  const [userFormState, setUserFormState] = useSearchParamsObj<SendFormState2>();
-
-  const defaultFormState = useDefaultFormState({ address, positions });
-
-  const formState = useMemo(
-    () => ({ ...defaultFormState, ...userFormState }),
-    [defaultFormState, userFormState],
-  );
-
-  usePinDefaultInput({ userFormState, defaultFormState, setUserFormState });
-
-  const handleChange = useCallback<HandleChangeFunction>(
-    (key, value) => setUserFormState((state) => ({ ...state, [key]: value })),
-    [setUserFormState],
-  );
-
-  const selectFungible = useCallback(
-    (chainId: string, fungibleId: string) => {
-      setUserFormState((state) => ({
-        ...state,
-        ...CLEARED_NETWORK_FEE_OVERRIDES,
-        inputChain: chainId,
-        inputFungibleId: fungibleId,
-        nftId: undefined,
-        nftAmount: undefined,
-      }));
-    },
-    [setUserFormState],
-  );
-
-  const selectNft = useCallback(
-    (nftId: string, chainId: string) => {
-      setUserFormState((state) => ({
-        ...state,
-        ...CLEARED_NETWORK_FEE_OVERRIDES,
-        nftId,
-        inputChain: chainId,
-        inputFungibleId: undefined,
-        inputAmount: undefined,
-        inputKind: undefined,
-        // Custom data is a token-mode field and isn't rendered for NFT sends,
-        // so a value left over from a token send must not linger in the URL.
-        data: undefined,
-      }));
-    },
-    [setUserFormState],
-  );
-
-  return [formState, handleChange, setUserFormState, selectFungible, selectNft] as const;
+  const state = useMemo(() => ({ ...fallback, ...stored }), [fallback, stored]);
+  usePinDefaultInput({ userFormState: stored, defaultFormState: fallback, setUserFormState: setStored });
+  const change = useCallback<HandleChangeFunction>((key, value) => setStored((old) => ({ ...old, [key]: value })), [setStored]);
+  const selectFungible = useCallback((chain: string, fungible: string) => setStored((old) => ({ ...old, ...CLEARED_NETWORK_FEE_OVERRIDES, inputChain: chain, inputFungibleId: fungible, nftId: undefined, nftAmount: undefined })), [setStored]);
+  const selectNft = useCallback((nftId: string, chain: string) => setStored((old) => ({ ...old, ...CLEARED_NETWORK_FEE_OVERRIDES, inputChain: chain, inputFungibleId: undefined, inputAmount: undefined, inputKind: undefined, nftId, data: undefined })), [setStored]);
+  return [state, change, setStored, selectFungible, selectNft] as const;
 }

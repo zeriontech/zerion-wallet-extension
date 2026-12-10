@@ -1,1 +1,1 @@
-export { WalletOrigin } from 'src/background/Wallet/model/WalletOrigin';
+export { WalletOrigin } from '../background/Wallet/model/WalletOrigin';
