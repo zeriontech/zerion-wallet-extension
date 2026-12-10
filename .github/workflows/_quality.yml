@@ -33,25 +33,45 @@ jobs:
           node-version: '24.x'
           cache: npm
 
+      # Setup budget (<15s): a lockfile cache hit skips `npm ci`; a miss pays it
+      # once and the budget still fails loudly if it grows.
+      - name: Cache node_modules
+        id: node-modules
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
       - name: Install dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
         # Dependency lifecycle scripts must not run with credentials in the
         # environment; this job has none.
-        run: npm ci --ignore-scripts
+        run: node scripts/ci-budget.mjs --budget 20 --label "npm ci" -- npm ci --ignore-scripts
 
       # All three run through the Vite+ toolchain (Oxlint, Oxfmt, TSRS).
+      # Budgets are measured on CI (lint 4s, format <1s, typecheck 1s) with
+      # headroom for a cold runner. `scripts/ci-budget.mjs` prints the measured
+      # time on every run and fails the step when it overruns.
       - name: Lint
-        run: npm run lint:check
+        run: node scripts/ci-budget.mjs --budget 6 --label "lint" -- npm run lint:check
 
       - name: Check formatting
-        run: npm run format:check
+        run: node scripts/ci-budget.mjs --budget 4 --label "format" -- npm run format:check
 
       - name: Type check
-        run: npm run typecheck
+        run: node scripts/ci-budget.mjs --budget 6 --label "typecheck" -- npm run typecheck
 
   tests:
-    name: Unit tests
+    name: Unit tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      # Shards are balanced by measured per-file duration
+      # (`scripts/unit-shards.mjs`), not vitest's index split: WalletRecord alone
+      # is ~9.5s. A failing shard must not cancel the others.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Checkout repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -64,12 +84,27 @@ jobs:
           node-version: '24.x'
           cache: npm
 
-      - name: Install dependencies
-        run: npm ci --ignore-scripts
+      - name: Cache node_modules
+        id: node-modules
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
-      # Vitest on the `vmThreads` pool: one job, no shards.
+      - name: Install dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: node scripts/ci-budget.mjs --budget 20 --label "npm ci" -- npm ci --ignore-scripts
+
+      - name: Select shard
+        run: node scripts/unit-shards.mjs --shard=${{ matrix.shard }} --total=3 > shard-files.txt
+
+      # Fails if a test file is assigned to no shard or to two: a green run that
+      # silently dropped files is a lie.
+      - name: Verify shard coverage
+        run: node scripts/unit-shards.mjs --verify --total=3
+
       - name: Run unit tests
-        run: npm run test:unit
+        run: node scripts/ci-budget.mjs --budget 30 --label "unit tests shard ${{ matrix.shard }}" -- sh -c 'npm run test:unit -- $(tr "\n" " " < shard-files.txt)'
 
   e2e:
     # The only quality job that receives the ZPI bypass secret; it only runs on

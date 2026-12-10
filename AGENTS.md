@@ -46,3 +46,71 @@ npm run test:e2e -- --grep "Login"                    # group by title
   opens a real window. Use it only when a human asked to watch or you are
   debugging rendering; it takes over the screen.
 - Details: `docs/e2e.md`.
+
+## Commands
+
+One package manager (npm, `package-lock.json` committed) and one toolchain (Vite+).
+Run everything from the repo root; CI runs the same scripts.
+
+| Task              | Command                                        |
+| ----------------- | ---------------------------------------------- |
+| Unit tests (full) | `npm run test:unit`                            |
+| Lint              | `npm run lint:check`                           |
+| Format check      | `npm run format:check`                         |
+| Types             | `npm run typecheck`                            |
+| Chrome build      | `npm run build:chrome`                         |
+| E2E (hosted dapp) | `npm run test:e2e` (see the E2E section above) |
+
+## Hooks (mandatory)
+
+Husky runs both; they fail closed, so a missing tool exits non-zero instead of
+skipping the check. Do not bypass with `--no-verify`.
+
+- **pre-commit**: `lint-staged` — `vp lint --fix` and `vp fmt` on staged files
+  only.
+- **pre-push**: `lint:check`, `format:check`, `typecheck`, `test:unit` on the
+  pushed tree (measured ~13s on an M-series Mac, full suite).
+
+## CI budgets (enforced)
+
+`scripts/ci-budget.mjs` prints measured vs budget for every step and fails the
+step when it overruns. Measured on GitHub Actions before the change: CI run
+96–128s, static job 22s, unit job 56s (npm ci 13s + tests 31s), e2e shards
+82–99s.
+
+| Step                  | Budget | Measured before |
+| --------------------- | ------ | --------------- |
+| `npm ci` (cache miss) | 20s    | 13s             |
+| Lint                  | 6s     | 4s              |
+| Format check          | 4s     | <1s             |
+| Typecheck             | 6s     | 1s              |
+| Unit tests, per shard | 30s    | 31s unsharded   |
+
+Unit tests are split into 3 shards balanced by measured per-file duration
+(`scripts/unit-shards.mjs`; weights come from a `vitest --reporter=json` run).
+`--verify` fails the build if a test file is assigned to no shard or to two.
+A new test file needs no edit: it gets the median weight and is still assigned.
+Re-measure the table when a file's runtime changes materially.
+
+## CI rules
+
+- Every required job runs in parallel; no job waits on another.
+- Never hide a failure: no retries, no wider timeouts, no skipped tests, no
+  reduced required checks. A test that needs a retry has a bug.
+- Full unit suite and all 5 e2e shards run on every PR. PR test selection is
+  deliberately **not** enabled: this repo has no merge queue and `main` is only
+  re-gated by the nightly `beta.yml`, so narrowing PRs would let a broken
+  `main` sit until the next beta run. Do not add selection without adding a
+  full-run gate on `main`.
+- Force a full run (already the default) when a change touches:
+  `package-lock.json`, `package.json`, `vite.config.ts`, `vitest.setup.ts`,
+  `scripts/`, `.github/`, `tsconfig.json`, the Node version, or a cross-cutting
+  `src/shared/` module.
+
+## Test hygiene
+
+- Isolate modules, reset state after every file, no order dependence.
+- Banned in tests: `setTimeout`/sleeps as synchronization, shared global state,
+  asserting on log strings, and tests that only restate an implementation.
+- Fix the cause of a flake; do not retry it away. Never delete auth, privacy,
+  migration, or concurrency tests to make a suite green.

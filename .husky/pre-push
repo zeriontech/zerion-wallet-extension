@@ -1,0 +1,12 @@
+#!/bin/sh
+. "$(dirname "$0")/_/husky.sh"
+
+# The same gate as CI's static and unit jobs, run on the pushed tree. Agents and
+# humans skip prose; they do not skip hooks. Fails closed: a missing tool exits
+# non-zero instead of skipping the check.
+set -e
+
+npm run lint:check
+npm run format:check
+npm run typecheck
+npm run test:unit

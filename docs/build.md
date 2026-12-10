@@ -85,3 +85,23 @@ Oxlint does not implement `import/order`; Oxc's answer is Oxfmt's import sorting
 | Output (JS total)                     | 25.3 MiB                            | 12.8 MiB | −49 %  |
 
 Runner speed varies, so treat CI numbers as the signal and these as a direction. The output-size drop comes from Rolldown's chunking; the manifest, `_locales` and icon files are byte-identical in layout to the Parcel build.
+
+## CI: budgets and unit-test sharding
+
+GitHub Actions runs the same npm scripts as a developer. Two guards keep the
+feedback loop under a minute:
+
+- `scripts/ci-budget.mjs --budget <s> --label <name> -- <command>` measures a
+  step and fails it when it overruns, printing `measured / budget` on every run.
+  Budgets: `npm ci` 20s, lint 6s, format 4s, typecheck 6s, unit tests 30s per
+  shard.
+- Unit tests run as **3 balanced shards**. `scripts/unit-shards.mjs` carries the
+  measured per-file test time from a `vitest --reporter=json` run and fills the
+  shards greedily (longest first); `--verify --total=3` fails if any test file
+  is assigned to no shard or to two. `WalletRecord.test.ts` alone is ~9.5s, so
+  vitest's index-based `--shard` is not used.
+
+`node_modules` is cached on the lockfile hash in the static and unit jobs, as
+it already was for e2e; a cache hit turns the 13s `npm ci` into a restore. The
+e2e shards are unchanged: balanced by measured duration and verified by
+`scripts/e2e-shards.mjs`.
