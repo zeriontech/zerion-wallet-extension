@@ -250,7 +250,14 @@ export function SendDetails({
             className={styles.detailsToggle}
             onClick={() => setIsExpanded((prev) => !prev)}
           >
-            <UIText kind="caption/regular" style={{ fontWeight: 600, color: 'var(--neutral-500)' }}>
+            <UIText
+              kind="caption/regular"
+              style={{
+                fontFamily: "'Aeonik Pro Bold', 'Aeonik Pro', sans-serif",
+                fontWeight: 700,
+                color: 'var(--neutral-500)',
+              }}
+            >
               Details
             </UIText>
             <motion.span

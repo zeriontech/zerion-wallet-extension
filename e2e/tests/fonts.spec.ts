@@ -16,6 +16,7 @@ test('loads and renders the Aeonik Pro UI font', async ({ page, extensionPopupUr
     // stylesheet has no face for that weight (the UI then silently falls back).
     const regularFaces = await document.fonts.load(`400 14px "${family}"`, sample);
     const mediumFaces = await document.fonts.load(`500 14px "${family}"`, sample);
+    const boldFaces = await document.fonts.load(`700 14px "Aeonik Pro Bold"`, sample);
     await document.fonts.ready;
 
     const canvas = document.createElement('canvas');
@@ -32,6 +33,7 @@ test('loads and renders the Aeonik Pro UI font', async ({ page, extensionPopupUr
       faceCount: document.fonts.size,
       regularFaces: regularFaces.map((face) => face.status),
       mediumFaces: mediumFaces.map((face) => face.status),
+      boldFaces: boldFaces.map((face) => face.status),
       regularLoaded: document.fonts.check(`400 14px "${family}"`, sample),
       mediumLoaded: document.fonts.check(`500 14px "${family}"`, sample),
       bodyFontFamily: getComputedStyle(document.body).fontFamily,
@@ -44,9 +46,12 @@ test('loads and renders the Aeonik Pro UI font', async ({ page, extensionPopupUr
   expect(font.faceCount).toBeGreaterThanOrEqual(2);
   expect(font.regularFaces.length).toBeGreaterThan(0);
   expect(font.mediumFaces.length).toBeGreaterThan(0);
-  expect([...font.regularFaces, ...font.mediumFaces].every((status) => status === 'loaded')).toBe(
-    true,
-  );
+  expect(font.boldFaces.length).toBeGreaterThan(0);
+  expect(
+    [...font.regularFaces, ...font.mediumFaces, ...font.boldFaces].every(
+      (status) => status === 'loaded',
+    ),
+  ).toBe(true);
   expect(font.regularLoaded).toBe(true);
   expect(font.mediumLoaded).toBe(true);
   expect(font.bodyFontFamily.split(',')[0].replaceAll(/['"]/g, '').trim()).toBe('Aeonik Pro');

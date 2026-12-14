@@ -221,7 +221,15 @@ export interface Quote2 {
   intentApprove: null | IntentMultichain;
   /** @description Slippage chosen by the backend when the request omits one (auto mode). */
   autoSlippage: number | null;
-  /** @description Final slippage applied to the quote, in percent (e.g. 0.5 = 0.5%). */
+  /**
+   * @description Slippage applied to the quote, in percent (e.g. 0.5 = 0.5%).
+   *   v3 always reports it, including in auto mode.
+   */
+  slippage?: number | null;
+  /**
+   * @description Final slippage applied to the quote, in percent.
+   *   v2 name; v3 reports the same value as `slippage`.
+   */
   finalSlippage: number | null;
 }
 

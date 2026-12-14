@@ -15,3 +15,17 @@
   font-weight: 500;
   font-style: normal;
 }
+
+/*
+ * Separate family so opting into Bold does not re-map every existing
+ * `font-weight: 600` declaration: CSS font matching picks this 700 face for
+ * any requested weight >= 600.
+ */
+@font-face {
+  font-family: 'Aeonik Pro Bold';
+  src:
+    url('./fonts/AeonikPro-Bold.woff2') format('woff2'),
+    url('./fonts/AeonikPro-Bold.woff') format('woff');
+  font-weight: 700;
+  font-style: normal;
+}
