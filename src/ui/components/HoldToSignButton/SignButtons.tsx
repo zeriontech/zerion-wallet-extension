@@ -19,10 +19,14 @@ const HINT_SHOW_DURATION = 1500;
 const HINT_SHOW_MIN_BREAK = 2000;
 
 export function SimulatingIcon() {
+  // The `url:` import is inlined by the production build as a
+  // `data:image/svg+xml,...` URL whose SVG attributes use single quotes. An
+  // unquoted `url(...)` token is terminated by that `'`, which makes
+  // `mask-image` invalid and renders the rotating gradient as a square.
   return (
     <div
       className={styles.shieldWrapper}
-      style={{ ['--shield-mask' as string]: `url(${shieldSolidUrl})` }}
+      style={{ ['--shield-mask' as string]: `url("${shieldSolidUrl}")` }}
     >
       <div className={styles.shieldMask}>
         <div className={styles.shieldGradient} />
