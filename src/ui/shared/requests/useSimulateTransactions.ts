@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useCurrency } from 'src/modules/currency/useCurrency';
 import type { InterpretResponse } from 'src/modules/zerion-api/requests/wallet-simulate-transaction';
@@ -23,7 +24,9 @@ export function useSimulateTransactions({
   onSettled: (result: SimulationResult, transactions: MultichainTransaction[]) => void;
 }) {
   const { currency } = useCurrency();
-  return useMutation({
+  const onSettledRef = useRef(onSettled);
+  onSettledRef.current = onSettled;
+  const { isLoading, mutate: simulate } = useMutation({
     mutationFn: (transactions: MultichainTransaction[]) =>
       interpretTxBasedOnEligibility({
         address,
@@ -33,9 +36,18 @@ export function useSimulateTransactions({
         currency,
         origin: 'https://app.zerion.io',
       }),
-    onSettled: (data, _error, transactions) => {
-      const patched = applySimulationPatch(data, devMenuStore.getState());
-      onSettled(patched ?? null, transactions);
-    },
   });
+
+  return {
+    isLoading,
+    mutate(transactions: MultichainTransaction[]) {
+      // Per-call callbacks are discarded when the Send button unmounts.
+      simulate(transactions, {
+        onSettled(data) {
+          const patched = applySimulationPatch(data, devMenuStore.getState());
+          onSettledRef.current(patched ?? null, transactions);
+        },
+      });
+    },
+  };
 }
