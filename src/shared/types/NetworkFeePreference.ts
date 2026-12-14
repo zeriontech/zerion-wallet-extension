@@ -21,6 +21,12 @@ export interface SavedCustomNetworkFee {
 
 export interface SavedNetworkFee {
   preset: NetworkFeePreset;
+  /**
+   * Unix timestamp (ms) when `preset` was last picked explicitly. Missing on
+   * old records; a missing timestamp counts as expired for a non-default
+   * preset.
+   */
+  presetSavedAt?: number;
   custom?: SavedCustomNetworkFee;
   /**
    * Whether the custom entry is the active level. Switching to a preset keeps
