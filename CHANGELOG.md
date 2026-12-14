@@ -1,5 +1,18 @@
 # zerion-wallet
 
+## 1.47.1
+
+### Patch Changes
+
+- b34c6ef: Respect Hide Balances in the Send and Swap asset pickers, including NFT quantities in Send.
+- 15953ea: Ignore a pending simulation result after leaving Send.
+- 274149f: Swap/Send: a non-default network-fee pick (Slow) now expires 24 hours after it was picked and falls back to Fast, matching the existing 24-hour expiry of a Custom fee. Saved presets without a timestamp also fall back to Fast.
+- c869a72: Keep the selected slippage when tabbing through Custom in Swap.
+- 75cd6fe: Swap and Send details: render the “Details” toggle in true Aeonik Pro Bold instead of a synthesized weight, and show the slippage applied to an auto quote (`Auto · 2%`) from the v3 `slippage` field without moving the row or auto-expanding the details.
+- 8262527: Reset the swap security check whenever the selected quote is re-requested. A 20-second price refresh or a refetch after an expired quote now clears the previous simulation result and its warning, and the button returns to its initial state; the next tap simulates the new quote instead of signing the old one. Signing is only possible for the exact quote and transactions the current simulation belongs to.
+- eef51c5: Swap: key the blue "Blockaid does not support this network" card to the chain's simulation support instead of simulation gaps, and show the "unable to simulate" copy when a supported chain returns no interpreted action. Compare the simulated output to the quote's guaranteed `minimumOutputAmount` (same-chain only, exact units, equality passes), summing matching incoming transfers, so CowSwap fills at the minimum no longer raise a false "Output amount mismatch".
+- 4e96521: Swap: keep the security-check loader shield-shaped in production builds. The `url:` SVG asset is inlined as a `data:image/svg+xml` URL whose attributes contain single quotes; the unquoted CSS `url()` token was terminated by that quote, so `mask-image` was dropped and the rotating gradient rendered as a square.
+
 ## 1.47.0
 
 ### Minor Changes
