@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { isCancelledError, useQuery } from '@tanstack/react-query';
 import type { WalletRecord } from 'src/shared/types/WalletRecord';
 import { walletPort } from 'src/ui/shared/channels';
 import { useOptimisticMutation } from 'src/ui/shared/requests/useOptimisticMutation';
@@ -12,10 +12,25 @@ async function setPreferences(preferences: Preferences) {
 }
 
 export async function getPreferences() {
-  return queryClient.fetchQuery({
-    queryKey: ['wallet/getPreferences'],
-    queryFn: () => walletPort.request('getPreferences'),
-  });
+  try {
+    return await queryClient.fetchQuery({
+      queryKey: ['wallet/getPreferences'],
+      queryFn: () => walletPort.request('getPreferences'),
+    });
+  } catch (error) {
+    // A concurrent preferences write (for example saving the swap onboarding
+    // flag on the same tap that starts a simulation) cancels an in-flight
+    // fetch for this key. That must not fail the read: the cache still holds
+    // the last known preferences, so return them instead of aborting the
+    // caller (a cancelled security simulation would otherwise skip the check).
+    if (isCancelledError(error)) {
+      const cached = queryClient.getQueryData<Preferences>(['wallet/getPreferences']);
+      if (cached) {
+        return cached;
+      }
+    }
+    throw error;
+  }
 }
 
 export function usePreferences() {

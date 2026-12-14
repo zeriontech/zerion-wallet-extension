@@ -1,11 +1,9 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useMutation } from '@tanstack/react-query';
 import type { Quote2 } from 'src/shared/types/Quote';
 import { isIntentQuote } from 'src/shared/types/Quote';
 import type { MultichainTransaction } from 'src/shared/types/MultichainTransaction';
-import type { CustomConfiguration } from 'src/shared/types/TransactionConfiguration';
-import type { ChainGasPrice } from 'src/modules/ethereum/transactions/gasPrices/types';
 import { useCurrency } from 'src/modules/currency/useCurrency';
 import { getPreferences } from 'src/ui/features/preferences/usePreferences';
 import { applySimulationPatch } from 'src/ui/features/dev-menu/applySimulationPatch';
@@ -21,7 +19,7 @@ import {
   type ButtonState,
 } from 'src/ui/components/HoldToSignButton';
 import { simulateSwapQuote, type SimulationResult } from './simulateSwapQuote';
-import { buildSimulationTransactions } from './buildSimulationTransactions';
+import { isSimulationCurrent, type SimulationSnapshot } from './simulationSnapshot';
 import { Button } from 'src/ui/ui-kit/Button';
 import { UnstyledLink } from 'src/ui/ui-kit/UnstyledLink';
 
@@ -29,11 +27,10 @@ export type { SimulationResult };
 function useSimulation({
   address,
   formState,
-  configuration,
   quote,
   quotesQuery,
-  gasPrices,
-  simulated,
+  transactions,
+  simulation,
   signing,
   isCrossEcosystem,
   receiverEcosystemMismatch,
@@ -43,24 +40,25 @@ function useSimulation({
 }: {
   address: string;
   formState: SwapFormState2;
-  configuration: CustomConfiguration;
   quote: Quote2 | null;
   quotesQuery: QuotesData<Quote2>;
-  gasPrices: ChainGasPrice | null;
-  simulated: boolean;
+  transactions: MultichainTransaction[];
+  simulation: SimulationSnapshot | null;
   signing: boolean;
   isCrossEcosystem: boolean;
   receiverEcosystemMismatch: boolean;
   isCrossChain: boolean;
-  onSimulationCompleted: (result: SimulationResult) => void;
+  onSimulationCompleted: (
+    result: SimulationResult,
+    simulatedInput: { quote: Quote2; transactions: MultichainTransaction[] },
+  ) => void;
   onSign: () => void;
 }) {
   const { currency } = useCurrency();
 
-  const transactions = useMemo<MultichainTransaction[]>(
-    () => buildSimulationTransactions(quote, configuration, gasPrices),
-    [quote, configuration, gasPrices],
-  );
+  // The only simulation the UI may reuse. A refreshed quote or rebuilt
+  // transactions make it stale by construction (see simulationSnapshot.ts).
+  const currentSimulation = isSimulationCurrent(simulation, { quote, transactions });
 
   const simulationMutation = useMutation({
     mutationFn: async ({ txs, quote }: { txs: MultichainTransaction[]; quote: Quote2 }) => {
@@ -75,30 +73,35 @@ function useSimulation({
         source: preferences?.testnetMode?.on ? 'testnet' : 'mainnet',
       });
     },
-    onSettled: (data) => {
+    onSettled: (data, _error, variables) => {
       const patched = applySimulationPatch(data, devMenuStore.getState());
-      onSimulationCompleted(patched ?? null);
+      onSimulationCompleted(patched ?? null, {
+        quote: variables.quote,
+        transactions: variables.txs,
+      });
     },
   });
 
   const state: ButtonState = simulationMutation.isLoading ? 'simulating' : 'idle';
 
   const fire = useCallback(() => {
-    if (simulated) {
+    if (currentSimulation) {
       onSign();
       return;
     }
+    // No current simulation for these inputs (never simulated, or the quote /
+    // transactions were replaced): simulate now instead of signing stale data.
     if (!quote) return;
     if (transactions.length === 0 && !isIntentQuote(quote)) return;
     simulationMutation.mutate({ txs: transactions, quote });
-  }, [simulated, onSign, quote, transactions, simulationMutation]);
+  }, [currentSimulation, onSign, quote, transactions, simulationMutation]);
 
   const label = resolveLabel({
     formState,
     quote,
     quotesQuery,
     state,
-    simulated,
+    simulated: currentSimulation,
     isCrossEcosystem,
     receiverEcosystemMismatch,
     isCrossChain,
@@ -107,7 +110,6 @@ function useSimulation({
     quote,
     formState,
     state,
-    simulated,
     signing,
     isCrossEcosystem,
     receiverEcosystemMismatch,
@@ -119,11 +121,10 @@ function useSimulation({
 export function SwapButton({
   address,
   formState,
-  configuration,
   quote,
   quotesQuery,
-  gasPrices,
-  simulated,
+  transactions,
+  simulation,
   signing,
   isCrossEcosystem,
   receiverEcosystemMismatch,
@@ -135,16 +136,18 @@ export function SwapButton({
 }: {
   address: string;
   formState: SwapFormState2;
-  configuration: CustomConfiguration;
   quote: Quote2 | null;
   quotesQuery: QuotesData<Quote2>;
-  gasPrices: ChainGasPrice | null;
-  simulated: boolean;
+  transactions: MultichainTransaction[];
+  simulation: SimulationSnapshot | null;
   signing: boolean;
   isCrossEcosystem: boolean;
   receiverEcosystemMismatch: boolean;
   isCrossChain: boolean;
-  onSimulationCompleted: (result: SimulationResult) => void;
+  onSimulationCompleted: (
+    result: SimulationResult,
+    simulatedInput: { quote: Quote2; transactions: MultichainTransaction[] },
+  ) => void;
   onSign: () => void;
   dangerTitle?: string;
   onCancel: () => void;
@@ -152,11 +155,10 @@ export function SwapButton({
   const { state, fire, label, disabled } = useSimulation({
     address,
     formState,
-    configuration,
     quote,
     quotesQuery,
-    gasPrices,
-    simulated,
+    transactions,
+    simulation,
     signing,
     isCrossEcosystem,
     receiverEcosystemMismatch,
@@ -165,6 +167,7 @@ export function SwapButton({
     onSign,
   });
 
+  const simulated = isSimulationCurrent(simulation, { quote, transactions });
   const { guardedFire: readonlyGuardedFire, dialog: readonlyReceiverDialog } =
     useReadonlyReceiverGate({ to: formState.to, fire });
   const { guardedFire: onboardingGuardedFire, dialog: onboardingDialog } =
