@@ -67,6 +67,7 @@ const TESTS = [
   ],
   ['login.spec.ts', 'Login › Matches snapshot', 4.2],
   ['manage-wallets.spec.ts', 'Manage Wallets › Matches snapshot', 3.3],
+  ['network-fee-swap.spec.ts', 'Tab through Custom preserves the selected slippage', 5.6],
   ['network-fee-swap.spec.ts', 'Swap on Ethereum keeps row, picker and custom form in sync', 6.5],
   ['network-fee-swap.spec.ts', 'Classic Send on BSC prices Slow and Custom consistently', 5.3],
   ['network-fee-swap.spec.ts', 'Classic Swap on BSC prices Slow and Custom consistently', 5.2],

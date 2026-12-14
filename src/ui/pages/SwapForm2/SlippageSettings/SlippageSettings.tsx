@@ -146,6 +146,7 @@ export function SlippageSettings({
     () => !isAuto && !slippageOptions.includes(Number(percentValue)),
   );
   const [isCustomValueFocused, setIsCustomValueFocused] = useState(false);
+  const customValue = isCustomValue ? percentValue : '';
   const { isOptimal } = getSlippageWarning(percentValue);
 
   const optionColumns = (includeAuto ? 1 : 0) + slippageOptions.length + 1;
@@ -195,10 +196,6 @@ export function SlippageSettings({
                 setIsCustomValue(false);
                 setPercentValue(String(defaultSlippagePercent));
               }}
-              onFocus={() => {
-                setIsAuto(true);
-                setIsCustomValue(false);
-              }}
               required={!isCustomValue}
             >
               <UIText kind={INPUT_TEXT_KIND}>Auto</UIText>
@@ -215,10 +212,6 @@ export function SlippageSettings({
                 setPercentValue(String(value));
                 setIsCustomValue(false);
               }}
-              onFocus={() => {
-                setIsAuto(false);
-                setIsCustomValue(false);
-              }}
               required={!isCustomValue}
             >
               <UIText kind={INPUT_TEXT_KIND}>{`${value}%`}</UIText>
@@ -226,23 +219,14 @@ export function SlippageSettings({
           ))}
           <div style={{ position: 'relative' }}>
             <CustomValueOverlay
-              value={isCustomValue ? percentValue || (isCustomValueFocused ? '' : null) : null}
+              value={customValue || (isCustomValueFocused ? '' : null)}
               isOptimal={isOptimal}
             />
             <Input
               name="customSlippage"
-              value={isCustomValue ? percentValue : ''}
-              onFocus={() => {
-                setIsCustomValueFocused(true);
-                if (!isCustomValue) {
-                  setPercentValue('');
-                }
-                setIsAuto(false);
-                setIsCustomValue(true);
-              }}
-              onBlur={() => {
-                setIsCustomValueFocused(false);
-              }}
+              value={customValue}
+              onFocus={() => setIsCustomValueFocused(true)}
+              onBlur={() => setIsCustomValueFocused(false)}
               style={{
                 textAlign: 'center',
                 fontWeight: 500,
@@ -251,6 +235,8 @@ export function SlippageSettings({
                 paddingRight: 'calc(1em + 12px)', // `%` width + input default padding,
               }}
               onChange={(event) => {
+                setIsAuto(false);
+                setIsCustomValue(true);
                 setPercentValue(event.currentTarget.value);
               }}
               pattern={FLOAT_INPUT_PATTERN}
