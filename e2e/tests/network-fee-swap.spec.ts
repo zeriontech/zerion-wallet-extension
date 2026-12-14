@@ -440,3 +440,33 @@ test('Send Slow carries into Swap and another chain starts Fast', async ({
   await expect(bscRow).toContainText('Fast');
   await expect(bscRow).not.toContainText('Slow');
 });
+
+test('Hide Balances hides token amounts and NFT counts in the Send picker', async ({
+  context,
+  page,
+  extensionPopupUrl,
+}) => {
+  await setupRoutes({ context });
+  await context.route('**/wallet/get-nft-positions/v1*', (route) =>
+    route.fulfill({
+      json: {
+        data: [{ amount: { quantity: '7' }, nft: { id: 'pass', name: 'Test Pass' } }],
+        meta: null,
+        errors: null,
+      },
+    }),
+  );
+  const fee = await openSend(page, extensionPopupUrl, ETH_CHAIN);
+  await fee.focus();
+  await page.keyboard.press('Shift+h');
+  await page.keyboard.press('Shift+ArrowUp');
+  const dialog = page.getByRole('dialog').filter({ hasText: 'Select Asset' });
+  const eth = dialog.getByRole('option', { name: /^ETH\b/ });
+  await expect(eth).toBeVisible();
+  await expect(eth).not.toContainText('$2,000');
+  await expect(eth).not.toContainText('1 ETH');
+  await expect(eth.getByLabel('Balance hidden')).toHaveCount(2);
+  await dialog.getByText('NFTs', { exact: true }).click();
+  await expect(dialog.getByText('Test Pass')).toBeVisible();
+  await expect(dialog.getByText('7', { exact: true })).toHaveCount(0);
+});

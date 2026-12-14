@@ -1,5 +1,6 @@
 import React from 'react';
 import { ComboboxItem } from '@ariakit/react';
+import { BlurrableBalance } from 'src/ui/components/BlurrableBalance';
 import { TokenIcon } from 'src/ui/ui-kit/TokenIcon';
 import { NetworkIcon } from 'src/ui/components/NetworkIcon';
 import { UIText } from 'src/ui/ui-kit/UIText';
@@ -121,13 +122,22 @@ export function TokenRow({
       </div>
       <div className={styles.tokenValues}>
         {fiatValue != null && fiatValue > 0 ? (
-          <UIText kind="body/regular">{formatCurrencyValue(fiatValue, 'en', currency)}</UIText>
+          <BlurrableBalance kind="body/regular">
+            <UIText kind="body/regular">{formatCurrencyValue(fiatValue, 'en', currency)}</UIText>
+          </BlurrableBalance>
         ) : tokenQuantity != null && tokenQuantity !== '0' ? (
           <UIText kind="body/regular">&nbsp;</UIText>
         ) : null}
         {tokenQuantity != null && tokenQuantity !== '0' ? (
           <UIText kind="small/regular" color="var(--neutral-500)">
-            {formatTokenValue(tokenQuantity)} {fungible.symbol}
+            <BlurrableBalance
+              className={styles.quantityMask}
+              kind="small/regular"
+              color="var(--neutral-500)"
+            >
+              {formatTokenValue(tokenQuantity)}
+            </BlurrableBalance>{' '}
+            {fungible.symbol}
           </UIText>
         ) : null}
       </div>
