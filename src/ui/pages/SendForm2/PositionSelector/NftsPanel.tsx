@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SelectItem, SelectList, SelectProvider, TabProvider } from '@ariakit/react';
+import { useStore } from 'src/shared/store/useStore';
+import { preferenceStore } from 'src/ui/features/appearance/preference-store';
 import type { Networks } from 'src/modules/networks/Networks';
 import { createChain } from 'src/modules/networks/Chain';
 import { useCurrency } from 'src/modules/currency/useCurrency';
@@ -75,7 +77,15 @@ function ChipStripSkeleton() {
   );
 }
 
-function NftGridItem({ position, index }: { position: NftPosition; index: number }) {
+function NftGridItem({
+  position,
+  index,
+  showQuantity,
+}: {
+  position: NftPosition;
+  index: number;
+  showQuantity: boolean;
+}) {
   const displayName =
     position.nft.name ||
     position.nft.metadata.name ||
@@ -101,7 +111,7 @@ function NftGridItem({ position, index }: { position: NftPosition; index: number
             />
           )}
         />
-        {quantity > 1 ? (
+        {showQuantity && quantity > 1 ? (
           <div className={styles.quantityBadge}>
             <UIText kind="caption/accent" color="var(--white)">
               {quantity}
@@ -144,6 +154,7 @@ export function NftsPanel({
   open,
 }: NftsPanelProps) {
   const { currency } = useCurrency();
+  const { hideBalances } = useStore(preferenceStore);
   const source = useHttpClientSource();
   const [selectedNetwork, setSelectedNetwork] = useState<string | null>(defaultSelectedNetwork);
   const networkSelector = useDialog2();
@@ -334,7 +345,12 @@ export function NftsPanel({
                   <div className={styles.gridWrapper}>
                     <SelectList className={styles.grid}>
                       {positions.map((position, index) => (
-                        <NftGridItem key={position.nft.id} position={position} index={index} />
+                        <NftGridItem
+                          showQuantity={!hideBalances}
+                          key={position.nft.id}
+                          position={position}
+                          index={index}
+                        />
                       ))}
                       {isFetchingNextPage
                         ? Array.from({

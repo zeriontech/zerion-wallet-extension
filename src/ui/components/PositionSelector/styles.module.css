@@ -212,6 +212,11 @@
   overflow: hidden;
 }
 
+/* Keep the inline pixels inside the 20px text line of a virtualized row. */
+.quantityMask {
+  vertical-align: top;
+}
+
 .tokenValues > div {
   text-overflow: ellipsis;
   white-space: nowrap;
