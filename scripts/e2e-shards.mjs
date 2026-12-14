@@ -99,6 +99,11 @@ const TESTS = [
     'Settings › Extra Fee Protection is on by default and can be turned off',
     3.5,
   ],
+  [
+    'swap-requote-reset.spec.ts',
+    'a quote refresh resets the security check and the next tap simulates again',
+    23.8,
+  ],
   ['safe-tx-preview.spec.ts', 'a clean SafeTx shows the Gray note without Unverified', 4.0],
   [
     'safe-tx-preview.spec.ts',
