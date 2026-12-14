@@ -20,9 +20,21 @@ export interface WarningContent {
 
 export type { SimulationResult };
 
+/**
+ * Why a swap pre-sign verdict is unverified, deciding which copy the blue
+ * `<UnverifiedWarning />` card shows:
+ * - `unsupported-network`: the chain has no security-check support (or the
+ *   simulation only returned a Gray warning).
+ * - `simulation-incomplete`: the chain is supported, but the simulation
+ *   returned no interpreted action to check.
+ */
+export type UnverifiedReason = 'unsupported-network' | 'simulation-incomplete';
+
 export interface ResolvedTransactionWarning {
   warning: WarningContent | null;
   unverified: boolean;
+  /** Absent on resolvers that never distinguish the two blue-card copies. */
+  unverifiedReason?: UnverifiedReason | null;
   blocksAutoSign: boolean;
   dangerTitle: 'Proceed Anyway' | null;
 }

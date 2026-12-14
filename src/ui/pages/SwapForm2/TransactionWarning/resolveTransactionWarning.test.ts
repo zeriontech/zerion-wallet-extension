@@ -19,11 +19,20 @@ const baseFormState: SwapFormState2 = {
   inputAmount: '1',
 };
 
-function makeQuote(outputQuantity: string, options?: { finalSlippage?: number | null }): Quote2 {
+function makeQuote(
+  outputQuantity: string,
+  options?: { minimumOutputQuantity?: string; finalSlippage?: number | null },
+): Quote2 {
   return {
     outputAmount: {
       currency: 'usd',
       quantity: outputQuantity,
+      value: null,
+      usdValue: null,
+    },
+    minimumOutputAmount: {
+      currency: 'usd',
+      quantity: options?.minimumOutputQuantity ?? outputQuantity,
       value: null,
       usdValue: null,
     },
@@ -240,124 +249,151 @@ describe('resolveTransactionWarning', () => {
     });
   });
 
-  describe('output mismatch', () => {
-    it('exact quote match → no warning', () => {
-      const sim = makeSimulation({
-        incoming: [{ fungibleId: 'usdc', quantity: '100' }],
-      });
+  describe('output mismatch (simulated output below the guaranteed minimum)', () => {
+    function mismatchInputs({
+      outputQuantity = '100',
+      minimumOutputQuantity = '100',
+      simulatedQuantities,
+      outputChain = 'ethereum',
+    }: {
+      outputQuantity?: string;
+      minimumOutputQuantity?: string;
+      simulatedQuantities: string[];
+      outputChain?: string;
+    }) {
+      return {
+        ...baseInputs,
+        quote: makeQuote(outputQuantity, { minimumOutputQuantity }),
+        formState: { ...baseFormState, outputChain },
+        simulationResult: makeSimulation({
+          status: 'confirmed',
+          incoming: simulatedQuantities.map((quantity) => ({
+            fungibleId: 'usdc',
+            quantity,
+          })),
+        }),
+      };
+    }
+
+    it('simulated output exactly equal to the minimum → no warning (wei-exact)', () => {
+      const r = resolveTransactionWarning(mismatchInputs({ simulatedQuantities: ['100'] }));
+      expect(r.warning).toBeNull();
+      expect(r.blocksAutoSign).toBe(false);
+    });
+
+    it('simulated output one wei below the minimum → warns', () => {
+      const r = resolveTransactionWarning(
+        mismatchInputs({
+          outputQuantity: '100.000000000000000001',
+          minimumOutputQuantity: '100.000000000000000001',
+          simulatedQuantities: ['100.000000000000000000'],
+        }),
+      );
+      expect(r.warning?.title).toBe('Output amount mismatch');
+      expect(r.warning?.variant).toBe('error');
+      expect(r.blocksAutoSign).toBe(true);
+      expect(r.dangerTitle).toBe('Proceed Anyway');
+    });
+
+    it('above the minimum but below the expected output → no warning', () => {
+      // Expected 100, guaranteed minimum 99.5, simulated 99.8.
+      const r = resolveTransactionWarning(
+        mismatchInputs({
+          outputQuantity: '100',
+          minimumOutputQuantity: '99.5',
+          simulatedQuantities: ['99.8'],
+        }),
+      );
+      expect(r.warning).toBeNull();
+    });
+
+    it('the expected outputAmount is never the threshold', () => {
+      // Expected 100, minimum 90, simulated 95: 5% below expected, still fine.
+      const r = resolveTransactionWarning(
+        mismatchInputs({
+          outputQuantity: '100',
+          minimumOutputQuantity: '90',
+          simulatedQuantities: ['95'],
+        }),
+      );
+      expect(r.warning).toBeNull();
+    });
+
+    it('cross-chain swaps are not checked', () => {
+      const r = resolveTransactionWarning(
+        mismatchInputs({
+          simulatedQuantities: ['50'],
+          outputChain: 'arbitrum',
+        }),
+      );
+      expect(r.warning).toBeNull();
+      expect(r.unverified).toBe(false);
+    });
+
+    it('sums multiple incoming transfers of the output token', () => {
+      const r = resolveTransactionWarning(mismatchInputs({ simulatedQuantities: ['40', '60'] }));
+      expect(r.warning).toBeNull();
+      expect(r.unverified).toBe(false);
+    });
+
+    it('sums multiple incoming transfers before comparing to the minimum', () => {
+      const r = resolveTransactionWarning(mismatchInputs({ simulatedQuantities: ['40', '59'] }));
+      expect(r.warning?.title).toBe('Output amount mismatch');
+    });
+
+    it('no matching incoming transfer → not checkable, no warning', () => {
       const r = resolveTransactionWarning({
         ...baseInputs,
-        simulationResult: sim,
+        simulationResult: makeSimulation({
+          status: 'confirmed',
+          incoming: [{ fungibleId: 'dai', quantity: '100' }],
+        }),
+      });
+      expect(r.warning).toBeNull();
+      expect(r.unverified).toBe(false);
+    });
+
+    it('an action without transfers → not checkable, no warning', () => {
+      const r = resolveTransactionWarning({
+        ...baseInputs,
+        simulationResult: makeSimulation({ status: 'confirmed', incoming: [] }),
+      });
+      expect(r.warning).toBeNull();
+      expect(r.unverified).toBe(false);
+    });
+
+    function makeIntentQuote(outputQuantity: string, minimumOutputQuantity: string): Quote2 {
+      return {
+        ...makeQuote(outputQuantity, { minimumOutputQuantity }),
+        quoteId: 'q-1',
+        transactionSwap: null,
+        intentSwap: {
+          evm: { types: {}, primaryType: 'Order', domain: {}, message: {} },
+          solana: null,
+        },
+      } as unknown as Quote2;
+    }
+
+    it('CowSwap intent quote: fill exactly at the minimum → no warning', () => {
+      const r = resolveTransactionWarning({
+        ...baseInputs,
+        quote: makeIntentQuote('100.5', '100'),
+        simulationResult: makeSimulation({
+          status: 'confirmed',
+          incoming: [{ fungibleId: 'usdc', quantity: '100' }],
+        }),
       });
       expect(r.warning).toBeNull();
       expect(r.blocksAutoSign).toBe(false);
     });
 
-    it('within epsilon (1%) → no warning', () => {
-      // 100 vs 100.5 → diff ratio 0.005 (< 0.01)
-      const sim = makeSimulation({
-        incoming: [{ fungibleId: 'usdc', quantity: '100.5' }],
-      });
+    it('CowSwap intent quote: one wei below the minimum → warns', () => {
       const r = resolveTransactionWarning({
         ...baseInputs,
-        simulationResult: sim,
-      });
-      expect(r.warning).toBeNull();
-    });
-
-    it('at exact epsilon boundary (1%) → no warning', () => {
-      // 100 vs 99 → diff ratio 0.01; gt(epsilon) is false, no warning fires.
-      const sim = makeSimulation({
-        incoming: [{ fungibleId: 'usdc', quantity: '99' }],
-      });
-      const r = resolveTransactionWarning({
-        ...baseInputs,
-        simulationResult: sim,
-      });
-      expect(r.warning).toBeNull();
-    });
-
-    it('below quote by more than epsilon → warns', () => {
-      // 100 vs 98 → diff ratio 0.02 (> 0.01)
-      const sim = makeSimulation({
-        incoming: [{ fungibleId: 'usdc', quantity: '98' }],
-      });
-      const r = resolveTransactionWarning({
-        ...baseInputs,
-        simulationResult: sim,
-      });
-      expect(r.warning?.title).toBe('Output amount mismatch');
-      expect(r.warning?.variant).toBe('error');
-      expect(r.dangerTitle).toBe('Proceed Anyway');
-    });
-
-    it('above quote by more than epsilon also warns (symmetric)', () => {
-      // 100 vs 102 → diff ratio 0.02 (> 0.01)
-      const sim = makeSimulation({
-        incoming: [{ fungibleId: 'usdc', quantity: '102' }],
-      });
-      const r = resolveTransactionWarning({
-        ...baseInputs,
-        simulationResult: sim,
-      });
-      expect(r.warning?.title).toBe('Output amount mismatch');
-    });
-
-    it('quote.outputAmount of 0 → no mismatch warning (avoids divide-by-zero)', () => {
-      const r = resolveTransactionWarning({
-        ...baseInputs,
-        quote: makeQuote('0'),
+        quote: makeIntentQuote('100.000000000000000001', '100.000000000000000001'),
         simulationResult: makeSimulation({
-          incoming: [{ fungibleId: 'usdc', quantity: '0' }],
-        }),
-      });
-      expect(r.warning).toBeNull();
-    });
-
-    it('diff within finalSlippage → no warning (slippage raises threshold)', () => {
-      // 100 vs 97 → diff 0.03; finalSlippage 5% → threshold 0.05; 0.03 < 0.05.
-      const r = resolveTransactionWarning({
-        ...baseInputs,
-        quote: makeQuote('100', { finalSlippage: 5 }),
-        simulationResult: makeSimulation({
-          incoming: [{ fungibleId: 'usdc', quantity: '97' }],
-        }),
-      });
-      expect(r.warning).toBeNull();
-    });
-
-    it('diff exceeds finalSlippage → warns', () => {
-      // 100 vs 90 → diff 0.10; finalSlippage 5% → threshold 0.05; 0.10 > 0.05.
-      const r = resolveTransactionWarning({
-        ...baseInputs,
-        quote: makeQuote('100', { finalSlippage: 5 }),
-        simulationResult: makeSimulation({
-          incoming: [{ fungibleId: 'usdc', quantity: '90' }],
-        }),
-      });
-      expect(r.warning?.title).toBe('Output amount mismatch');
-    });
-
-    it('finalSlippage below epsilon → epsilon floor still applies', () => {
-      // 100 vs 99.2 → diff 0.008; finalSlippage 0.1% → threshold stays at 0.01.
-      // 0.008 < 0.01, no warning.
-      const r = resolveTransactionWarning({
-        ...baseInputs,
-        quote: makeQuote('100', { finalSlippage: 0.1 }),
-        simulationResult: makeSimulation({
-          incoming: [{ fungibleId: 'usdc', quantity: '99.2' }],
-        }),
-      });
-      expect(r.warning).toBeNull();
-    });
-
-    it('finalSlippage null → falls back to epsilon (existing behavior)', () => {
-      // 100 vs 98 → diff 0.02 > epsilon 0.01.
-      const r = resolveTransactionWarning({
-        ...baseInputs,
-        quote: makeQuote('100', { finalSlippage: null }),
-        simulationResult: makeSimulation({
-          incoming: [{ fungibleId: 'usdc', quantity: '98' }],
+          status: 'confirmed',
+          incoming: [{ fungibleId: 'usdc', quantity: '100.000000000000000000' }],
         }),
       });
       expect(r.warning?.title).toBe('Output amount mismatch');
@@ -365,7 +401,82 @@ describe('resolveTransactionWarning', () => {
   });
 
   describe('unverified detection (UnverifiedWarning trigger)', () => {
-    it('Gray severity → unverified, no danger, blocks auto-sign', () => {
+    const unsupportedChain = {
+      ...ethereum,
+      flags: { ...ethereum.flags, supportsSimulations: false },
+    } as NetworkInfo;
+
+    it('unsupported chain → "unsupported network", even before any simulation', () => {
+      const r = resolveTransactionWarning({
+        ...baseInputs,
+        inputNetwork: unsupportedChain,
+        simulationResult: null,
+      });
+      expect(r.unverified).toBe(true);
+      expect(r.unverifiedReason).toBe('unsupported-network');
+      expect(r.warning).toBeNull();
+      expect(r.blocksAutoSign).toBe(true);
+    });
+
+    it('unsupported chain wins over a severity warning from a simulation', () => {
+      const r = resolveTransactionWarning({
+        ...baseInputs,
+        inputNetwork: unsupportedChain,
+        simulationResult: makeSimulation({
+          warnings: [{ severity: 'Yellow', title: 'Risky', description: 'd', details: '' }],
+          incoming: [{ fungibleId: 'usdc', quantity: '100' }],
+        }),
+      });
+      expect(r.unverified).toBe(true);
+      expect(r.unverifiedReason).toBe('unsupported-network');
+      expect(r.warning?.title).toBe('Risky');
+    });
+
+    it('empty warnings with an inspectable action → no card, no block', () => {
+      const r = resolveTransactionWarning({
+        ...baseInputs,
+        simulationResult: makeSimulation({
+          status: 'confirmed',
+          incoming: [{ fungibleId: 'usdc', quantity: '100' }],
+        }),
+      });
+      expect(r.unverified).toBe(false);
+      expect(r.unverifiedReason).toBeNull();
+      expect(r.warning).toBeNull();
+      expect(r.blocksAutoSign).toBe(false);
+    });
+
+    it('no interpreted action and no warnings → "simulation incomplete"', () => {
+      const sim: SimulationResult = {
+        data: { action: null, warnings: [] },
+      } as unknown as InterpretResponse;
+      const r = resolveTransactionWarning({
+        ...baseInputs,
+        simulationResult: sim,
+      });
+      expect(r.unverified).toBe(true);
+      expect(r.unverifiedReason).toBe('simulation-incomplete');
+      expect(r.blocksAutoSign).toBe(true);
+      expect(r.warning).toBeNull();
+    });
+
+    it('no interpreted action but a severity warning → the severity card, not unverified', () => {
+      const sim: SimulationResult = {
+        data: {
+          action: null,
+          warnings: [{ severity: 'Yellow', title: 'Risky', description: 'd', details: '' }],
+        },
+      } as unknown as InterpretResponse;
+      const r = resolveTransactionWarning({
+        ...baseInputs,
+        simulationResult: sim,
+      });
+      expect(r.unverified).toBe(false);
+      expect(r.warning?.title).toBe('Risky');
+      expect(r.blocksAutoSign).toBe(true);
+    });
+
+    it('Gray severity → unverified "unsupported network", no danger, blocks auto-sign', () => {
       const sim = makeSimulation({
         warnings: [
           {
@@ -382,24 +493,13 @@ describe('resolveTransactionWarning', () => {
         simulationResult: sim,
       });
       expect(r.unverified).toBe(true);
+      expect(r.unverifiedReason).toBe('unsupported-network');
       expect(r.dangerTitle).toBeNull();
       expect(r.blocksAutoSign).toBe(true);
-      expect(r.warning).toBeNull(); // no TransactionWarning content
+      expect(r.warning).toBeNull();
     });
 
-    it('action is null → unverified', () => {
-      const sim: SimulationResult = {
-        data: { action: null, warnings: [] },
-      } as unknown as InterpretResponse;
-      const r = resolveTransactionWarning({
-        ...baseInputs,
-        simulationResult: sim,
-      });
-      expect(r.unverified).toBe(true);
-      expect(r.blocksAutoSign).toBe(true);
-    });
-
-    it('no incoming transfer matches outputFungibleId → unverified', () => {
+    it('no incoming transfer matches outputFungibleId → not unverified', () => {
       const sim = makeSimulation({
         incoming: [{ fungibleId: 'dai', quantity: '100' }],
       });
@@ -407,14 +507,11 @@ describe('resolveTransactionWarning', () => {
         ...baseInputs,
         simulationResult: sim,
       });
-      expect(r.unverified).toBe(true);
-      expect(r.warning).toBeNull(); // mismatch check skipped, no TransactionWarning
+      expect(r.unverified).toBe(false);
+      expect(r.warning).toBeNull();
     });
 
-    it('cross-chain with no incoming transfer for outputFungibleId → NOT unverified', () => {
-      // Output lands on the destination chain, so the source-chain simulation
-      // legitimately has no matching incoming transfer. We must not flag this
-      // as unverified or block auto-sign.
+    it('cross-chain with no incoming transfer for outputFungibleId → not unverified', () => {
       const sim = makeSimulation({
         status: 'confirmed',
         outgoingFungibleId: 'eth',
@@ -430,7 +527,7 @@ describe('resolveTransactionWarning', () => {
       expect(r.dangerTitle).toBeNull();
     });
 
-    it('cross-chain still unverified when simulation has no inspectable action', () => {
+    it('cross-chain still "simulation incomplete" when there is no inspectable action', () => {
       const sim: SimulationResult = {
         data: { action: null, warnings: [] },
       } as unknown as InterpretResponse;
@@ -440,10 +537,26 @@ describe('resolveTransactionWarning', () => {
         simulationResult: sim,
       });
       expect(r.unverified).toBe(true);
+      expect(r.unverifiedReason).toBe('simulation-incomplete');
       expect(r.blocksAutoSign).toBe(true);
     });
 
-    it('cross-chain still unverified when multiple incoming transfers match', () => {
+    it('multiple incoming transfers match → not unverified', () => {
+      const sim = makeSimulation({
+        incoming: [
+          { fungibleId: 'usdc', quantity: '50' },
+          { fungibleId: 'usdc', quantity: '60' },
+        ],
+      });
+      const r = resolveTransactionWarning({
+        ...baseInputs,
+        simulationResult: sim,
+      });
+      expect(r.unverified).toBe(false);
+      expect(r.warning).toBeNull();
+    });
+
+    it('cross-chain with multiple incoming transfers → not unverified', () => {
       const sim = makeSimulation({
         incoming: [
           { fungibleId: 'usdc', quantity: '50' },
@@ -455,24 +568,7 @@ describe('resolveTransactionWarning', () => {
         formState: { ...baseFormState, outputChain: 'arbitrum' },
         simulationResult: sim,
       });
-      expect(r.unverified).toBe(true);
-    });
-
-    it('multiple incoming transfers match → unverified, no mismatch comparison', () => {
-      const sim = makeSimulation({
-        incoming: [
-          { fungibleId: 'usdc', quantity: '50' },
-          { fungibleId: 'usdc', quantity: '60' },
-        ],
-      });
-      const r = resolveTransactionWarning({
-        ...baseInputs,
-        simulationResult: sim,
-      });
-      expect(r.unverified).toBe(true);
-      // Even though sum (110) is >1% off the quote (100), we don't fire mismatch
-      // because the multi-match case routes to UnverifiedWarning instead.
-      expect(r.warning).toBeNull();
+      expect(r.unverified).toBe(false);
     });
 
     it('Gray severity coexists with Yellow severity (parallel UI)', () => {
