@@ -275,6 +275,35 @@ async function openSend(page: Page, extensionPopupUrl: string, chain: string) {
   return row;
 }
 
+test('Tab through Custom preserves the selected slippage', async ({
+  context,
+  page,
+  extensionPopupUrl,
+}) => {
+  await setupRoutes({ context });
+  await openSwap(page, extensionPopupUrl, ETH_CHAIN);
+  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  await page.getByText('Slippage', { exact: true }).click();
+
+  const auto = page.getByRole('radio', { name: 'Auto' });
+  const custom = page.locator('input[name="customSlippage"]');
+  await expect(auto).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(custom).toBeFocused();
+  await expect(auto).toBeChecked();
+  await custom.press('Shift+Tab');
+  await page.keyboard.press('ArrowRight');
+  const preset = page.getByRole('radio', { name: '0.2%' });
+  await expect(preset).toBeChecked();
+  await page.keyboard.press('Tab');
+  await expect(custom).toBeFocused();
+  await expect(preset).toBeChecked();
+  await custom.fill('0.4');
+  await expect(preset).not.toBeChecked();
+  await page.getByRole('button', { name: 'Save For This Trade' }).click();
+  await expect(page.getByRole('button', { name: 'Slippage 0.4%' })).toBeVisible();
+});
+
 test('Swap on Ethereum keeps row, picker and custom form in sync', async ({
   context,
   page,
