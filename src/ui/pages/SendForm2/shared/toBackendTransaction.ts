@@ -11,6 +11,14 @@ const toHex = (value: number | string | null | undefined): string | null => {
 };
 
 /**
+ * `assignGasPrice` drops `type` and lets the fee fields imply it; the backend
+ * shape needs it spelled out
+ */
+function impliedType(tx: IncomingTransaction) {
+  return tx.maxFeePerGas != null || tx.maxPriorityFeePerGas != null ? '0x2' : '0x0';
+}
+
+/**
  * Adapt the local prep path's client `IncomingTransaction` to the backend
  * `TransactionEVM` field names (`gasLimit`→`gas`, `maxFeePerGas`→`maxFee`,
  * `maxPriorityFeePerGas`→`maxPriorityFee`), so the local path is
@@ -19,7 +27,7 @@ const toHex = (value: number | string | null | undefined): string | null => {
  */
 export function toBackendEvm(tx: IncomingTransaction): TransactionEVM {
   return {
-    type: tx.type != null ? valueToHex(tx.type) : '0x0',
+    type: tx.type != null ? valueToHex(tx.type) : impliedType(tx),
     from: tx.from ?? '',
     to: tx.to ?? '',
     nonce: tx.nonce != null ? valueToHex(tx.nonce) : '0x0',

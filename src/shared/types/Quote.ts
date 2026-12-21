@@ -85,11 +85,20 @@ export function toIncomingTransaction(
   if (gas) {
     partial.gasLimit = gas;
   }
+  // For legacy (0), access-list (1) and EIP-1559 (2) transactions the fee
+  // fields decide the type: ethers refuses max fees on type 0/1 and a gas
+  // price on type 2. Other types (blob, EIP-7702, zkSync EIP-712) keep theirs.
   if (maxFee != null || maxPriorityFee != null) {
     partial.maxPriorityFeePerGas = maxPriorityFee;
     partial.maxFeePerGas = maxFee;
+    if (partial.type === 0 || partial.type === 1) {
+      partial.type = 2;
+    }
   } else if (gasPrice != null) {
     partial.gasPrice = gasPrice;
+    if (partial.type === 2) {
+      partial.type = 0;
+    }
   }
   return {
     ...partial,
