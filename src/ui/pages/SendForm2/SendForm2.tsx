@@ -19,9 +19,7 @@ import { useNetworks } from 'src/modules/networks/useNetworks';
 import type { Networks } from 'src/modules/networks/Networks';
 import { createChain } from 'src/modules/networks/Chain';
 import { useGasPrices } from 'src/ui/shared/requests/useGasPrices';
-import { toMultichainTransaction } from 'src/shared/types/Quote';
 import type { MultichainTransaction } from 'src/shared/types/MultichainTransaction';
-import { applyConfiguration } from 'src/ui/pages/SendTransaction/TransactionConfiguration/applyConfiguration';
 import {
   getBaseFee,
   getConfigurationEffectiveGasPrice,
@@ -84,6 +82,7 @@ import { UIText } from 'src/ui/ui-kit/UIText';
 import { whiteBackgroundKind } from 'src/ui/components/Background/Background';
 import { fungiblePositionToAddressPosition } from 'src/ui/shared/requests/shared/fungiblePositionToAddressPosition';
 import { updateRecentAddresses } from './shared/updateRecentAddresses';
+import { toClientSendTransaction } from './shared/toClientSendTransaction';
 import type { SendFormState2 } from './types';
 import { useFormState } from './useFormState';
 import { useInputPosition } from './useInputPosition';
@@ -343,29 +342,16 @@ function SendFormComponent({
   const feeProvenance = getFeeProvenance(gasPrices ?? null, configuration.networkFee.speed);
   const networkFeeUsd = displayedNetworkFee?.amount?.usdValue ?? displayedFee.feeFiatValue ?? null;
 
-  // The client transaction we simulate and sign. `sendQuote.transactionSwap`
-  // holds the backend `TransactionEVM`; convert it once to the client shape and
-  // apply the selected network-fee override (preset or custom). EVM only —
-  // applyConfiguration is a no-op shape for solana, which passes through
-  // unchanged. The nonce is left to the sign mutation (it strips/overrides it
-  // against the freshest state at sign time).
-  const clientTransaction = useMemo<MultichainTransaction | null>(() => {
-    const backendTx = sendQuote?.transactionSwap;
-    if (!backendTx || (!backendTx.evm && !backendTx.solana)) return null;
-    const clientTx = toMultichainTransaction(backendTx);
-    if (!clientTx.evm) {
-      return clientTx;
-    }
-    // Only apply the network-fee configuration when the user has actually
-    // overridden a fee field. With everything default, the backend tx already
-    // carries the right gas, so applying would just re-derive it (and would
-    // pin gas to a possibly-stale `gasPrices` snapshot).
-    if (!hasNetworkFeeOverride) {
-      return { evm: clientTx.evm };
-    }
-    const configured = applyConfiguration(clientTx.evm, configuration, gasPrices ?? null);
-    return { evm: configured };
-  }, [sendQuote, hasNetworkFeeOverride, configuration, gasPrices]);
+  // The client transaction we simulate and sign (see toClientSendTransaction).
+  const clientTransaction = useMemo<MultichainTransaction | null>(
+    () =>
+      toClientSendTransaction(sendQuote?.transactionSwap, {
+        hasNetworkFeeOverride,
+        configuration,
+        gasPrices: gasPrices ?? null,
+      }),
+    [sendQuote, hasNetworkFeeOverride, configuration, gasPrices],
+  );
 
   const clientTransactionRef = useRef(clientTransaction);
   clientTransactionRef.current = clientTransaction;
