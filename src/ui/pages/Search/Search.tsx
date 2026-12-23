@@ -12,6 +12,7 @@ import { CircleSpinner } from 'src/ui/ui-kit/CircleSpinner';
 import { formatPriceValue } from 'src/shared/units/formatPriceValue';
 import { formatCurrencyValue } from 'src/shared/units/formatCurrencyValue';
 import { formatPercent } from 'src/shared/units/formatPercent';
+import { formatPerpChange } from 'src/modules/hyperliquid/formatPerpChange';
 import { useCurrency } from 'src/modules/currency/useCurrency';
 import { useDebouncedCallback } from 'src/ui/shared/useDebouncedCallback';
 import { PageTop } from 'src/ui/components/PageTop';
@@ -183,7 +184,6 @@ const PerpView = React.forwardRef<
       : relativeChange1d >= 0
         ? 'var(--positive-500)'
         : 'var(--negative-500)';
-  const changePrefix = relativeChange1d != null && relativeChange1d > 0 ? '+' : '';
 
   return (
     <SurfaceItemLink
@@ -241,8 +241,7 @@ const PerpView = React.forwardRef<
             </UIText>
             {relativeChange1d != null ? (
               <UIText kind="small/regular" color={changeColor}>
-                {changePrefix}
-                {formatPercent(relativeChange1d, 'en')}%
+                {formatPerpChange(relativeChange1d)}
               </UIText>
             ) : null}
           </HStack>
