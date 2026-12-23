@@ -290,6 +290,22 @@ function trackAppEvents({ account }: { account: Account }) {
   );
 
   emitter.on(
+    'hyperliquidTradePrompt',
+    gated(async (data) => {
+      const params = createParams({
+        request_name: 'hyperliquid_trade_prompt',
+        action: data.action,
+        source: data.source,
+        reason: data.reason ?? null,
+      });
+      sendToMetabase('hyperliquid_trade_prompt', params);
+      // The wallet address never goes to Mixpanel for this feature.
+      const mixpanelParams = omit(params, ['request_name', 'wallet_address']);
+      mixpanelTrack('Hyperliquid: Trade Prompt', mixpanelParams);
+    }),
+  );
+
+  emitter.on(
     'hyperliquidFundingPrompt',
     gated(async (data) => {
       const params = createParams({

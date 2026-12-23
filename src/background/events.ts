@@ -18,6 +18,7 @@ import type {
 import type { NetworkFeeLevelChangedParams } from 'src/shared/types/network-fee-events';
 import type { LabelAddressCopiedParams } from 'src/shared/types/label-events';
 import type { HyperliquidReferralPromptParams } from 'src/shared/types/hyperliquid-events';
+import type { HyperliquidTradePromptParams } from 'src/shared/types/hyperliquid-events';
 import type { HyperliquidFundingPromptParams } from 'src/shared/types/hyperliquid-events';
 import type { HyperliquidAccountCardParams } from 'src/shared/types/hyperliquid-events';
 import type { WindowType } from 'src/shared/types/UrlContext';
@@ -114,6 +115,7 @@ export type BackgroundEvents = {
   perpsButtonPressed: (data: PerpsButtonPressedParams) => void;
   perpsPositionAction: (data: PerpsPositionActionParams) => void;
   hyperliquidReferralPrompt: (data: HyperliquidReferralPromptParams) => void;
+  hyperliquidTradePrompt: (data: HyperliquidTradePromptParams) => void;
   hyperliquidFundingPrompt: (data: HyperliquidFundingPromptParams) => void;
   hyperliquidAccountCard: (data: HyperliquidAccountCardParams) => void;
   confidentialAnalyticsEvent: (data: ConfidentialAnalyticsEvent) => void;

@@ -4,11 +4,11 @@ import CloseIcon from 'jsx:src/ui/assets/close.svg';
 import HyperliquidLogo from 'jsx:src/ui/assets/hyperliquid-logo.svg';
 import { REFERRAL_QUERY_KEY, useReferral } from 'src/modules/hyperliquid/hooks/useReferral';
 import { getReferralOffer } from 'src/modules/hyperliquid/referral/referralOffer';
-import { fetchReferralPromptConfig } from 'src/modules/hyperliquid/referral/referralPromptConfig';
+import { fetchHyperliquidPromptConfig } from 'src/modules/hyperliquid/prompts/promptConfig';
 import {
   dismissReferralRow,
   isReferralRowDismissed,
-} from 'src/modules/hyperliquid/referral/referralPromptStorage';
+} from 'src/modules/hyperliquid/prompts/promptStorage';
 import { runSetReferrer } from 'src/modules/hyperliquid/useCases/runSetReferrer';
 import { getError } from 'src/shared/errors/getError';
 import type { HyperliquidReferralPromptParams } from 'src/shared/types/hyperliquid-events';
@@ -37,8 +37,8 @@ export function PerpsReferralRow({
 }) {
   const queryClient = useQueryClient();
   const { data: config } = useQuery({
-    queryKey: ['hyperliquid/referralPromptConfig'],
-    queryFn: fetchReferralPromptConfig,
+    queryKey: ['hyperliquid/promptConfig'],
+    queryFn: fetchHyperliquidPromptConfig,
     suspense: false,
     retry: 0,
     staleTime: 60_000,
@@ -53,12 +53,12 @@ export function PerpsReferralRow({
     queryFn: () => walletPort.request('uiGetCurrentWallet'),
     suspense: false,
   });
-  const isEnabled = config?.enabled === true && isDismissed === false;
+  const isEnabled = config?.enabled.referral === true && isDismissed === false;
   const { data: referral } = useReferral({ address }, { enabled: isEnabled });
 
   const offer = getReferralOffer({
     canSign: wallet != null && !isReadonlyAccount(wallet) && !isDeviceAccount(wallet),
-    referralCode: config?.code,
+    referralCode: config?.referralCode,
     referral,
     accountValue,
   });

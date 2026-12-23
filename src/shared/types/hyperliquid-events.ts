@@ -8,6 +8,15 @@ export interface HyperliquidReferralPromptParams {
   error_message?: string;
 }
 
+/** The card on app.hyperliquid.xyz that offers trading in Zerion */
+export interface HyperliquidTradePromptParams {
+  action: 'shown' | 'clicked' | 'dismissed' | 'not_shown';
+  /** `referral_added` is the same offer on the card that confirms the code */
+  source: 'trade_card' | 'referral_added';
+  /** Set for `not_shown`: why nothing was offered */
+  reason?: string;
+}
+
 export type HyperliquidFundingPromptAction = 'shown' | 'clicked_deposit' | 'dismissed';
 
 export interface HyperliquidFundingPromptParams {

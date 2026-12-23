@@ -1,104 +1,10 @@
 import { expect } from '@playwright/test';
-import type { BrowserContext, Page } from '@playwright/test';
+import { mockHyperliquid, openConnectedSite, OTHER_REFERRER } from 'e2e/fixtures/hyperliquid';
 import { captureApprovalWindow } from 'e2e/fixtures/pages/dapp/approval-window';
 import { createExtensionTest } from './test';
 
 const extensionTest = createExtensionTest();
 const { describe } = extensionTest;
-
-const SITE_URL = 'https://app.hyperliquid.xyz/trade/BTC';
-
-const PERPS_CONFIG = {
-  builderAddress: '0x00000000000000000000000000000000000000aa',
-  builderFee: 40,
-  builderFeePremium: 20,
-  referralCode: 'ZERIONAPP',
-  maxApproveBuilderFee: '0.1%',
-  maxApproveBuilderFeeInteger: 100,
-  withdrawalFeeUsd: 1,
-  minimumPositionSizeUsd: 10,
-  supportedCollateralTokens: [0],
-  supportedDexes: [],
-  tokenizedAssetDexes: [],
-};
-
-const OTHER_REFERRER = { referrer: '0x00000000000000000000000000000000000000bb', code: 'OTHER' };
-
-interface Account {
-  referredBy?: typeof OTHER_REFERRER | null;
-  promptEnabled?: boolean;
-}
-
-/** Answers for the site, Hyperliquid's API and the remote config, in pages and in the worker */
-async function mockHyperliquid(
-  context: BrowserContext,
-  { referredBy = null, promptEnabled = true }: Account = {},
-) {
-  const exchangeRequests: unknown[] = [];
-  await context.route('https://app.hyperliquid.xyz/**', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<!doctype html><body>Hyperliquid</body>' }),
-  );
-  await context.route('https://proxy.zerion.io/remote-config**', async (route) => {
-    const keys = new URL(route.request().url()).searchParams.getAll('key');
-    if (!keys.includes('hyperliquid_perps_config')) {
-      await route.continue();
-      return;
-    }
-    await route.fulfill({
-      json: {
-        hyperliquid_perps_config: PERPS_CONFIG,
-        extension_hyperliquid_referral_prompt_enabled: promptEnabled,
-      },
-    });
-  });
-  const marginSummary = {
-    accountValue: '250',
-    totalNtlPos: '0',
-    totalRawUsd: '0',
-    totalMarginUsed: '0',
-  };
-  const answers: Record<string, unknown> = {
-    referral: { referredBy, cumVlm: '0.0' },
-    perpDexs: [null],
-    userAbstraction: 'default',
-    spotClearinghouseState: { balances: [] },
-    clearinghouseState: {
-      marginSummary,
-      crossMarginSummary: marginSummary,
-      withdrawable: '250',
-      assetPositions: [],
-      time: 0,
-    },
-    userFees: { userCrossRate: '0.00045', userAddRate: '0.00015', activeReferralDiscount: '0' },
-    metaAndAssetCtxs: [
-      { universe: [{ name: 'BTC', szDecimals: 5, maxLeverage: 40 }] },
-      [{ markPx: '97412', prevDayPx: '95670', dayNtlVlm: '1940000000', funding: '0.0000125' }],
-    ],
-  };
-  await context.route('https://api.hyperliquid.xyz/info', async (route) => {
-    const { type } = route.request().postDataJSON() as { type: string };
-    await route.fulfill({ json: answers[type] ?? null });
-  });
-  await context.route('https://api.hyperliquid.xyz/exchange', async (route) => {
-    exchangeRequests.push(route.request().postDataJSON());
-    await route.fulfill({ json: { status: 'ok', response: { type: 'default' } } });
-  });
-  return { exchangeRequests };
-}
-
-async function openConnectedSite(context: BrowserContext, page: Page) {
-  await page.goto(SITE_URL);
-  const approval = await captureApprovalWindow(context, async () => {
-    await page.evaluate(() => {
-      const { ethereum } = globalThis as unknown as {
-        ethereum: { request: (request: { method: string }) => Promise<unknown> };
-      };
-      ethereum.request({ method: 'eth_requestAccounts' }).catch(() => null);
-    });
-  });
-  await approval.approveConnect();
-  return page.getByRole('region', { name: 'Zerion' });
-}
 
 describe('Hyperliquid referral code', () => {
   extensionTest('is added from the card on the site', async ({ context, page }) => {
@@ -150,7 +56,7 @@ describe('Hyperliquid referral code', () => {
   });
 
   extensionTest('is not offered while the switch is off', async ({ context, page }) => {
-    await mockHyperliquid(context, { promptEnabled: false });
+    await mockHyperliquid(context, { promptsEnabled: {} });
     const card = await openConnectedSite(context, page);
     await page.waitForTimeout(5000);
     await expect(card).toHaveCount(0);
