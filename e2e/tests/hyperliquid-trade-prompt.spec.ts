@@ -49,6 +49,25 @@ describe('Trading in Zerion', () => {
     },
   );
 
+  extensionTest(
+    'leaves the amounts out with Hide Balances on',
+    async ({ context, page, extensionPopupUrl }) => {
+      await mockHyperliquid(context, {
+        referredBy: OTHER_REFERRER,
+        positions: [BTC_LONG],
+        promptsEnabled,
+      });
+      await page.goto(`${extensionPopupUrl}#/overview`);
+      await expect(page.getByTestId('hyperliquid-account-card')).toBeVisible({ timeout: 30_000 });
+      await page.keyboard.press('Shift+H');
+
+      const card = await openConnectedSite(context, page);
+      await expect(card.getByText('Long · 5x')).toBeVisible({ timeout: 30_000 });
+      await expect(card.getByText('+6.72%', { exact: true })).toBeVisible();
+      await expect(card.getByText('$')).toHaveCount(0);
+    },
+  );
+
   extensionTest('follows the referral code on the same card', async ({ context, page }) => {
     await mockHyperliquid(context, { promptsEnabled });
     const card = await openConnectedSite(context, page);

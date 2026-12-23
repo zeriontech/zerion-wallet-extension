@@ -7,8 +7,8 @@ export interface HyperliquidSiteCardPosition {
   iconUrl: string;
   side: 'long' | 'short';
   leverage: number;
-  /** Amounts arrive formatted: the content script only places them */
-  margin: string;
+  /** Amounts arrive formatted: the content script only places them. `null` with Hide Balances on */
+  margin: string | null;
   pnl: string;
   isPositivePnl: boolean;
 }

@@ -218,6 +218,11 @@ const TESTS = [
   ],
   [
     'hyperliquid-trade-prompt.spec.ts',
+    'Trading in Zerion › leaves the amounts out with Hide Balances on',
+    13.0,
+  ],
+  [
+    'hyperliquid-trade-prompt.spec.ts',
     'Trading in Zerion › follows the referral code on the same card',
     13.0,
   ],

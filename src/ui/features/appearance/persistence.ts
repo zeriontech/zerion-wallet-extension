@@ -1,11 +1,14 @@
+import { mirrorHideBalances } from 'src/shared/hideBalancesMirror';
 import { preferenceStore } from './preference-store';
 import type { State } from './preference-store';
 
 const key = 'color-scheme-2022-12-26';
 
 export function persist() {
+  mirrorHideBalances(preferenceStore.getState().hideBalances);
   return preferenceStore.on('change', (state) => {
     localStorage.setItem(key, JSON.stringify(state));
+    mirrorHideBalances(state.hideBalances);
   });
 }
 

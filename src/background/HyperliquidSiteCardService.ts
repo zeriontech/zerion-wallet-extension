@@ -28,6 +28,7 @@ import type { L1ActionClaim } from 'src/modules/hyperliquid/security/verifyL1Act
 import { getError } from 'src/shared/errors/getError';
 import { UserRejectedTxSignature } from 'src/shared/errors/errors';
 import { getSidepanelUrl } from 'src/shared/getPopupUrl';
+import { shouldHideBalances } from 'src/shared/hideBalancesMirror';
 import { isEthereumAddress } from 'src/shared/isEthereumAddress';
 import { isSidepanelSupported } from 'src/shared/sidepanel/sidepanel-support';
 import {
@@ -55,12 +56,17 @@ interface Options {
   notificationWindow: NotificationWindow;
 }
 
-function toCardPosition(position: PerpPosition): HyperliquidSiteCardPosition {
+/** With Hide Balances on, the card keeps the percentage and leaves out the amounts, as the UI does */
+function toCardPosition(
+  position: PerpPosition,
+  { hideBalances }: { hideBalances: boolean },
+): HyperliquidSiteCardPosition {
   const pnl = Number(position.unrealizedPnl);
   const isPositivePnl = pnl >= 0;
   const roe = formatPercent(Math.abs(Number(position.returnOnEquity)) * 100, 'en', {
     maximumFractionDigits: 2,
   });
+  const signedRoe = `${isPositivePnl ? '+' : '-'}${roe}%`;
   return {
     coin: position.coin,
     name: getPerpDisplayName(position.coin),
@@ -69,8 +75,10 @@ function toCardPosition(position: PerpPosition): HyperliquidSiteCardPosition {
     leverage: position.leverage.value,
     // Hyperliquid accounts are in dollars. The display currency lives in the
     // UI's localStorage, which the background can't read.
-    margin: formatCurrencyValue(position.marginUsed, 'en', 'usd'),
-    pnl: `${isPositivePnl ? '+' : '-'}${roe}% (${formatCurrencyValue(Math.abs(pnl), 'en', 'usd')})`,
+    margin: hideBalances ? null : formatCurrencyValue(position.marginUsed, 'en', 'usd'),
+    pnl: hideBalances
+      ? signedRoe
+      : `${signedRoe} (${formatCurrencyValue(Math.abs(pnl), 'en', 'usd')})`,
     isPositivePnl,
   };
 }
@@ -209,12 +217,16 @@ class HyperliquidSiteCardService {
     if (notificationWindow.hasPendingRequests()) return;
     if ((await this.getConnectedAddress()) !== address) return;
 
+    const hideBalances = await shouldHideBalances();
     await this.showCard(
       tabId,
       address,
       prompt.kind === 'referral'
         ? { state: 'referral', error: null }
-        : { state: 'trade', position: prompt.position ? toCardPosition(prompt.position) : null },
+        : {
+            state: 'trade',
+            position: prompt.position ? toCardPosition(prompt.position, { hideBalances }) : null,
+          },
     );
     await markPromptShownThisSession();
     await updatePromptHistory(kind, (history) => recordPromptShown(history, address, Date.now()));

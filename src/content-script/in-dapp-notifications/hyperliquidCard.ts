@@ -39,7 +39,7 @@ function positionRow(position: HyperliquidSiteCardPosition) {
       r('div', { class: `${styles.positionSide} ${sideClass}` }, `${sideLabel} · ${position.leverage}x`),
     ),
     r('div', { class: styles.positionValue },
-      r('div', { class: styles.positionMargin }, position.margin),
+      position.margin ? r('div', { class: styles.positionMargin }, position.margin) : null,
       r('div', { class: `${styles.positionPnl} ${pnlClass}` }, position.pnl),
     ),
   );
