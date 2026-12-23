@@ -1,5 +1,15 @@
-import type { Quote2 } from './Quote';
-import { filterQuotesByIntentCapability, isExecutableQuote, isIntentQuote } from './Quote';
+import {
+  NODE_FEES,
+  OFFLINE_SIGNER_ADDRESS,
+  signOffline,
+} from 'src/modules/ethereum/transactions/signOffline.fixtures';
+import type { Quote2, TransactionEVM } from './Quote';
+import {
+  filterQuotesByIntentCapability,
+  isExecutableQuote,
+  isIntentQuote,
+  toIncomingTransaction,
+} from './Quote';
 import {
   INTENT_EVM,
   INTENT_SOLANA,
@@ -103,5 +113,96 @@ describe('filterQuotesByIntentCapability', () => {
   test('passes null through', () => {
     expect(filterQuotesByIntentCapability(null, false)).toBeNull();
     expect(filterQuotesByIntentCapability(null, true)).toBeNull();
+  });
+});
+
+describe('toIncomingTransaction gives the signer a transaction it accepts', () => {
+  // Backend fee shapes: 100 is a gas price, 200/10 are max fee/tip
+  const FEES = {
+    none: { gasPrice: null, maxFee: null, maxPriorityFee: null },
+    classic: { gasPrice: '0x64', maxFee: null, maxPriorityFee: null },
+    eip1559: { gasPrice: null, maxFee: '0xc8', maxPriorityFee: '0xa' },
+    maxFeeOnly: { gasPrice: null, maxFee: '0xc8', maxPriorityFee: null },
+    tipOnly: { gasPrice: null, maxFee: null, maxPriorityFee: '0xa' },
+    classicAnd1559: { gasPrice: '0x64', maxFee: '0xc8', maxPriorityFee: '0xa' },
+  } as const;
+
+  const node = NODE_FEES.eip1559;
+
+  // Expected values written out from ethers' populateTransaction rules, not computed.
+  // A fee the transaction does not carry is filled in by the node (NODE_FEES).
+  // [type, fees, signed type, gasPrice, maxFeePerGas, maxPriorityFeePerGas]
+  const TABLE: Array<
+    [string, keyof typeof FEES, number, bigint | null, bigint | null, bigint | null]
+  > = [
+    ['0x0', 'none', 0, node.gasPrice, null, null],
+    ['0x0', 'classic', 0, 100n, null, null],
+    ['0x0', 'eip1559', 2, null, 200n, 10n],
+    ['0x0', 'maxFeeOnly', 2, null, 200n, node.maxPriorityFeePerGas],
+    ['0x0', 'tipOnly', 2, null, node.maxFeePerGas, 10n],
+    ['0x0', 'classicAnd1559', 2, null, 200n, 10n],
+    ['0x1', 'none', 1, node.gasPrice, null, null],
+    ['0x1', 'classic', 1, 100n, null, null],
+    ['0x1', 'eip1559', 2, null, 200n, 10n],
+    ['0x1', 'maxFeeOnly', 2, null, 200n, node.maxPriorityFeePerGas],
+    ['0x1', 'tipOnly', 2, null, node.maxFeePerGas, 10n],
+    ['0x1', 'classicAnd1559', 2, null, 200n, 10n],
+    ['0x2', 'none', 2, null, node.maxFeePerGas, node.maxPriorityFeePerGas],
+    ['0x2', 'classic', 0, 100n, null, null],
+    ['0x2', 'eip1559', 2, null, 200n, 10n],
+    ['0x2', 'maxFeeOnly', 2, null, 200n, node.maxPriorityFeePerGas],
+    ['0x2', 'tipOnly', 2, null, node.maxFeePerGas, 10n],
+    ['0x2', 'classicAnd1559', 2, null, 200n, 10n],
+  ];
+
+  function backendTx(type: string, fees: keyof typeof FEES): TransactionEVM {
+    return {
+      type,
+      from: OFFLINE_SIGNER_ADDRESS,
+      to: '0x3a37ea103a62ef390580241268cd8cc00a3e15e5',
+      nonce: '0x7',
+      chainId: '0x1079', // Tempo, 4217
+      gas: '0x5208',
+      value: '0x0',
+      data: '0x',
+      customData: null,
+      ...FEES[fees],
+    };
+  }
+
+  test('the table covers all 18 type and fee combinations exactly once', () => {
+    const keys = new Set(TABLE.map((row) => row.slice(0, 2).join('/')));
+    expect(TABLE).toHaveLength(18);
+    expect(keys.size).toBe(18);
+  });
+
+  test.each(TABLE)(
+    'type=%s fees=%s → signed as type %s',
+    async (type, fees, signedType, gasPrice, maxFeePerGas, maxPriorityFeePerGas) => {
+      const signed = await signOffline(toIncomingTransaction(backendTx(type, fees)));
+      expect(signed.type).toBe(signedType);
+      expect(signed.type === 2 ? null : signed.gasPrice).toBe(gasPrice);
+      expect(signed.type === 2 ? signed.maxFeePerGas : null).toBe(maxFeePerGas);
+      expect(signed.type === 2 ? signed.maxPriorityFeePerGas : null).toBe(maxPriorityFeePerGas);
+    },
+  );
+
+  test.each([
+    ['0x3', 3],
+    ['0x4', 4],
+    ['0x71', 113], // zkSync EIP-712
+  ])('leaves a type %s transaction and its fees as they are', (type, parsedType) => {
+    for (const fees of Object.keys(FEES) as Array<keyof typeof FEES>) {
+      const tx = toIncomingTransaction(backendTx(type, fees));
+      const { gasPrice, maxFee, maxPriorityFee } = FEES[fees];
+      expect(tx.type).toBe(parsedType);
+      if (maxFee != null || maxPriorityFee != null) {
+        expect(tx.maxFeePerGas).toBe(maxFee);
+        expect(tx.maxPriorityFeePerGas).toBe(maxPriorityFee);
+        expect(tx.gasPrice).toBeUndefined();
+      } else {
+        expect(tx.gasPrice ?? null).toBe(gasPrice);
+      }
+    }
   });
 });
