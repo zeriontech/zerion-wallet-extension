@@ -273,19 +273,20 @@ function trackAppEvents({ account }: { account: Account }) {
   );
 
   emitter.on(
-    'hyperliquidReferralPrompt',
+    'hyperliquidPrompt',
     gated(async (data) => {
       const params = createParams({
-        request_name: 'hyperliquid_referral_prompt',
+        request_name: 'hyperliquid_prompt',
+        prompt: data.prompt,
+        surface: data.surface,
         action: data.action,
         reason: data.reason ?? null,
         error_message: data.error_message ? redactAddresses(data.error_message) : null,
-        code_source: data.code_source ?? null,
       });
-      sendToMetabase('hyperliquid_referral_prompt', params);
+      sendToMetabase('hyperliquid_prompt', params);
       // The wallet address never goes to Mixpanel for this feature.
       const mixpanelParams = omit(params, ['request_name', 'wallet_address']);
-      mixpanelTrack('Hyperliquid: Referral Prompt', mixpanelParams);
+      mixpanelTrack('Hyperliquid: Prompt', mixpanelParams);
     }),
   );
 

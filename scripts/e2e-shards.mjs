@@ -160,19 +160,29 @@ const TESTS = [
     4.0,
   ],
   [
-    'hyperliquid-referral.spec.ts',
-    'Hyperliquid referral prompt › offers the runtime code with disclosure and applies it',
-    5.5,
+    'hyperliquid-prompts.spec.ts',
+    'Hyperliquid prompts › adds the referral code from the card on the site',
+    12.0,
   ],
   [
-    'hyperliquid-referral.spec.ts',
-    'Hyperliquid referral prompt › does not offer the prompt to an account with a referrer',
-    4.0,
+    'hyperliquid-prompts.spec.ts',
+    'Hyperliquid prompts › offers a wallet with a referrer its open position once per session',
+    14.0,
   ],
   [
-    'hyperliquid-referral.spec.ts',
-    'Hyperliquid referral prompt › does not offer the prompt to an unfunded account',
-    4.0,
+    'hyperliquid-prompts.spec.ts',
+    'Hyperliquid prompts › shows no card while the remote switches are off',
+    11.0,
+  ],
+  [
+    'hyperliquid-prompts.spec.ts',
+    'Hyperliquid prompts › adds the referral code from the Perps tab, without the explainer',
+    6.0,
+  ],
+  [
+    'hyperliquid-prompts.spec.ts',
+    'Hyperliquid prompts › names the discount on the first order only',
+    8.0,
   ],
 
   // Dapp suite. These run against the hosted zerion-test-dapp deployment by

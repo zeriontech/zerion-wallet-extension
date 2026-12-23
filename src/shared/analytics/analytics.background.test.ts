@@ -440,7 +440,7 @@ describe('hyperliquid signed-message analytics', () => {
   });
 });
 
-describe('hyperliquid referral prompt analytics', () => {
+describe('hyperliquid prompt analytics', () => {
   beforeEach(() => {
     vi.mocked(mixpanelTrack).mockClear();
     preferences.state = { analyticsEnabled: true };
@@ -454,17 +454,19 @@ describe('hyperliquid referral prompt analytics', () => {
   });
 
   test('keeps wallet addresses out of the Mixpanel event', async () => {
-    emitter.emit('hyperliquidReferralPrompt', {
+    emitter.emit('hyperliquidPrompt', {
+      prompt: 'referral',
+      surface: 'site_card',
       action: 'failed',
       error_message: 'exchange rejected 0x1234567890123456789012345678901234567890',
-      code_source: 'remote_config',
     });
     await flushTransaction();
 
     const params = lastMixpanelParams();
     expect(params).toMatchObject({
+      prompt: 'referral',
+      surface: 'site_card',
       action: 'failed',
-      code_source: 'remote_config',
       error_message: 'exchange rejected 0x…',
     });
     expect(params).not.toHaveProperty('wallet_address');
@@ -472,15 +474,17 @@ describe('hyperliquid referral prompt analytics', () => {
   });
 
   test('reports not_shown reasons for the denominator', async () => {
-    emitter.emit('hyperliquidReferralPrompt', {
+    emitter.emit('hyperliquidPrompt', {
+      prompt: 'trade',
+      surface: 'site_card',
       action: 'not_shown',
-      reason: 'already_referred',
-      code_source: 'remote_config',
+      reason: 'prompted_recently',
     });
     await flushTransaction();
     expect(lastMixpanelParams()).toMatchObject({
+      prompt: 'trade',
       action: 'not_shown',
-      reason: 'already_referred',
+      reason: 'prompted_recently',
     });
   });
 });

@@ -5,6 +5,7 @@ import { initialize as initializeRemoteConfig } from 'src/modules/remote-config'
 import { referralProgramService } from 'src/modules/referral-program/ReferralProgramService.background';
 import { initialize as initializeLiteweightChainSupport } from './requests/liteweight-chain-support';
 import { InDappNotificationService } from './in-dapp-notifications';
+import { hyperliquidSiteCardService } from './HyperliquidSiteCardService';
 import { Account, AccountPublicRPC } from './account/Account';
 import { transactionService } from './transactions/TransactionService';
 import { globalPreferences } from './Wallet/GlobalPreferences';
@@ -54,6 +55,10 @@ export async function initialize() {
     getWallet: () => account.getCurrentWallet(),
   });
   inDappNotificationService.initialize();
+  hyperliquidSiteCardService.initialize({
+    getWallet: () => account.getCurrentWallet(),
+    notificationWindow,
+  });
 
   Object.assign(globalThis, {
     account,

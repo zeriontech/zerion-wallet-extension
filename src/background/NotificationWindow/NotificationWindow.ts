@@ -307,6 +307,11 @@ export class NotificationWindow extends PersistentStore<PendingState> {
     }
   }
 
+  /** Whether a request is waiting for the user, in a window or in the sidepanel */
+  hasPendingRequests() {
+    return Object.keys(this.getState()).length > 0;
+  }
+
   private hasPendingSidepanelRequests() {
     const state = this.getState();
     return Object.values(state).some((v) => v.id.startsWith('sidepanel:'));

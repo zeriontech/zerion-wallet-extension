@@ -4,6 +4,10 @@ import { isObj } from 'src/shared/isObj';
 import { rejectAfterDelay } from 'src/shared/rejectAfterDelay';
 import * as styles from './styles.module.css';
 import { createNode as r } from './createNode';
+import { removeNotification } from './removeNotification';
+import { showHyperliquidCard } from './hyperliquidSite';
+
+type TransientNotification = Exclude<InDappNotification, { notificationEvent: 'hyperliquidCard' }>;
 
 function preloadImage(url: string): Promise<void> {
   return Promise.race<void>([
@@ -70,7 +74,7 @@ const notifications = {
   },
 };
 
-async function createNotification(notification: InDappNotification) {
+async function createNotification(notification: TransientNotification) {
   if (notification.notificationEvent === 'chainChanged') {
     return await notifications.chainChanged(notification.networkName, notification.networkIcon);
   } else {
@@ -79,17 +83,12 @@ async function createNotification(notification: InDappNotification) {
 }
 
 function clearNotifications() {
-  document.querySelectorAll(`.${styles.notification}`).forEach((el) => el.remove());
+  document
+    .querySelectorAll(`.${styles.notification}:not(.${styles.card})`)
+    .forEach((el) => el.remove());
 }
 
-function removeNotification(el: HTMLElement) {
-  el.classList.add(styles.fadeOut);
-  setTimeout(() => {
-    el.remove();
-  }, 300);
-}
-
-async function showNotification(notification: InDappNotification) {
+async function showNotification(notification: TransientNotification) {
   clearNotifications();
   const el = await createNotification(notification);
   document.body.appendChild(el);
@@ -116,7 +115,11 @@ export function initializeInDappNotifications() {
     // Check if the message is from the background script (extension process).
     // Messages from background scripts will not have the `sender.tab` property.
     if (!sender.tab && isDappNotification(message)) {
-      showNotification(message);
+      if (message.notificationEvent === 'hyperliquidCard') {
+        showHyperliquidCard(message.address, message.card);
+      } else {
+        showNotification(message);
+      }
     }
   });
 }
