@@ -42,8 +42,12 @@ import { removeSignature } from 'src/modules/ethereum/transactions/removeSignatu
 import { normalizeAddress } from 'src/shared/normalizeAddress';
 import { isOfficialHyperliquidOrigin } from 'src/modules/hyperliquid/security/hyperliquidTypedData';
 import type { HyperliquidSignatureSummary } from 'src/modules/hyperliquid/security/hyperliquidTypedData';
-import { perpClearinghouseState } from 'src/modules/hyperliquid/api/requests/perp-clearinghouse-state.client';
+import { fetchHyperliquidAccountState } from 'src/modules/hyperliquid/fetchHyperliquidAccountState';
 import { getFundingEligibility } from 'src/modules/hyperliquid/funding/fundingEligibility';
+import {
+  readFundingPromptedAt,
+  saveFundingPromptedAt,
+} from 'src/modules/hyperliquid/funding/fundingPromptStorage';
 import type { PartiallyRequired } from 'src/shared/type-utils/PartiallyRequired';
 import type { AddEthereumChainParameter } from 'src/modules/ethereum/types/AddEthereumChainParameter';
 import { chainConfigStore } from 'src/modules/ethereum/chains/ChainConfigStore';
@@ -1007,7 +1011,7 @@ export class Wallet {
 
   /**
    * Called after an ApproveAgent signature on app.hyperliquid.xyz. Opens the
-   * funding sheet only when the account has nothing withdrawable and the
+   * funding sheet only when the wallet has no funds on Hyperliquid and the
    * prompt has not been shown to this address in the last week.
    */
   async maybeOfferHyperliquidFunding({
@@ -1020,26 +1024,16 @@ export class Wallet {
     this.verifyInternalOrigin(context);
     if (!isOfficialHyperliquidOrigin(origin)) return;
     const address = this.ensureCurrentAddress();
-    const preferences = await globalPreferences.getPreferences();
-    const state = await perpClearinghouseState({ address });
-    const rawWithdrawable = state?.withdrawable;
-    const withdrawable =
-      rawWithdrawable == null || rawWithdrawable === '' ? null : Number(rawWithdrawable);
-    const normalizedAddress = normalizeAddress(address);
+    const account = await fetchHyperliquidAccountState(address);
     const eligibility = getFundingEligibility({
       origin,
       signatureType,
-      withdrawable: withdrawable != null && Number.isFinite(withdrawable) ? withdrawable : null,
-      lastPromptedAt: preferences.hyperliquidFundingPromptedAt?.[normalizedAddress] ?? null,
+      hasFunds: account ? account.accountValue > 0 || account.hasSpotBalance : null,
+      lastPromptedAt: await readFundingPromptedAt(address),
       now: Date.now(),
     });
     if (!eligibility.eligible) return;
-    await globalPreferences.setPreferences({
-      hyperliquidFundingPromptedAt: {
-        ...(preferences.hyperliquidFundingPromptedAt ?? {}),
-        [normalizedAddress]: Date.now(),
-      },
-    });
+    await saveFundingPromptedAt(address, Date.now());
     // Let the signing window close before opening the sheet.
     setTimeout(() => {
       this.notificationWindow

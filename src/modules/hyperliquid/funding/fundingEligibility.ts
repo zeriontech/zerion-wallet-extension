@@ -17,8 +17,8 @@ export type FundingEligibility =
 export interface FundingEligibilityInput {
   origin: string | null | undefined;
   signatureType: HyperliquidSignatureSummary['kind'] | null | undefined;
-  /** `null` means the clearinghouse state could not be read. */
-  withdrawable: number | null | undefined;
+  /** Anywhere on Hyperliquid: perps, spot or a unified account. `null` means unknown. */
+  hasFunds: boolean | null;
   lastPromptedAt: number | null | undefined;
   now: number;
 }
@@ -35,13 +35,13 @@ export function isFundingPromptCoolingDown(
 
 /**
  * The funding sheet is offered only right after an ApproveAgent ("enable
- * trading") signature on the official Hyperliquid origin, when the account has
- * nothing withdrawable yet.
+ * trading") signature on the official Hyperliquid origin, when the wallet has
+ * nothing on Hyperliquid yet.
  */
 export function getFundingEligibility({
   origin,
   signatureType,
-  withdrawable,
+  hasFunds,
   lastPromptedAt,
   now,
 }: FundingEligibilityInput): FundingEligibility {
@@ -51,10 +51,10 @@ export function getFundingEligibility({
   if (signatureType !== 'approveAgent') {
     return { eligible: false, reason: 'not_approve_agent' };
   }
-  if (withdrawable == null || !Number.isFinite(withdrawable)) {
+  if (hasFunds == null) {
     return { eligible: false, reason: 'account_unavailable' };
   }
-  if (withdrawable > 0) {
+  if (hasFunds) {
     return { eligible: false, reason: 'has_balance' };
   }
   if (isFundingPromptCoolingDown(lastPromptedAt, now)) {

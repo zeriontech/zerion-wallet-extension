@@ -6,7 +6,7 @@ function input(overrides: Record<string, unknown> = {}) {
   return {
     origin: 'https://app.hyperliquid.xyz',
     signatureType: 'approveAgent' as const,
-    withdrawable: 0,
+    hasFunds: false as boolean | null,
     lastPromptedAt: null as number | null,
     now: NOW,
     ...overrides,
@@ -14,7 +14,7 @@ function input(overrides: Record<string, unknown> = {}) {
 }
 
 describe('funding eligibility', () => {
-  test('offers funding after Enable trading on the official origin with $0 withdrawable', () => {
+  test('offers funding after Enable trading on the official origin to a wallet without funds', () => {
     expect(getFundingEligibility(input())).toEqual({ eligible: true });
   });
 
@@ -32,20 +32,15 @@ describe('funding eligibility', () => {
     });
   });
 
-  test('requires a readable zero balance', () => {
-    expect(getFundingEligibility(input({ withdrawable: null }))).toEqual({
+  test('requires a wallet that is known to be empty', () => {
+    expect(getFundingEligibility(input({ hasFunds: null }))).toEqual({
       eligible: false,
       reason: 'account_unavailable',
     });
-    expect(getFundingEligibility(input({ withdrawable: Number.NaN }))).toEqual({
-      eligible: false,
-      reason: 'account_unavailable',
-    });
-    expect(getFundingEligibility(input({ withdrawable: 0.01 }))).toEqual({
+    expect(getFundingEligibility(input({ hasFunds: true }))).toEqual({
       eligible: false,
       reason: 'has_balance',
     });
-    expect(getFundingEligibility(input({ withdrawable: -1 }))).toEqual({ eligible: true });
   });
 
   test('prompts at most once per week per address', () => {

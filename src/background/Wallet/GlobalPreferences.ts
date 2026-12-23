@@ -48,11 +48,6 @@ export interface State {
    * Hyperliquid frontend. On by default; the user can turn it off in Settings.
    */
   hyperliquidFeeProtection?: boolean;
-  /**
-   * Last time the "fund Hyperliquid from any chain" sheet was offered, keyed
-   * by normalized address.
-   */
-  hyperliquidFundingPromptedAt?: Record<string, number>;
 }
 
 export function getWalletNameFlagsChange(state: State, prevState: State) {
@@ -93,7 +88,6 @@ export class GlobalPreferences extends PersistentStore<State> {
     hiddenFungibleIds: [],
     hasSeenHideTokenHint: false,
     hyperliquidFeeProtection: true,
-    hyperliquidFundingPromptedAt: {},
   };
 
   private async fetchDefaultWalletNameFlags() {
