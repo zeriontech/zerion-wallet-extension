@@ -24,33 +24,15 @@ const PERPS_CONFIG = {
 
 const OTHER_REFERRER = { referrer: '0x00000000000000000000000000000000000000bb', code: 'OTHER' };
 
-const BTC_LONG = {
-  type: 'oneWay',
-  position: {
-    coin: 'BTC',
-    szi: '0.1412',
-    entryPx: '96120',
-    positionValue: '13754.57',
-    leverage: { type: 'cross', value: 5 },
-    marginUsed: '2896.86',
-    unrealizedPnl: '182.43',
-    returnOnEquity: '0.0672',
-    liquidationPx: '77869',
-    maxLeverage: 40,
-    cumFunding: { allTime: '0', sinceChange: '0', sinceOpen: '0' },
-  },
-};
-
 interface Account {
   referredBy?: typeof OTHER_REFERRER | null;
-  positions?: (typeof BTC_LONG)[];
-  promptsEnabled?: boolean;
+  promptEnabled?: boolean;
 }
 
 /** Answers for the site, Hyperliquid's API and the remote config, in pages and in the worker */
 async function mockHyperliquid(
   context: BrowserContext,
-  { referredBy = null, positions = [], promptsEnabled = true }: Account = {},
+  { referredBy = null, promptEnabled = true }: Account = {},
 ) {
   const exchangeRequests: unknown[] = [];
   await context.route('https://app.hyperliquid.xyz/**', (route) =>
@@ -65,8 +47,7 @@ async function mockHyperliquid(
     await route.fulfill({
       json: {
         hyperliquid_perps_config: PERPS_CONFIG,
-        extension_hyperliquid_referral_prompt_enabled: promptsEnabled,
-        extension_hyperliquid_trade_prompt_enabled: promptsEnabled,
+        extension_hyperliquid_referral_prompt_enabled: promptEnabled,
       },
     });
   });
@@ -77,7 +58,7 @@ async function mockHyperliquid(
     totalMarginUsed: '0',
   };
   const answers: Record<string, unknown> = {
-    referral: { referredBy, cumVlm: '1000.0' },
+    referral: { referredBy, cumVlm: '0.0' },
     perpDexs: [null],
     userAbstraction: 'default',
     spotClearinghouseState: { balances: [] },
@@ -85,7 +66,7 @@ async function mockHyperliquid(
       marginSummary,
       crossMarginSummary: marginSummary,
       withdrawable: '250',
-      assetPositions: positions,
+      assetPositions: [],
       time: 0,
     },
     userFees: { userCrossRate: '0.00045', userAddRate: '0.00015', activeReferralDiscount: '0' },
@@ -119,8 +100,8 @@ async function openConnectedSite(context: BrowserContext, page: Page) {
   return page.getByRole('region', { name: 'Zerion' });
 }
 
-describe('Hyperliquid prompts', () => {
-  extensionTest('adds the referral code from the card on the site', async ({ context, page }) => {
+describe('Hyperliquid referral code', () => {
+  extensionTest('is added from the card on the site', async ({ context, page }) => {
     const { exchangeRequests } = await mockHyperliquid(context);
     const card = await openConnectedSite(context, page);
     await expect(card.getByText('Pay 4% less on Hyperliquid fees')).toBeVisible({
@@ -146,49 +127,49 @@ describe('Hyperliquid prompts', () => {
     expect(exchangeRequests[0]).toMatchObject({
       action: { type: 'setReferrer', code: 'ZERIONAPP' },
     });
+
+    await card.getByRole('button', { name: 'Done' }).click();
+    await expect(card).toHaveCount(0);
   });
 
-  extensionTest(
-    'offers a wallet with a referrer its open position once per session',
-    async ({ context, page }) => {
-      await mockHyperliquid(context, { referredBy: OTHER_REFERRER, positions: [BTC_LONG] });
-      const card = await openConnectedSite(context, page);
-      await expect(card.getByText('Trade in Zerion')).toBeVisible({ timeout: 30_000 });
-      await expect(card.getByText('Long · 5x')).toBeVisible();
-      await expect(card.getByText('+6.72% ($182.43)')).toBeVisible();
+  extensionTest('is offered on the site once per session', async ({ context, page }) => {
+    await mockHyperliquid(context);
+    const card = await openConnectedSite(context, page);
+    await card.getByRole('button', { name: 'Not now' }).click({ timeout: 30_000 });
+    await expect(card).toHaveCount(0);
+    await page.reload();
+    await page.waitForTimeout(5000);
+    await expect(card).toHaveCount(0);
+  });
 
-      await card.getByRole('button', { name: 'Not now' }).click();
-      await expect(card).toHaveCount(0);
-      await page.reload();
-      await page.waitForTimeout(5000);
-      await expect(card).toHaveCount(0);
-    },
-  );
-
-  extensionTest('shows no card while the remote switches are off', async ({ context, page }) => {
-    await mockHyperliquid(context, { promptsEnabled: false });
+  extensionTest('is not offered to a wallet with a referrer', async ({ context, page }) => {
+    await mockHyperliquid(context, { referredBy: OTHER_REFERRER });
     const card = await openConnectedSite(context, page);
     await page.waitForTimeout(5000);
     await expect(card).toHaveCount(0);
   });
 
-  extensionTest(
-    'adds the referral code from the Perps tab, without the explainer',
-    async ({ context, page, extensionPopupUrl }) => {
-      const { exchangeRequests } = await mockHyperliquid(context);
-      await page.goto(`${extensionPopupUrl}#/overview/perps`);
-      await expect(page.getByText('Pay 4% less on fees')).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByText('Perpetual Futures')).toHaveCount(0);
+  extensionTest('is not offered while the switch is off', async ({ context, page }) => {
+    await mockHyperliquid(context, { promptEnabled: false });
+    const card = await openConnectedSite(context, page);
+    await page.waitForTimeout(5000);
+    await expect(card).toHaveCount(0);
+  });
 
-      await page.getByRole('button', { name: 'Add code' }).click();
-      await expect(page.getByText('Code added')).toBeVisible();
-      await expect(page.getByText('Pay 4% less on fees')).toHaveCount(0);
-      expect(exchangeRequests).toHaveLength(1);
-    },
-  );
+  extensionTest('is added from the Perps tab', async ({ context, page, extensionPopupUrl }) => {
+    const { exchangeRequests } = await mockHyperliquid(context);
+    await page.goto(`${extensionPopupUrl}#/overview/perps`);
+    await page.getByRole('button', { name: 'Dismiss onboarding' }).click({ timeout: 30_000 });
+    await expect(page.getByText('Pay 4% less on fees')).toBeVisible({ timeout: 30_000 });
+
+    await page.getByRole('button', { name: 'Add code' }).click();
+    await expect(page.getByText('Code added')).toBeVisible();
+    await expect(page.getByText('Pay 4% less on fees')).toHaveCount(0);
+    expect(exchangeRequests).toHaveLength(1);
+  });
 
   extensionTest(
-    'names the discount on the first order only',
+    'is named on the first order only',
     async ({ context, page, extensionPopupUrl }) => {
       const orderUrl = `${extensionPopupUrl}#/perps/BTC/trade?mode=open&side=long`;
       await mockHyperliquid(context);

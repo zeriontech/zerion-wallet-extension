@@ -3,7 +3,7 @@ import type { ExchangeSetReferrerAction } from '../actions/types';
 import { buildSetReferrerAction } from '../actions/buildSetReferrerAction';
 import { signAndSubmit, type SignAndSubmitDeps } from '../useCases/signAndSubmit';
 import type { ExchangeResponse } from '../api/submitExchangeAction.types';
-import { normalizeReferralCode } from '../prompts/pickPrompt';
+import { normalizeReferralCode } from './referralOffer';
 
 export async function applyHyperliquidReferralCode({
   code,

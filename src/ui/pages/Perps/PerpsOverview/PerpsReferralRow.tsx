@@ -3,15 +3,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import CloseIcon from 'jsx:src/ui/assets/close.svg';
 import HyperliquidLogo from 'jsx:src/ui/assets/hyperliquid-logo.svg';
 import { REFERRAL_QUERY_KEY, useReferral } from 'src/modules/hyperliquid/hooks/useReferral';
-import { pickPrompt } from 'src/modules/hyperliquid/prompts/pickPrompt';
-import { fetchHyperliquidPromptConfig } from 'src/modules/hyperliquid/prompts/promptConfig';
+import { getReferralOffer } from 'src/modules/hyperliquid/referral/referralOffer';
+import { fetchReferralPromptConfig } from 'src/modules/hyperliquid/referral/referralPromptConfig';
 import {
   dismissReferralRow,
   isReferralRowDismissed,
-} from 'src/modules/hyperliquid/prompts/promptStorage';
+} from 'src/modules/hyperliquid/referral/referralPromptStorage';
 import { runSetReferrer } from 'src/modules/hyperliquid/useCases/runSetReferrer';
 import { getError } from 'src/shared/errors/getError';
-import type { HyperliquidPromptParams } from 'src/shared/types/hyperliquid-events';
+import type { HyperliquidReferralPromptParams } from 'src/shared/types/hyperliquid-events';
 import { isDeviceAccount, isReadonlyAccount } from 'src/shared/types/validators';
 import { walletPort } from 'src/ui/shared/channels';
 import { emitter } from 'src/ui/shared/events';
@@ -22,8 +22,8 @@ import { UIText } from 'src/ui/ui-kit/UIText';
 import { UnstyledButton } from 'src/ui/ui-kit/UnstyledButton';
 import { VStack } from 'src/ui/ui-kit/VStack';
 
-function report(params: Pick<HyperliquidPromptParams, 'action' | 'error_message'>) {
-  emitter.emit('hyperliquidPrompt', { prompt: 'referral', surface: 'perps_tab', ...params });
+function report(params: Pick<HyperliquidReferralPromptParams, 'action' | 'error_message'>) {
+  emitter.emit('hyperliquidReferralPrompt', { surface: 'perps_tab', ...params });
 }
 
 /** Offers our referral code until the wallet adds one or dismisses the row */
@@ -37,8 +37,8 @@ export function PerpsReferralRow({
 }) {
   const queryClient = useQueryClient();
   const { data: config } = useQuery({
-    queryKey: ['hyperliquid/promptConfig'],
-    queryFn: fetchHyperliquidPromptConfig,
+    queryKey: ['hyperliquid/referralPromptConfig'],
+    queryFn: fetchReferralPromptConfig,
     suspense: false,
     retry: 0,
     staleTime: 60_000,
@@ -53,16 +53,16 @@ export function PerpsReferralRow({
     queryFn: () => walletPort.request('uiGetCurrentWallet'),
     suspense: false,
   });
-  const isEnabled = config?.enabled.referral === true && isDismissed === false;
+  const isEnabled = config?.enabled === true && isDismissed === false;
   const { data: referral } = useReferral({ address }, { enabled: isEnabled });
 
-  const prompt = pickPrompt({
+  const offer = getReferralOffer({
     canSign: wallet != null && !isReadonlyAccount(wallet) && !isDeviceAccount(wallet),
-    referralCode: config?.referralCode,
+    referralCode: config?.code,
     referral,
-    account: accountValue == null ? null : { accountValue, positions: [] },
+    accountValue,
   });
-  const code = isEnabled && prompt.kind === 'referral' ? prompt.code : null;
+  const code = isEnabled ? offer.code : null;
 
   const isShown = code != null;
   useEffect(() => {

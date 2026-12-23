@@ -1,6 +1,4 @@
-export interface HyperliquidPromptParams {
-  /** `null` when the wallet fits neither prompt */
-  prompt: 'referral' | 'trade' | null;
+export interface HyperliquidReferralPromptParams {
   /** The card on app.hyperliquid.xyz, or the row in our Perps tab */
   surface: 'site_card' | 'perps_tab';
   action: 'shown' | 'clicked' | 'applied' | 'failed' | 'dismissed' | 'not_shown';

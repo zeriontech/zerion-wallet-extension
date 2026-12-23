@@ -130,8 +130,8 @@ function trackAppEvents({
     walletPort.request('trackUiEvent', { name: 'perpsPositionAction', data });
   });
 
-  emitter.on('hyperliquidPrompt', async (data) => {
-    walletPort.request('trackUiEvent', { name: 'hyperliquidPrompt', data });
+  emitter.on('hyperliquidReferralPrompt', async (data) => {
+    walletPort.request('trackUiEvent', { name: 'hyperliquidReferralPrompt', data });
   });
 
   emitter.on('errorScreenView', async (data) => {

@@ -37,12 +37,8 @@ export function showHyperliquidCard(address: string, card: HyperliquidSiteCard) 
   const isUpdate = current != null;
   const el = createHyperliquidCard(card, {
     onAddCode: () => request({ method: 'addCode', address }),
-    onOpenInZerion: (coin) => {
-      request({ method: 'openInZerion', coin });
-      closeCard();
-    },
-    onDismiss: (prompt) => {
-      request({ method: 'dismiss', address, prompt });
+    onDismiss: () => {
+      request({ method: 'dismiss', address });
       closeCard();
     },
     onClose: closeCard,

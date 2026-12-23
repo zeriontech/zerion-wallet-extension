@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import QuestionHintIcon from 'jsx:src/ui/assets/question-hint.svg';
 import { useClearinghouseStates } from 'src/modules/hyperliquid/hooks/useClearinghouseStates';
 import { useHyperliquidAccountSummary } from 'src/modules/hyperliquid/hooks/useHyperliquidAccountSummary';
@@ -21,11 +21,12 @@ import { Frame } from 'src/ui/ui-kit/Frame';
 import { UnstyledButton } from 'src/ui/ui-kit/UnstyledButton';
 import { UnstyledLink } from 'src/ui/ui-kit/UnstyledLink';
 import { useAddressParams } from 'src/ui/shared/user-address/useAddressParams';
+import { usePreferences } from 'src/ui/features/preferences/usePreferences';
 import { PERPS_BUTTON, PERPS_SCREEN } from 'src/shared/types/perps-events';
 import { emitter } from 'src/ui/shared/events';
 import { VStack } from 'src/ui/ui-kit/VStack';
 import * as skeletonStyles from 'src/ui/ui-kit/Skeleton/Skeleton.module.css';
-import { PerpsOnboarding, usePerpsOnboarding } from '../PerpsOnboarding';
+import { PerpsOnboarding } from '../PerpsOnboarding';
 import { PerpsMarketsList } from './PerpsMarketsList';
 import { PerpsPositionCard } from './PerpsPositionCard';
 import { PerpsReferralRow } from './PerpsReferralRow';
@@ -248,7 +249,13 @@ export function PerpsOverview() {
   const { singleAddress: address } = useAddressParams();
   const { currency } = useCurrency();
   const historyDialog = useDialog2();
-  const onboarding = usePerpsOnboarding({ address });
+  const { preferences, setPreferences } = usePreferences();
+  const onboardingDismissed = preferences?.perpsOnboardingDismissed === true;
+  const [onboardingOpen, setOnboardingOpen] = useState(!onboardingDismissed);
+
+  useEffect(() => {
+    if (onboardingDismissed) setOnboardingOpen(false);
+  }, [onboardingDismissed]);
 
   const { effectiveAccountValueUSD, isModeReady } = useHyperliquidAccountSummary({ address });
 
@@ -291,7 +298,7 @@ export function PerpsOverview() {
           )}
           <UnstyledButton
             type="button"
-            onClick={onboarding.openOnboarding}
+            onClick={() => setOnboardingOpen(true)}
             aria-label="What are perps?"
             title="What are perps?"
             style={{
@@ -370,7 +377,15 @@ export function PerpsOverview() {
         <PerpsHistoryList address={address} />
         <Spacer height={16} />
       </Dialog2>
-      <PerpsOnboarding open={onboarding.open} onDismiss={onboarding.dismissOnboarding} />
+      <PerpsOnboarding
+        open={onboardingOpen}
+        onDismiss={() => {
+          setOnboardingOpen(false);
+          if (!onboardingDismissed) {
+            setPreferences({ perpsOnboardingDismissed: true });
+          }
+        }}
+      />
     </VStack>
   );
 }
