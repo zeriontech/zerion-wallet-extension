@@ -6,6 +6,7 @@ import { PageTop } from 'src/ui/components/PageTop';
 import { PageBottom } from 'src/ui/components/PageBottom';
 import { NavigationTitle } from 'src/ui/components/NavigationTitle';
 import { useBackgroundKind } from 'src/ui/components/Background';
+import { BlurrableBalance } from 'src/ui/components/BlurrableBalance';
 import { Button } from 'src/ui/ui-kit/Button';
 import { Frame } from 'src/ui/ui-kit/Frame';
 import { HStack } from 'src/ui/ui-kit/HStack';
@@ -25,11 +26,11 @@ import { useQuotesV2 } from 'src/ui/shared/requests/useQuotes';
 import { formatCurrencyValue } from 'src/shared/units/formatCurrencyValue';
 import { emitter } from 'src/ui/shared/events';
 import { pickPerpsDepositQuote } from 'src/ui/pages/Perps/PerpsDeposit/pickPerpsDepositQuote';
+import { PERPS_DEPOSIT_SLIPPAGE } from 'src/ui/pages/Perps/PerpsDeposit/perpsDepositSlippage';
 import { getFundingFeeSummary } from 'src/modules/hyperliquid/funding/fundingFees';
 
 const HYPERCORE_CHAIN_ID = 'hypercore';
 const HYPERCORE_USDC_FUNGIBLE_ID = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
-const DEPOSIT_SLIPPAGE = '0.5';
 const ETHEREUM_CHAIN_ID = 'ethereum';
 
 function abbreviateChain(chainId: string) {
@@ -103,7 +104,7 @@ export function HyperliquidFunding() {
       outputChain: HYPERCORE_CHAIN_ID,
       outputFungibleId: HYPERCORE_USDC_FUNGIBLE_ID,
       to: singleAddress,
-      slippage: DEPOSIT_SLIPPAGE,
+      slippage: PERPS_DEPOSIT_SLIPPAGE,
     }),
     [selected, amount, singleAddress],
   );
@@ -208,7 +209,9 @@ export function HyperliquidFunding() {
                       </VStack>
                     </HStack>
                     <UIText kind="body/accent">
-                      {formatCurrencyValue(Number(position.amount.usdValue ?? 0), 'en', currency)}
+                      <BlurrableBalance kind="body/accent" color="var(--black)">
+                        {formatCurrencyValue(Number(position.amount.usdValue ?? 0), 'en', currency)}
+                      </BlurrableBalance>
                     </UIText>
                   </HStack>
                 </UnstyledButton>
