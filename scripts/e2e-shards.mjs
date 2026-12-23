@@ -192,8 +192,13 @@ const TESTS = [
   ],
   [
     'hyperliquid-funding.spec.ts',
-    'Hyperliquid funding sheet › opens after Enable trading only when nothing is withdrawable',
-    6.0,
+    'Hyperliquid funding sheet › opens after Enable trading for a wallet with no funds on Hyperliquid',
+    8.0,
+  ],
+  [
+    'hyperliquid-funding.spec.ts',
+    'Hyperliquid funding sheet › stays closed for a unified account with funds',
+    7.0,
   ],
 
   // Dapp suite. These run against the hosted zerion-test-dapp deployment by
