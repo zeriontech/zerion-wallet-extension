@@ -43,6 +43,7 @@ export function OpenPositionForm({
   onOpenLeverage,
   onOpenAutoClose,
   totalFeeRate,
+  addsReferralCode,
   onFeeBreakdownClick,
 }: {
   asset: PerpAssetEntry;
@@ -53,6 +54,8 @@ export function OpenPositionForm({
   onOpenLeverage: () => void;
   onOpenAutoClose: () => void;
   totalFeeRate: number;
+  /** The wallet has no referrer yet, so this order also sets our code */
+  addsReferralCode: boolean;
   onFeeBreakdownClick?: () => void;
 }) {
   const { currency } = useCurrency();
@@ -247,6 +250,19 @@ export function OpenPositionForm({
               </BlurrableBalance>
             </UIText>
           </UnstyledButton>
+          {addsReferralCode ? (
+            <>
+              <div className={s.frameDivider} />
+              <HStack gap={8} justifyContent="space-between" alignItems="center">
+                <UIText kind="small/regular" color="var(--neutral-600)">
+                  Referral code
+                </UIText>
+                <UIText kind="small/accent" color="var(--positive-500)">
+                  4% off Hyperliquid fees
+                </UIText>
+              </HStack>
+            </>
+          ) : null}
         </VStack>
       </Frame>
 

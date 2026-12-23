@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import BigNumber from 'bignumber.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Navigate, useNavigate } from 'react-router-dom';
@@ -49,7 +49,7 @@ import type { SwapFormState2 } from 'src/ui/pages/SwapForm2/types';
 import { HoldableButton } from 'src/ui/components/HoldToSignButton';
 import { PERPS_SCREEN } from 'src/shared/types/perps-events';
 import { emitter } from 'src/ui/shared/events';
-import { PerpsOnboarding } from '../PerpsOnboarding';
+import { PerpsOnboarding, usePerpsOnboarding } from '../PerpsOnboarding';
 import { RiskDisclosureBlock } from '../Blocks/RiskDisclosureBlock';
 import { DepositFormSkeleton } from './DepositFormSkeleton';
 import * as s from './styles.module.css';
@@ -525,15 +525,7 @@ function DepositPageInner({ address }: { address: string }) {
     });
   }, [positions, networks]);
 
-  const { preferences, setPreferences } = usePreferences();
-  const onboardingDismissed = preferences?.perpsOnboardingDismissed === true;
-  const [onboardingOpen, setOnboardingOpen] = useState(!onboardingDismissed);
-
-  // Reflect a late-arriving preferences fetch: if the cached value flips to
-  // dismissed while the dialog is open from the optimistic state, close it.
-  useEffect(() => {
-    if (onboardingDismissed) setOnboardingOpen(false);
-  }, [onboardingDismissed]);
+  const onboarding = usePerpsOnboarding({ address });
 
   if (isLoading || !networks) {
     return (
@@ -563,15 +555,7 @@ function DepositPageInner({ address }: { address: string }) {
 
   return (
     <>
-      <PerpsOnboarding
-        open={onboardingOpen}
-        onDismiss={() => {
-          setOnboardingOpen(false);
-          if (!onboardingDismissed) {
-            setPreferences({ perpsOnboardingDismissed: true });
-          }
-        }}
-      />
+      <PerpsOnboarding open={onboarding.open} onDismiss={onboarding.dismissOnboarding} />
       <DepositFormBody address={address} positions={bridgeable} />
     </>
   );

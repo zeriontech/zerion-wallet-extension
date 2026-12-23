@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import QuestionHintIcon from 'jsx:src/ui/assets/question-hint.svg';
 import { useClearinghouseStates } from 'src/modules/hyperliquid/hooks/useClearinghouseStates';
 import { useHyperliquidAccountSummary } from 'src/modules/hyperliquid/hooks/useHyperliquidAccountSummary';
@@ -21,14 +21,14 @@ import { Frame } from 'src/ui/ui-kit/Frame';
 import { UnstyledButton } from 'src/ui/ui-kit/UnstyledButton';
 import { UnstyledLink } from 'src/ui/ui-kit/UnstyledLink';
 import { useAddressParams } from 'src/ui/shared/user-address/useAddressParams';
-import { usePreferences } from 'src/ui/features/preferences/usePreferences';
 import { PERPS_BUTTON, PERPS_SCREEN } from 'src/shared/types/perps-events';
 import { emitter } from 'src/ui/shared/events';
 import { VStack } from 'src/ui/ui-kit/VStack';
 import * as skeletonStyles from 'src/ui/ui-kit/Skeleton/Skeleton.module.css';
-import { PerpsOnboarding } from '../PerpsOnboarding';
+import { PerpsOnboarding, usePerpsOnboarding } from '../PerpsOnboarding';
 import { PerpsMarketsList } from './PerpsMarketsList';
 import { PerpsPositionCard } from './PerpsPositionCard';
+import { PerpsReferralRow } from './PerpsReferralRow';
 import { PerpsPositionsListSkeleton } from './PerpsPositionCardSkeleton';
 import {
   PerpsHistoryLedgerRow,
@@ -248,13 +248,7 @@ export function PerpsOverview() {
   const { singleAddress: address } = useAddressParams();
   const { currency } = useCurrency();
   const historyDialog = useDialog2();
-  const { preferences, setPreferences } = usePreferences();
-  const onboardingDismissed = preferences?.perpsOnboardingDismissed === true;
-  const [onboardingOpen, setOnboardingOpen] = useState(!onboardingDismissed);
-
-  useEffect(() => {
-    if (onboardingDismissed) setOnboardingOpen(false);
-  }, [onboardingDismissed]);
+  const onboarding = usePerpsOnboarding({ address });
 
   const { effectiveAccountValueUSD, isModeReady } = useHyperliquidAccountSummary({ address });
 
@@ -297,7 +291,7 @@ export function PerpsOverview() {
           )}
           <UnstyledButton
             type="button"
-            onClick={() => setOnboardingOpen(true)}
+            onClick={onboarding.openOnboarding}
             aria-label="What are perps?"
             title="What are perps?"
             style={{
@@ -360,6 +354,11 @@ export function PerpsOverview() {
           </Button>
         </HStack>
       </HStack>
+      <PerpsReferralRow
+        key={address}
+        address={address}
+        accountValue={isModeReady && !positionsLoading ? effectiveAccountValueUSD : null}
+      />
       <PerpsPositionsList
         positions={allPositions}
         isLoading={positionsLoading}
@@ -371,15 +370,7 @@ export function PerpsOverview() {
         <PerpsHistoryList address={address} />
         <Spacer height={16} />
       </Dialog2>
-      <PerpsOnboarding
-        open={onboardingOpen}
-        onDismiss={() => {
-          setOnboardingOpen(false);
-          if (!onboardingDismissed) {
-            setPreferences({ perpsOnboardingDismissed: true });
-          }
-        }}
-      />
+      <PerpsOnboarding open={onboarding.open} onDismiss={onboarding.dismissOnboarding} />
     </VStack>
   );
 }

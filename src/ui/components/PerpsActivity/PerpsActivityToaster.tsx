@@ -56,6 +56,7 @@ const RUNNING_TITLE: Record<PerpsActivityKind, string> = {
   'perps-close': 'Closing position',
   'perps-deposit': 'Depositing',
   'perps-withdraw': 'Withdrawing',
+  'perps-referral': 'Adding code',
 };
 
 const SUCCESS_TITLE: Record<PerpsActivityKind, string> = {
@@ -64,11 +65,13 @@ const SUCCESS_TITLE: Record<PerpsActivityKind, string> = {
   'perps-close': 'Position closed',
   'perps-deposit': 'Deposit submitted',
   'perps-withdraw': 'Withdrawal submitted',
+  'perps-referral': 'Code added',
 };
 
 const SUCCESS_SUBTITLE: Partial<Record<PerpsActivityKind, string>> = {
   'perps-deposit': 'Funds may take a few minutes to settle',
   'perps-withdraw': 'Funds may take a few minutes to settle',
+  'perps-referral': 'Your fees are 4% lower from your next trade',
 };
 
 const FAILED_TITLE: Record<PerpsActivityKind, string> = {
@@ -77,6 +80,7 @@ const FAILED_TITLE: Record<PerpsActivityKind, string> = {
   'perps-close': 'Close failed',
   'perps-deposit': 'Deposit failed',
   'perps-withdraw': 'Withdraw failed',
+  'perps-referral': "Couldn't add the code",
 };
 
 function CheckIcon({ reducedMotion }: { reducedMotion: boolean }) {
@@ -425,6 +429,7 @@ const PREVIEW_KINDS: PerpsActivityKind[] = [
   'perps-close',
   'perps-deposit',
   'perps-withdraw',
+  'perps-referral',
 ];
 
 const PREVIEW_FIRST_LABEL: Record<PerpsActivityKind, string> = {
@@ -433,6 +438,7 @@ const PREVIEW_FIRST_LABEL: Record<PerpsActivityKind, string> = {
   'perps-close': 'Placing close order',
   'perps-deposit': 'Approving USDC',
   'perps-withdraw': 'Signing withdrawal',
+  'perps-referral': 'Setting referrer',
 };
 
 const PREVIEW_SECOND_LABEL: Record<PerpsActivityKind, string> = {
@@ -441,6 +447,7 @@ const PREVIEW_SECOND_LABEL: Record<PerpsActivityKind, string> = {
   'perps-close': 'Confirming',
   'perps-deposit': 'Bridging to Hypercore',
   'perps-withdraw': 'Submitting to Hyperliquid',
+  'perps-referral': 'Submitting to Hyperliquid',
 };
 
 const PREVIEW_SUCCESS_TEXT: Record<PerpsActivityKind, string> = {
@@ -449,6 +456,7 @@ const PREVIEW_SUCCESS_TEXT: Record<PerpsActivityKind, string> = {
   'perps-close': 'Position closed',
   'perps-deposit': 'Deposit submitted',
   'perps-withdraw': 'Withdrawal submitted',
+  'perps-referral': 'Code added',
 };
 
 // Mirrors runIntent: position-acting kinds carry a coin (→ token icon + top
