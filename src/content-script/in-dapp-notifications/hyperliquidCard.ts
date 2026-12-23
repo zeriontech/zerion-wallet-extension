@@ -1,10 +1,14 @@
-import type { HyperliquidSiteCard } from 'src/shared/types/HyperliquidSiteCard';
+import type {
+  HyperliquidSiteCard,
+  HyperliquidSiteCardPosition,
+} from 'src/shared/types/HyperliquidSiteCard';
 import * as styles from './styles.module.css';
 import { createNode as r } from './createNode';
 
 export interface HyperliquidCardActions {
   onAddCode: () => void;
-  /** "Not now" or the close button on the offer */
+  onOpenInZerion: (coin: string | null) => void;
+  /** "Not now" or the close button on an offer */
   onDismiss: () => void;
   /** Takes the card off the page */
   onClose: () => void;
@@ -21,6 +25,24 @@ function button(kind: 'regular' | 'primary', label: string, onClick: () => void)
     if (event.isTrusted) onClick();
   });
   return el;
+}
+
+function positionRow(position: HyperliquidSiteCardPosition) {
+  const sideLabel = position.side === 'long' ? 'Long' : 'Short';
+  const sideClass = position.side === 'long' ? styles.positive : styles.negative;
+  const pnlClass = position.isPositivePnl ? styles.positive : styles.negative;
+  // prettier-ignore
+  return r('div', { class: styles.position },
+    r('img', { src: position.iconUrl, class: styles.positionIcon, alt: '' }),
+    r('div', { class: styles.positionName },
+      r('div', { class: styles.positionTitle }, position.name),
+      r('div', { class: `${styles.positionSide} ${sideClass}` }, `${sideLabel} · ${position.leverage}x`),
+    ),
+    r('div', { class: styles.positionValue },
+      position.margin ? r('div', { class: styles.positionMargin }, position.margin) : null,
+      r('div', { class: `${styles.positionPnl} ${pnlClass}` }, position.pnl),
+    ),
+  );
 }
 
 function getContent(card: HyperliquidSiteCard, actions: HyperliquidCardActions) {
@@ -49,11 +71,29 @@ function getContent(card: HyperliquidSiteCard, actions: HyperliquidCardActions) 
     case 'codeAdded':
       return {
         title: 'Code added',
-        message: 'Your fees are 4% lower from your next trade.',
+        message: 'Your fees are 4% lower from your next trade. You can trade perps in Zerion too.',
         details: [],
-        buttons: [button('regular', 'Done', actions.onClose)],
+        buttons: [
+          button('regular', 'Done', actions.onClose),
+          button('primary', 'Open in Zerion', () => actions.onOpenInZerion(null)),
+        ],
         onCloseClick: actions.onClose,
       };
+    case 'trade': {
+      const { position } = card;
+      return {
+        title: 'Trade in Zerion',
+        message: position
+          ? 'Manage this position or open a new one from your wallet.'
+          : 'Go long or short right from your wallet.',
+        details: [position ? positionRow(position) : null],
+        buttons: [
+          button('regular', 'Not now', actions.onDismiss),
+          button('primary', 'Open in Zerion', () => actions.onOpenInZerion(position?.coin ?? null)),
+        ],
+        onCloseClick: actions.onDismiss,
+      };
+    }
   }
 }
 

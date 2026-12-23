@@ -1,25 +1,30 @@
 import { BrowserStorage, SessionStorage } from 'src/background/webapis/storage';
 import { normalizeAddress } from 'src/shared/normalizeAddress';
-import type { ReferralPromptHistory } from './referralPromptHistory';
+import type { HyperliquidPromptKind } from './pickPrompt';
+import type { PromptHistory } from './promptHistory';
 
 /**
  * These records are keyed by wallet address, so they must not move into
  * `globalPreferences`: any website can read those through the
  * `wallet_getGlobalPreferences` RPC method.
  */
-const HISTORY_KEY = 'hyperliquidReferralPromptHistory';
+const HISTORY_KEYS: Record<HyperliquidPromptKind, string> = {
+  referral: 'hyperliquidReferralPromptHistory',
+  trade: 'hyperliquidTradePromptHistory',
+};
 const DISMISSED_ROWS_KEY = 'hyperliquidReferralRowDismissed';
 /** Lives until the browser closes, and survives service worker restarts */
-const SHOWN_THIS_SESSION_KEY = 'hyperliquidReferralPromptShownThisSession';
+const SHOWN_THIS_SESSION_KEY = 'hyperliquidPromptShownThisSession';
 
-export async function readPromptHistory(): Promise<ReferralPromptHistory> {
-  return (await BrowserStorage.get<ReferralPromptHistory>(HISTORY_KEY)) ?? {};
+export async function readPromptHistory(kind: HyperliquidPromptKind): Promise<PromptHistory> {
+  return (await BrowserStorage.get<PromptHistory>(HISTORY_KEYS[kind])) ?? {};
 }
 
 export async function updatePromptHistory(
-  update: (history: ReferralPromptHistory) => ReferralPromptHistory,
+  kind: HyperliquidPromptKind,
+  update: (history: PromptHistory) => PromptHistory,
 ) {
-  await BrowserStorage.set(HISTORY_KEY, update(await readPromptHistory()));
+  await BrowserStorage.set(HISTORY_KEYS[kind], update(await readPromptHistory(kind)));
 }
 
 export async function wasPromptShownThisSession(): Promise<boolean> {

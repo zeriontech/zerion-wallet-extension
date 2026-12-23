@@ -41,6 +41,7 @@ type MetabaseEvent =
   | 'perps_button_pressed'
   | 'perps_position_action'
   | 'hyperliquid_referral_prompt'
+  | 'hyperliquid_trade_prompt'
   | 'hyperliquid_funding_prompt'
   | 'hyperliquid_account_card'
   | 'confidential_balances';

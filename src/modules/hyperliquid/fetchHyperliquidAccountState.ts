@@ -1,4 +1,5 @@
 import { perpClearinghouseState } from './api/requests/perp-clearinghouse-state.client';
+import type { PerpPosition } from './api/requests/perp-clearinghouse-state.types';
 import { perpDexs } from './api/requests/perp-dexs.client';
 import { spotClearinghouseState } from './api/requests/spot-clearinghouse-state.client';
 import { userAbstraction } from './api/requests/user-abstraction.client';
@@ -9,11 +10,13 @@ export interface HyperliquidAccountState {
   accountValue: number;
   /** Whether it holds any token on the spot side, tradable as perps margin or not */
   hasSpotBalance: boolean;
+  /** Open positions across every perp DEX, largest margin first */
+  positions: PerpPosition[];
 }
 
 /**
- * Reads the account value across every perp DEX and spot. Returns `null` when a
- * failed request could make a funded account look empty.
+ * Reads the account value and open positions across every perp DEX and spot.
+ * Returns `null` when a failed request could make a funded account look empty.
  */
 export async function fetchHyperliquidAccountState(
   address: string,
@@ -45,5 +48,9 @@ export async function fetchHyperliquidAccountState(
   return {
     accountValue,
     hasSpotBalance: spotState.balances.some((balance) => Number(balance.total) > 0),
+    positions: perpStates
+      .flatMap((state) => state?.assetPositions ?? [])
+      .map((entry) => entry.position)
+      .sort((a, b) => Number(b.marginUsed) - Number(a.marginUsed)),
   };
 }

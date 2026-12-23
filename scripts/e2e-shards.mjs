@@ -224,6 +224,26 @@ const TESTS = [
     4.0,
   ],
   ['hyperliquid-account-card.spec.ts', 'Hyperliquid account card › Stay here hides the card', 4.0],
+  [
+    'hyperliquid-trade-prompt.spec.ts',
+    'Trading in Zerion › is offered with the open position and opens that market',
+    12.0,
+  ],
+  [
+    'hyperliquid-trade-prompt.spec.ts',
+    'Trading in Zerion › leaves the amounts out with Hide Balances on',
+    13.0,
+  ],
+  [
+    'hyperliquid-trade-prompt.spec.ts',
+    'Trading in Zerion › follows the referral code on the same card',
+    13.0,
+  ],
+  [
+    'hyperliquid-trade-prompt.spec.ts',
+    'Trading in Zerion › skips the explainer for a wallet that already trades on Hyperliquid',
+    7.0,
+  ],
 
   // Dapp suite. These run against the hosted zerion-test-dapp deployment by
   // default; DAPP_URL overrides it for a local dapp.

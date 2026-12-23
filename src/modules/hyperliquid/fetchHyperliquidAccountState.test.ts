@@ -2,8 +2,12 @@ import { fetchHyperliquidAccountState } from './fetchHyperliquidAccountState';
 
 const ADDRESS = '0xc3A6672F5c9Ef31E5a086B1C80Ba1Ac73F95Cbb1';
 
-function perpState(accountValue: string) {
-  return { marginSummary: { accountValue }, withdrawable: '0', assetPositions: [] };
+function perpState(accountValue: string, positions: { coin: string; marginUsed: string }[] = []) {
+  return {
+    marginSummary: { accountValue },
+    withdrawable: '0',
+    assetPositions: positions.map((position) => ({ type: 'oneWay', position })),
+  };
 }
 
 const usdc = (total: string) => ({ balances: [{ coin: 'USDC', token: 0, total, hold: '0' }] });
@@ -27,18 +31,17 @@ describe('fetchHyperliquidAccountState', () => {
     vi.unstubAllGlobals();
   });
 
-  test('adds up every DEX', async () => {
+  test('adds up every DEX and puts the largest position first', async () => {
     mockInfo({
       perpDexs: [null, { name: 'xyz' }],
       spotClearinghouseState: { balances: [] },
       userAbstraction: 'default',
-      clearinghouseState: perpState('100'),
-      'clearinghouseState:xyz': perpState('50'),
+      clearinghouseState: perpState('100', [{ coin: 'ETH', marginUsed: '10' }]),
+      'clearinghouseState:xyz': perpState('50', [{ coin: 'xyz:NVDA', marginUsed: '40' }]),
     });
-    expect(await fetchHyperliquidAccountState(ADDRESS)).toEqual({
-      accountValue: 150,
-      hasSpotBalance: false,
-    });
+    const state = await fetchHyperliquidAccountState(ADDRESS);
+    expect(state).toMatchObject({ accountValue: 150, hasSpotBalance: false });
+    expect(state?.positions.map((position) => position.coin)).toEqual(['xyz:NVDA', 'ETH']);
   });
 
   test('finds the funds of a unified account in spot', async () => {
@@ -58,7 +61,7 @@ describe('fetchHyperliquidAccountState', () => {
       userAbstraction: 'default',
       clearinghouseState: perpState('0'),
     });
-    expect(await fetchHyperliquidAccountState(ADDRESS)).toEqual({
+    expect(await fetchHyperliquidAccountState(ADDRESS)).toMatchObject({
       accountValue: 0,
       hasSpotBalance: true,
     });

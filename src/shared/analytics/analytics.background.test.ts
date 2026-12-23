@@ -504,3 +504,22 @@ describe('hyperliquid referral prompt analytics', () => {
     expect(params).not.toHaveProperty('wallet_address');
   });
 });
+
+describe('hyperliquid trade prompt analytics', () => {
+  test('sends the source and keeps the wallet address out of Mixpanel', async () => {
+    vi.mocked(mixpanelTrack).mockClear();
+    preferences.state = { analyticsEnabled: true };
+    preferences.listeners.length = 0;
+    emitter.events = {};
+    Object.defineProperty(globalThis, 'location', {
+      value: new URL('https://extension.test'),
+      configurable: true,
+    });
+    initialize({ account: createAccount() as unknown as Account });
+
+    emitter.emit('hyperliquidTradePrompt', { action: 'clicked', source: 'referral_added' });
+    await flushTransaction();
+    expect(lastMixpanelParams()).toMatchObject({ action: 'clicked', source: 'referral_added' });
+    expect(lastMixpanelParams()).not.toHaveProperty('wallet_address');
+  });
+});

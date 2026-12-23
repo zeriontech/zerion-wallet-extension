@@ -234,6 +234,80 @@
   background: #44444e;
 }
 
+.position {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #f0f0f2;
+  border-radius: 12px;
+}
+
+.positionIcon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.positionName {
+  flex: 1;
+  min-width: 0;
+}
+
+.positionTitle {
+  overflow: hidden;
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: 0.25px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.positionSide {
+  width: max-content;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.38px;
+}
+
+.positionSide.positive {
+  background: #dbf3e5;
+}
+
+.positionSide.negative {
+  background: #ffe6e6;
+}
+
+.positionValue {
+  flex: none;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: end;
+}
+
+.positionMargin {
+  font-weight: 500;
+  letter-spacing: 0.3px;
+}
+
+.positionPnl {
+  font-weight: 400;
+  letter-spacing: 0.2px;
+}
+
+.positive {
+  color: #01a643;
+}
+
+.negative {
+  color: #ff4a4a;
+}
+
 @keyframes slideUp {
   from {
     transform: translateY(20px);
