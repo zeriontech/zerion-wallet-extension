@@ -3,6 +3,7 @@ import { useHyperliquidAccountSummary } from 'src/modules/hyperliquid/hooks/useH
 import { getPerpIconUrl } from 'src/modules/hyperliquid/getPerpIconUrl';
 import { formatCurrencyValue } from 'src/shared/units/formatCurrencyValue';
 import { useCurrency } from 'src/modules/currency/useCurrency';
+import { BlurrableBalance } from 'src/ui/components/BlurrableBalance';
 import { Button } from 'src/ui/ui-kit/Button';
 import { Frame } from 'src/ui/ui-kit/Frame';
 import { HStack } from 'src/ui/ui-kit/HStack';
@@ -32,6 +33,7 @@ function PositionRow({
   currency: string;
 }) {
   const isLong = Number(szi) > 0;
+  const pnlColor = unrealizedPnl >= 0 ? 'var(--positive-500)' : 'var(--negative-500)';
   return (
     <HStack gap={8} alignItems="center" justifyContent="space-between">
       <HStack gap={8} alignItems="center">
@@ -49,11 +51,10 @@ function PositionRow({
           {isLong ? 'Long' : 'Short'} {leverage}x
         </UIText>
       </HStack>
-      <UIText
-        kind="body/accent"
-        color={unrealizedPnl >= 0 ? 'var(--positive-500)' : 'var(--negative-500)'}
-      >
-        {formatSignedCurrency(unrealizedPnl, currency)}
+      <UIText kind="body/accent" color={pnlColor} style={{ display: 'flex' }}>
+        <BlurrableBalance kind="body/accent" color={pnlColor}>
+          {formatSignedCurrency(unrealizedPnl, currency)}
+        </BlurrableBalance>
       </UIText>
     </HStack>
   );
@@ -95,6 +96,7 @@ export function HyperliquidAccountCard({
     [positions],
   );
 
+  const pnlColor = totalUnrealizedPnl >= 0 ? 'var(--positive-500)' : 'var(--negative-500)';
   const hasAccount = positions.length > 0 || summary.effectiveAccountValueUSD > 0;
   const shouldRender = hasAccount || (isActiveTabHyperliquid && !summary.isLoading);
   const source: HyperliquidAccountCardParams['source'] = isActiveTabHyperliquid
@@ -141,15 +143,23 @@ export function HyperliquidAccountCard({
           <VStack gap={2}>
             <UIText
               kind="headline/h1"
-              style={{ fontSize: 32, lineHeight: '38px', letterSpacing: '-0.02em' }}
+              style={{
+                display: 'flex',
+                height: 38,
+                fontSize: 32,
+                lineHeight: '38px',
+                letterSpacing: '-0.02em',
+              }}
             >
-              {formatCurrencyValue(summary.effectiveAccountValueUSD, 'en', currency)}
+              <BlurrableBalance kind="headline/h1" color="var(--black)">
+                {formatCurrencyValue(summary.effectiveAccountValueUSD, 'en', currency)}
+              </BlurrableBalance>
             </UIText>
-            <UIText
-              kind="body/accent"
-              color={totalUnrealizedPnl >= 0 ? 'var(--positive-500)' : 'var(--negative-500)'}
-            >
-              {formatSignedCurrency(totalUnrealizedPnl, currency)} unrealized PnL
+            <UIText kind="body/accent" color={pnlColor} style={{ display: 'flex', gap: 4 }}>
+              <BlurrableBalance kind="body/accent" color={pnlColor}>
+                <span>{formatSignedCurrency(totalUnrealizedPnl, currency)}</span>
+              </BlurrableBalance>{' '}
+              unrealized PnL
             </UIText>
           </VStack>
           {positions.length > 0 ? (

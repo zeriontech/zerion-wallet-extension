@@ -123,6 +123,19 @@ describe('Hyperliquid account card', () => {
     },
   );
 
+  extensionTest('hides every amount with Hide Balances on', async ({ page, extensionPopupUrl }) => {
+    await mockHyperliquid(page);
+    await page.goto(`${extensionPopupUrl}#/overview`);
+
+    const card = page.getByTestId('hyperliquid-account-card');
+    await expect(card.getByText('$12,480.22')).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press('Shift+H');
+    // Equity, total PnL and the PnL of both positions
+    await expect(card.getByLabel('Balance hidden')).toHaveCount(4);
+    await expect(card.getByText('$')).toHaveCount(0);
+    await expect(card.getByText('Long 5x')).toBeVisible();
+  });
+
   extensionTest('Stay here hides the card', async ({ page, extensionPopupUrl }) => {
     await mockHyperliquid(page);
     await page.goto(`${extensionPopupUrl}#/overview`);

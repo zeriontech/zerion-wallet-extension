@@ -205,6 +205,11 @@ const TESTS = [
     'Hyperliquid account card › shows equity, positions and PnL, then opens Zerion Perps',
     5.0,
   ],
+  [
+    'hyperliquid-account-card.spec.ts',
+    'Hyperliquid account card › hides every amount with Hide Balances on',
+    4.0,
+  ],
   ['hyperliquid-account-card.spec.ts', 'Hyperliquid account card › Stay here hides the card', 4.0],
 
   // Dapp suite. These run against the hosted zerion-test-dapp deployment by
