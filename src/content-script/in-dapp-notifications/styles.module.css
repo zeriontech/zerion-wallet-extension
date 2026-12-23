@@ -135,6 +135,105 @@
   background-size: 12px 12px;
 }
 
+.card {
+  /* Stays until the user answers it, so it must not scroll away */
+  position: fixed;
+  box-sizing: border-box;
+  display: grid;
+  gap: 12px;
+  width: 328px;
+  max-width: calc(100vw - 36px);
+  text-align: start;
+  text-transform: none;
+}
+
+.cardHeader {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.cardText {
+  min-width: 0;
+}
+
+.card .message {
+  color: #71727d;
+}
+
+.cardFinePrint,
+.cardError {
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.38px;
+  color: #71727d;
+}
+
+.cardError {
+  color: #d12f3e;
+}
+
+.cardButtons {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+}
+
+/* The site's own stylesheet also applies here, so every property is explicit */
+.cardButton {
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 14px;
+  border: none;
+  border-radius: 12px;
+  box-shadow: none;
+  font-family: inherit;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.2px;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cardButton:focus-visible,
+.card .closeButton:focus-visible {
+  outline: 2px solid #2962ef;
+  outline-offset: 2px;
+}
+
+.cardButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.cardButton.regular {
+  background: #f5f5f7;
+  color: #16161a;
+}
+
+.cardButton.regular:hover {
+  background: #f0f0f2;
+}
+
+.cardButton.primary {
+  background: #16161a;
+  color: #fff;
+}
+
+.cardButton.primary:hover:not(:disabled) {
+  background: #44444e;
+}
+
 @keyframes slideUp {
   from {
     transform: translateY(20px);

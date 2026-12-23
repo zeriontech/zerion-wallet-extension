@@ -6,7 +6,8 @@ export type PerpsActivityKind =
   | 'perps-add'
   | 'perps-close'
   | 'perps-deposit'
-  | 'perps-withdraw';
+  | 'perps-withdraw'
+  | 'perps-referral';
 
 export type PerpsActivityTerminal =
   | { state: 'running' }

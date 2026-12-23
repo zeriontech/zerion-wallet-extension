@@ -1,3 +1,5 @@
+import type { HyperliquidSiteCard } from './HyperliquidSiteCard';
+
 export type InDappNotification =
   | {
       notificationEvent: 'chainChanged';
@@ -7,4 +9,10 @@ export type InDappNotification =
   | {
       notificationEvent: 'switchChainError';
       chainId: string;
+    }
+  | {
+      notificationEvent: 'hyperliquidCard';
+      /** The wallet that the card is about */
+      address: string;
+      card: HyperliquidSiteCard;
     };

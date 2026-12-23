@@ -22,6 +22,7 @@ import { emitter } from './events';
 import * as userActivity from './user-activity';
 import { ContentScriptManager } from './ContentScriptManager';
 import { TransactionService } from './transactions/TransactionService';
+import { hyperliquidSiteCardService } from './HyperliquidSiteCardService';
 
 Object.assign(globalThis, { ethers });
 
@@ -109,6 +110,8 @@ browser.runtime.onConnect.addListener((port) => {
     }, WAIT_TIME_MS);
   }
 });
+
+hyperliquidSiteCardService.listen();
 
 userActivity.trackLastActive();
 userActivity.scheduleAlarms();

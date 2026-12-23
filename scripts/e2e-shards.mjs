@@ -172,6 +172,32 @@ const TESTS = [
     'Hyperliquid signatures › renders Enable trading in plain words and keeps the payload',
     4.0,
   ],
+  [
+    'hyperliquid-referral.spec.ts',
+    'Hyperliquid referral code › is added from the card on the site',
+    12.0,
+  ],
+  [
+    'hyperliquid-referral.spec.ts',
+    'Hyperliquid referral code › is offered on the site once per session',
+    14.0,
+  ],
+  [
+    'hyperliquid-referral.spec.ts',
+    'Hyperliquid referral code › is not offered to a wallet with a referrer',
+    11.0,
+  ],
+  [
+    'hyperliquid-referral.spec.ts',
+    'Hyperliquid referral code › is not offered while the switch is off',
+    11.0,
+  ],
+  ['hyperliquid-referral.spec.ts', 'Hyperliquid referral code › is added from the Perps tab', 6.0],
+  [
+    'hyperliquid-referral.spec.ts',
+    'Hyperliquid referral code › is named on the first order only',
+    8.0,
+  ],
 
   // Dapp suite. These run against the hosted zerion-test-dapp deployment by
   // default; DAPP_URL overrides it for a local dapp.

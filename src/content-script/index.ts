@@ -8,6 +8,7 @@ import { BackgroundScriptUpdateHandler } from 'src/shared/core/BackgroundScriptU
 import { PORT_NAMES } from 'src/shared/portNames';
 import { PortMessageChannel } from 'src/shared/PortMessageChannel';
 import { initializeInDappNotifications } from './in-dapp-notifications';
+import { initializeHyperliquidSite } from './in-dapp-notifications/hyperliquidSite';
 import { setChannelIdInDom } from './walletChannelId.content-script';
 
 const walletChannelId = setChannelIdInDom();
@@ -75,3 +76,13 @@ broadcastChannel.addEventListener('message', async (event) => {
 });
 
 initializeInDappNotifications();
+initializeHyperliquidSite({
+  onAccountsChanged: (listener) => {
+    port.emitter.on('message', (msg) => {
+      const event = msg as { type?: string; event?: string; value?: string[] } | null;
+      if (event?.type === 'ethereumEvent' && event.event === 'accountsChanged') {
+        listener(event.value ?? []);
+      }
+    });
+  },
+});

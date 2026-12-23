@@ -9,6 +9,7 @@ import { useHyperliquidAccountSummary } from 'src/modules/hyperliquid/hooks/useH
 import { useMetaAndAssetCtxs } from 'src/modules/hyperliquid/hooks/useMetaAndAssetCtxs';
 import { usePerpActiveAssetData } from 'src/modules/hyperliquid/hooks/usePerpActiveAssetData';
 import { usePerpDexs } from 'src/modules/hyperliquid/hooks/usePerpDexs';
+import { REFERRAL_QUERY_KEY, useReferral } from 'src/modules/hyperliquid/hooks/useReferral';
 import {
   markHyperliquidOpSubmitted,
   useHyperliquidRefetchInterval,
@@ -121,6 +122,10 @@ export function PerpsTrade() {
   }, [clearingState, parsed.coin]);
 
   const tradingContext = usePerpsTradingContext({ address });
+  const { data: referral } = useReferral({ address });
+  // `null` means the request failed, not that there is no referrer
+  const addsReferralCode =
+    referral != null && !referral.referredBy && Boolean(tradingContext.referralCode);
 
   const markPrice = asset ? Number(asset.ctx.markPx) : 0;
 
@@ -513,6 +518,7 @@ export function PerpsTrade() {
       queryClient.invalidateQueries({
         queryKey: ['hyperliquid/activeAssetData', address, parsed.coin],
       });
+      queryClient.invalidateQueries({ queryKey: [REFERRAL_QUERY_KEY, address] });
       queryClient.invalidateQueries({
         queryKey: ['hyperliquid/spotClearinghouseState', address],
       });
@@ -631,6 +637,7 @@ export function PerpsTrade() {
             onOpenLeverage={() => setLeverageOpen(true)}
             onOpenAutoClose={() => setAutoCloseOpen(true)}
             totalFeeRate={tradingContext.totalRate}
+            addsReferralCode={addsReferralCode}
           />
         ) : null}
 

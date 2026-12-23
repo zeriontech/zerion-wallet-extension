@@ -29,6 +29,7 @@ import * as skeletonStyles from 'src/ui/ui-kit/Skeleton/Skeleton.module.css';
 import { PerpsOnboarding } from '../PerpsOnboarding';
 import { PerpsMarketsList } from './PerpsMarketsList';
 import { PerpsPositionCard } from './PerpsPositionCard';
+import { PerpsReferralRow } from './PerpsReferralRow';
 import { PerpsPositionsListSkeleton } from './PerpsPositionCardSkeleton';
 import {
   PerpsHistoryLedgerRow,
@@ -360,6 +361,11 @@ export function PerpsOverview() {
           </Button>
         </HStack>
       </HStack>
+      <PerpsReferralRow
+        key={address}
+        address={address}
+        accountValue={isModeReady && !positionsLoading ? effectiveAccountValueUSD : null}
+      />
       <PerpsPositionsList
         positions={allPositions}
         isLoading={positionsLoading}

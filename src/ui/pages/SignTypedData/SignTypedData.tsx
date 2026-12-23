@@ -71,7 +71,9 @@ import { SafeTxDetails } from './SafeTxDetails';
 import {
   getExtraFeeProtectionDecision,
   getHyperliquidSignatureSummary,
+  type HyperliquidSignatureSummary,
 } from 'src/modules/hyperliquid/security/hyperliquidTypedData';
+import { getVerifiedSignatureSummary } from 'src/modules/hyperliquid/security/verifyL1ActionClaim';
 import {
   getHyperliquidActionLabel,
   HyperliquidFeeBlocked,
@@ -107,6 +109,7 @@ function TypedDataDefaultView({
   showNetwork,
   typedDataRaw,
   typedData,
+  hyperliquidSummary,
   interpretQuery,
   interpretation,
   allowanceQuantityCommon,
@@ -123,6 +126,7 @@ function TypedDataDefaultView({
   showNetwork: boolean;
   typedDataRaw: string;
   typedData: TypedData;
+  hyperliquidSummary: HyperliquidSignatureSummary | null;
   interpretQuery: {
     isInitialLoading: boolean;
     isError: boolean;
@@ -142,7 +146,6 @@ function TypedDataDefaultView({
   const { preferences } = usePreferences();
   const { globalPreferences } = useGlobalPreferences();
 
-  const hyperliquidSummary = useMemo(() => getHyperliquidSignatureSummary(typedData), [typedData]);
   const { data: perpsConfig } = usePerpsRemoteConfig({
     enabled: Boolean(hyperliquidSummary),
   });
@@ -553,6 +556,19 @@ function SignTypedDataContent({
     return result;
   }, [typedDataRaw, allowanceQuantityBase]);
 
+  // Set only by our own background, for signatures that Zerion itself asks for
+  const hyperliquidAction = params.get('hyperliquidAction');
+  const { data: verifiedSummary } = useQuery({
+    queryKey: ['getVerifiedSignatureSummary', typedDataRaw, hyperliquidAction],
+    queryFn: () => getVerifiedSignatureSummary(toTypedData(typedDataRaw), hyperliquidAction),
+    enabled: hyperliquidAction != null,
+    suspense: hyperliquidAction != null,
+  });
+  const hyperliquidSummary = useMemo(
+    () => verifiedSummary ?? getHyperliquidSignatureSummary(typedData),
+    [verifiedSummary, typedData],
+  );
+
   const requestedAllowanceQuantityBase = isPermit(typedData)
     ? getPermitAllowanceQuantity(typedData)
     : undefined;
@@ -652,6 +668,7 @@ function SignTypedDataContent({
             showNetwork={preview?.source === 'domain'}
             typedDataRaw={typedDataRaw}
             typedData={typedData}
+            hyperliquidSummary={hyperliquidSummary}
             interpretQuery={interpretQuery}
             interpretation={interpretation}
             customAllowanceQuantityBase={allowanceQuantityBase}
