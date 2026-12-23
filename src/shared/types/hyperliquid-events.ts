@@ -7,3 +7,13 @@ export interface HyperliquidReferralPromptParams {
   /** Set for `failed`; addresses are redacted before sending */
   error_message?: string;
 }
+
+export type HyperliquidFundingPromptAction = 'shown' | 'clicked_deposit' | 'dismissed';
+
+export interface HyperliquidFundingPromptParams {
+  action: HyperliquidFundingPromptAction;
+  selected_chain?: string | null;
+  selected_symbol?: string | null;
+  amount_usd?: number | null;
+  fees_usd?: number | null;
+}

@@ -72,6 +72,7 @@ import {
   getExtraFeeProtectionDecision,
   getHyperliquidSignatureSummary,
   type HyperliquidSignatureSummary,
+  isOfficialHyperliquidOrigin,
 } from 'src/modules/hyperliquid/security/hyperliquidTypedData';
 import { getVerifiedSignatureSummary } from 'src/modules/hyperliquid/security/verifyL1ActionClaim';
 import {
@@ -630,7 +631,20 @@ function SignTypedDataContent({
     refetchOnWindowFocus: false,
   });
 
-  const handleSignSuccess = (signature: string) => windowPort.confirm(windowId, signature);
+  const handleSignSuccess = (signature: string) => {
+    const summary = getHyperliquidSignatureSummary(typedData);
+    if (isOfficialHyperliquidOrigin(origin) && summary?.kind === 'approveAgent') {
+      walletPort
+        .request('maybeOfferHyperliquidFunding', {
+          origin,
+          signatureType: 'approveAgent',
+        })
+        .catch(() => {
+          // The funding offer must never block returning the signature.
+        });
+    }
+    windowPort.confirm(windowId, signature);
+  };
   const handleReject = () => windowPort.reject(windowId);
 
   const maybeApproval = interpretation?.data.action

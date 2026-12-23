@@ -198,6 +198,21 @@ const TESTS = [
     'Hyperliquid referral code › is named on the first order only',
     8.0,
   ],
+  [
+    'hyperliquid-funding.spec.ts',
+    'Hyperliquid funding sheet › ranks balances, shows actual fees and opens the deposit route',
+    6.0,
+  ],
+  [
+    'hyperliquid-funding.spec.ts',
+    'Hyperliquid funding sheet › opens after Enable trading for a wallet with no funds on Hyperliquid',
+    8.0,
+  ],
+  [
+    'hyperliquid-funding.spec.ts',
+    'Hyperliquid funding sheet › stays closed for a unified account with funds',
+    7.0,
+  ],
 
   // Dapp suite. These run against the hosted zerion-test-dapp deployment by
   // default; DAPP_URL overrides it for a local dapp.

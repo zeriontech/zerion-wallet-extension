@@ -40,6 +40,14 @@ import { prepareTypedData } from 'src/modules/ethereum/message-signing/prepareTy
 import { toUtf8String } from 'src/modules/ethereum/message-signing/toUtf8String';
 import { removeSignature } from 'src/modules/ethereum/transactions/removeSignature';
 import { normalizeAddress } from 'src/shared/normalizeAddress';
+import { isOfficialHyperliquidOrigin } from 'src/modules/hyperliquid/security/hyperliquidTypedData';
+import type { HyperliquidSignatureSummary } from 'src/modules/hyperliquid/security/hyperliquidTypedData';
+import { fetchHyperliquidAccountState } from 'src/modules/hyperliquid/fetchHyperliquidAccountState';
+import { getFundingEligibility } from 'src/modules/hyperliquid/funding/fundingEligibility';
+import {
+  readFundingPromptedAt,
+  saveFundingPromptedAt,
+} from 'src/modules/hyperliquid/funding/fundingPromptStorage';
 import type { PartiallyRequired } from 'src/shared/type-utils/PartiallyRequired';
 import type { AddEthereumChainParameter } from 'src/modules/ethereum/types/AddEthereumChainParameter';
 import { chainConfigStore } from 'src/modules/ethereum/chains/ChainConfigStore';
@@ -999,6 +1007,47 @@ export class Wallet {
     this.verifyInternalOrigin(context);
     await globalPreferences.ready();
     return globalPreferences.setPreferences(preferences);
+  }
+
+  /**
+   * Called after an ApproveAgent signature on app.hyperliquid.xyz. Opens the
+   * funding sheet only when the wallet has no funds on Hyperliquid and the
+   * prompt has not been shown to this address in the last week.
+   */
+  async maybeOfferHyperliquidFunding({
+    context,
+    params: { origin, signatureType },
+  }: WalletMethodParams<{
+    origin: string;
+    signatureType: HyperliquidSignatureSummary['kind'];
+  }>) {
+    this.verifyInternalOrigin(context);
+    if (!isOfficialHyperliquidOrigin(origin)) return;
+    const address = this.ensureCurrentAddress();
+    const account = await fetchHyperliquidAccountState(address);
+    const eligibility = getFundingEligibility({
+      origin,
+      signatureType,
+      hasFunds: account ? account.accountValue > 0 || account.hasSpotBalance : null,
+      lastPromptedAt: await readFundingPromptedAt(address),
+      now: Date.now(),
+    });
+    if (!eligibility.eligible) return;
+    await saveFundingPromptedAt(address, Date.now());
+    // Let the signing window close before opening the sheet.
+    setTimeout(() => {
+      this.notificationWindow
+        .open({
+          route: '/hyperliquid/fund',
+          requestId: `${INTERNAL_ORIGIN}:${nanoid()}`,
+          tabId: null,
+          onResolve: () => {},
+          onDismiss: () => {},
+        })
+        .catch(() => {
+          // A failed prompt must never surface as a signing failure.
+        });
+    }, 400);
   }
 
   async getRemoteConfigValue({

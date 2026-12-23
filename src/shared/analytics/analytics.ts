@@ -41,6 +41,7 @@ type MetabaseEvent =
   | 'perps_button_pressed'
   | 'perps_position_action'
   | 'hyperliquid_referral_prompt'
+  | 'hyperliquid_funding_prompt'
   | 'confidential_balances';
 
 type BaseParams<E = MetabaseEvent> = { request_name: E };
