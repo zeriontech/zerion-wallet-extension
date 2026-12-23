@@ -5,7 +5,7 @@ import {
 import { FEATURE_SOLANA } from 'src/env/config';
 import { EthereumProvider } from 'src/modules/ethereum/provider';
 import { Connection } from 'src/modules/ethereum/connection';
-import type { GlobalPreferences } from 'src/shared/types/GlobalPreferences';
+import type { WebsiteReadablePreferences } from 'src/shared/types/GlobalPreferences';
 import { isMetamaskModeOn } from 'src/shared/preferences-helpers';
 import { ZerionSolana } from 'src/modules/solana/zerion-solana';
 import { pageObserver } from './dapp-mutation';
@@ -164,7 +164,7 @@ initializeEIP6963(provider, {
 
 provider
   .request({ method: 'wallet_getGlobalPreferences' })
-  .then((preferences: GlobalPreferences) => {
+  .then((preferences: WebsiteReadablePreferences) => {
     if (preferences.recognizableConnectButtons) {
       dappDetection.onChange(({ dappDetected, dappIsZerionAware }) => {
         if (dappDetected && !dappIsZerionAware) {

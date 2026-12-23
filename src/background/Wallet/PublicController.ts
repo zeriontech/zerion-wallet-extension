@@ -30,6 +30,7 @@ import { normalizeChainId } from 'src/shared/normalizeChainId';
 import { isSolanaAddress } from 'src/modules/solana/shared';
 import type { SolSignTransactionResult } from 'src/modules/solana/transactions/SolTransactionResponse';
 import type { BlockchainType } from 'src/shared/wallet/classifiers';
+import type { WebsiteReadablePreferences } from 'src/shared/types/GlobalPreferences';
 import { base64ToUint8Array } from 'src/modules/crypto';
 import { isMatchForEcosystem } from 'src/shared/wallet/shared';
 import { emitter } from '../events';
@@ -612,21 +613,19 @@ export class PublicController {
     }
   }
 
-  async wallet_getWalletNameFlags({
-    context: _context,
-    params: { origin },
-  }: PublicMethodParams<{ origin: string }>) {
+  /** Answers for the calling site only, whatever `origin` it asks about */
+  async wallet_getWalletNameFlags({ context }: PublicMethodParams<{ origin: string }>) {
     const preferences = await this.wallet.getGlobalPreferences({
       /**
-       * NOTE: we're not checking `context` param here and use
+       * NOTE: we're not checking permissions here and use
        * INTERNAL_SYMBOL_CONTEXT, because preferences.walletNameFlags are
        * supposed to work even before the user has given permissions
-       * to the DApp. `walletNameFlags` are about global ethereum object behavior
-       * and do not contain any private data
+       * to the DApp. `walletNameFlags` are about global ethereum object behavior.
+       * The full list names other sites, so it must not be returned
        */
       context: INTERNAL_SYMBOL_CONTEXT,
     });
-    return getWalletNameFlagsByOrigin(preferences, origin);
+    return context?.origin ? getWalletNameFlagsByOrigin(preferences, context.origin) : 'no-value';
   }
 
   async wallet_registerEip6963Support({ context }: PublicMethodParams) {
@@ -634,11 +633,18 @@ export class PublicController {
     emitter.emit('eip6963SupportDetected', { origin: context.origin });
   }
 
-  async wallet_getGlobalPreferences({ context: _context }: PublicMethodParams) {
-    return this.wallet.getGlobalPreferences({
-      /** wallet.getGlobalPreferences does not return any private data */
+  /**
+   * Any website can call this without a connection, so it returns only what the
+   * in-page script needs. The other preferences say things about the user:
+   * the sites they paused, the tokens they hid.
+   */
+  async wallet_getGlobalPreferences({
+    context: _context,
+  }: PublicMethodParams): Promise<WebsiteReadablePreferences> {
+    const { recognizableConnectButtons } = await this.wallet.getGlobalPreferences({
       context: INTERNAL_SYMBOL_CONTEXT,
     });
+    return { recognizableConnectButtons };
   }
 
   private generatePermissionResponse(
