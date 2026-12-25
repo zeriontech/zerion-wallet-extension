@@ -119,6 +119,11 @@ import {
 } from './TransactionConfiguration/applyConfiguration';
 import { TransactionAdvancedView } from './TransactionAdvancedView';
 import { TransactionWarnings } from './TransactionWarnings';
+import {
+  getInterpretQueryKey,
+  isInterpretationLoading,
+  isInterpretQueryEnabled,
+} from './interpretQuery';
 import { AddressActionNetworkFee } from './TransactionConfiguration/TransactionConfiguration';
 
 async function configureTransactionToSign<T extends IncomingTransaction>(
@@ -247,6 +252,7 @@ function usePreparedTx(transaction: IncomingTransaction, origin: string) {
     populatedTransaction: resolveGasQuery.data?.transaction || withChainId || null,
     /** Raw expected gas units the fee is priced on (WLT-2743); null until resolved. */
     expectedGas: resolveGasQuery.data?.expectedGas ?? null,
+    isPrepared: resolveGasQuery.isFetched,
   };
 }
 
@@ -467,6 +473,7 @@ function TransactionDefaultView({
 
 function SendTransactionContent({
   populatedTransaction,
+  isPrepared,
   expectedGas,
   origin,
   clientScope,
@@ -475,6 +482,7 @@ function SendTransactionContent({
   chain,
 }: {
   populatedTransaction: IncomingTransactionWithChainId;
+  isPrepared: boolean;
   expectedGas: number | null;
   origin: string;
   clientScope: string | null;
@@ -545,7 +553,7 @@ function SendTransactionContent({
   const eligibilityQuery = useQuery({
     // transaction gas type may change when gasPrices responds, so we should wait
     // to avoid inconsistency between paymasterCheckEligibility and getPaymasterParams calls
-    enabled: paymasterPossible && gasPricesQuery.isFetched,
+    enabled: paymasterPossible && gasPricesQuery.isFetched && isPrepared,
     suspense: false,
     staleTime: 120000,
     retry: 1,
@@ -584,29 +592,35 @@ function SendTransactionContent({
    */
   const isWaitingForGasrices = !gasPricesReady && !isStaleGasPricesValue;
 
+  const supportsSimulations = Boolean(network?.flags.supportsSimulations);
+
   const interpretQuery = useQuery({
-    enabled: Boolean(network?.flags.supportsSimulations && !isWaitingForGasrices),
+    enabled: isInterpretQueryEnabled({
+      supportsSimulations,
+      isWaitingForGasPrices: isWaitingForGasrices,
+      isPrepared,
+    }),
     // Failing to keepPreviousData currently may break AllowanceView
     // component because we will pass a nullish requestedAllowanceQuantityBase during refetch
     keepPreviousData: true,
     suspense: false,
-    queryKey: [
-      'interpretTxBasedOnEligibility',
+    // networks is left out of the key on purpose: its content follows `chain`
+    // eslint-disable-next-line @tanstack/query/exhaustive-deps
+    queryKey: getInterpretQueryKey({
       populatedTransaction,
       chainGasPrices,
       configuration,
       allowanceQuantityBase,
       chain,
       singleAddress,
-      networks,
       transactionAction,
       currency,
       source,
-      eligibilityQuery.data?.data.eligible,
-      eligibilityQuery.status,
+      eligible: eligibilityQuery.data?.data.eligible,
+      eligibilityStatus: eligibilityQuery.status,
       origin,
-      wallet.address,
-    ],
+      walletAddress: wallet.address,
+    }),
     queryFn: async () => {
       const configuredTx = await configureTransactionToSign(populatedTransaction, {
         chainGasPrices: chainGasPrices || null,
@@ -629,6 +643,16 @@ function SendTransactionContent({
     },
     refetchOnWindowFocus: false,
   });
+
+  const interpretationStatus = {
+    isInitialLoading: isInterpretationLoading({
+      isInitialLoading: interpretQuery.isInitialLoading,
+      isError: interpretQuery.isError,
+      supportsSimulations,
+      hasInterpretation: interpretQuery.data != null,
+    }),
+    isError: interpretQuery.isError,
+  };
 
   const interpretationHasCriticalWarning = hasCriticalWarning(interpretQuery.data?.data.warnings);
 
@@ -774,7 +798,7 @@ function SendTransactionContent({
             allowanceQuantityCommon={allowanceQuantityCommon || null}
             customAllowanceQuantityBase={allowanceQuantityBase || null}
             interpretation={interpretQuery.data}
-            interpretQuery={interpretQuery}
+            interpretQuery={interpretationStatus}
             populatedTransaction={populatedTransaction}
             configuration={configuration}
             onConfigurationChange={handleConfigurationChange}
@@ -893,7 +917,10 @@ function EthSendTransaction() {
 
   // NOTE: this hook populates {networks} with a network for resolved chainId
   // This is why the {networks} object has necessary data, but it's very implicit.
-  const { populatedTransaction, expectedGas } = usePreparedTx(incomingTransaction, origin);
+  const { populatedTransaction, expectedGas, isPrepared } = usePreparedTx(
+    incomingTransaction,
+    origin,
+  );
   const { networks } = useNetworks();
 
   if (isLoading || !wallet || !networks || !populatedTransaction) {
@@ -908,6 +935,7 @@ function EthSendTransaction() {
   return (
     <SendTransactionContent
       populatedTransaction={populatedTransaction}
+      isPrepared={isPrepared}
       expectedGas={expectedGas}
       origin={origin}
       clientScope={clientScope}
