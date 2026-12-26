@@ -28,6 +28,7 @@ import { phishingDefenceService } from 'src/modules/phishing-defence/phishing-de
 import { isDeviceAccount } from 'src/shared/types/validators';
 import { getWalletNameFlagsByOrigin } from 'src/shared/preferences-helpers';
 import { normalizeChainId } from 'src/shared/normalizeChainId';
+import { isSolanaTransactionPayload } from 'src/modules/solana/isSolanaTransactionPayload';
 import { isSolanaAddress } from 'src/modules/solana/shared';
 import type { SolSignTransactionResult } from 'src/modules/solana/transactions/SolTransactionResponse';
 import type { BlockchainType } from 'src/shared/wallet/classifiers';
@@ -299,6 +300,9 @@ export class PublicController {
     const { currentAddress, origin, tabId } = await this.requireConnectedAccount(context, 'solana');
     invariant(isSolanaAddress(currentAddress));
     const messageUint8 = base64ToUint8Array(messageSerialized);
+    if (isSolanaTransactionPayload(messageUint8)) {
+      throw new InvalidParams('A transaction cannot be signed as a message');
+    }
     const searchParams = new URLSearchParams({
       method: 'signMessage',
       origin,

@@ -2,11 +2,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/tes
 import {
   Connection,
   Keypair,
+  PublicKey,
   SystemProgram,
   Transaction,
   TransactionInstruction,
   SendTransactionError,
 } from '@solana/web3.js';
+import { ethers } from 'ethers';
+import nacl from 'tweetnacl';
 import { Wallet } from './Wallet';
 import { INTERNAL_ORIGIN } from 'src/background/constants';
 import { emitter } from 'src/background/events';
@@ -508,5 +511,53 @@ describe('paymaster transactions', () => {
     await expect(send(context)).resolves.toEqual({ hash: '0xhash' });
     expect(signTypedData).toHaveBeenCalledTimes(1);
     expect(broadcast).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('solana_signMessageWithAddress', () => {
+  const keypair = Keypair.fromSeed(new Uint8Array(32).fill(1));
+  const signerAddress = keypair.publicKey.toBase58();
+
+  function sign(message: Uint8Array) {
+    const wallet = new Wallet('test-wallet', null, {} as never);
+    vi.spyOn(
+      wallet as unknown as { getKeypairByAddress: () => Keypair },
+      'getKeypairByAddress',
+    ).mockReturnValue(keypair);
+    return wallet.solana_signMessageWithAddress({
+      params: {
+        signerAddress,
+        messageHex: ethers.hexlify(message),
+        initiator: 'https://dapp.test',
+        clientScope: null,
+      },
+      context: { origin: INTERNAL_ORIGIN },
+    });
+  }
+
+  test('refuses to sign transaction bytes as a message', async () => {
+    const transaction = new Transaction({
+      feePayer: keypair.publicKey,
+      recentBlockhash: PublicKey.default.toBase58(),
+    }).add(
+      SystemProgram.transfer({
+        fromPubkey: keypair.publicKey,
+        toPubkey: keypair.publicKey,
+        lamports: 1,
+      }),
+    );
+    await expect(sign(transaction.serializeMessage())).rejects.toThrow(/transaction/i);
+  });
+
+  test('signs a text message', async () => {
+    const message = new TextEncoder().encode('Sign in to dapp.test');
+    const { signatureSerialized } = await sign(message);
+    expect(
+      nacl.sign.detached.verify(
+        message,
+        Uint8Array.from(Buffer.from(signatureSerialized, 'base64')),
+        keypair.publicKey.toBytes(),
+      ),
+    ).toBe(true);
   });
 });

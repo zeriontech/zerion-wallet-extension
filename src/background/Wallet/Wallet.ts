@@ -88,6 +88,7 @@ import { fromSecretKeyToEd25519 } from 'src/modules/solana/keypairs';
 import type { SolSignTransactionResult } from 'src/modules/solana/transactions/SolTransactionResponse';
 import type { BlockchainType } from 'src/shared/wallet/classifiers';
 import { uint8ArrayToBase64 } from 'src/modules/crypto';
+import { isSolanaTransactionPayload } from 'src/modules/solana/isSolanaTransactionPayload';
 import { SolanaSigning } from 'src/modules/solana/signing';
 import type { AtLeastOneOf } from 'src/shared/type-utils/OneOf';
 import type { StringBase64 } from 'src/shared/types/StringBase64';
@@ -1536,6 +1537,9 @@ export class Wallet {
   }: WalletMethodParams<{ signerAddress: string; messageHex: string } & MessageContextParams>) {
     this.verifyInternalOrigin(context);
     const messageUint8 = ethers.getBytes(messageHex);
+    if (isSolanaTransactionPayload(messageUint8)) {
+      throw new Error('A transaction cannot be signed as a message');
+    }
     const keypair = this.getKeypairByAddress(signerAddress);
     const result = SolanaSigning.signMessage(messageUint8, keypair);
     this.registerPersonalSign({

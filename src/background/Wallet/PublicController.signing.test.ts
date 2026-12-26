@@ -1,3 +1,4 @@
+import { PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { Wallet } from './Wallet';
 import type { NotificationWindowProps } from '../NotificationWindow/NotificationWindow';
@@ -942,6 +943,26 @@ describe('PublicController signing methods', () => {
       });
       expect(outcome.returns).toBe('0xhash');
       expect(harness.opened.map(({ route }) => route)).toEqual(['/sendTransaction']);
+    });
+  });
+
+  describe('sol_signMessage signs messages only', () => {
+    const payer = new PublicKey(SOL);
+    const transaction = new Transaction({
+      feePayer: payer,
+      recentBlockhash: PublicKey.default.toBase58(),
+    }).add(SystemProgram.transfer({ fromPubkey: payer, toPubkey: payer, lamports: 1 }));
+
+    it.each([
+      ['a transaction message', transaction.serializeMessage()],
+      ['a serialized transaction', transaction.serialize({ requireAllSignatures: false })],
+    ])('refuses %s before any window opens', async (_label, bytes) => {
+      const { outcome, harness } = await run({
+        method: 'sol_signMessage',
+        params: { messageSerialized: bytes.toString('base64') },
+      });
+      expect((outcome.throws as Error | undefined)?.constructor.name).toBe('InvalidParams');
+      expect(harness.opened).toEqual([]);
     });
   });
 });
