@@ -1,5 +1,6 @@
 import type { SignatureLike } from 'ethers';
 import { valueToHex } from 'src/shared/units/valueToHex';
+import { parseTransactionType } from './transactionType';
 import type {
   IncomingTransaction,
   IncomingTransactionAA,
@@ -66,7 +67,7 @@ export function prepareTransaction(incomingTransaction: IncomingTransactionAA) {
     transaction.chainId = parseInt(incomingTransaction.chainId);
   }
   if (incomingTransaction.type != null && typeof incomingTransaction.type === 'string') {
-    transaction.type = parseInt(incomingTransaction.type);
+    transaction.type = parseTransactionType(incomingTransaction.type);
   }
   if (incomingTransaction.authorizationList?.length) {
     transaction.authorizationList = toSerializableAuthorizationList(

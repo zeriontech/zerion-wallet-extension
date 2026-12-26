@@ -419,9 +419,9 @@ export class PublicController {
   >) {
     // TODO: should we check transaction.from instead of currentAddress?
     const { origin, tabId } = await this.requireConnectedAccount(context, 'evm');
-    const [transaction, { clientScope } = { clientScope: undefined }] = params;
-    invariant(transaction, () => new InvalidParams());
-    validateDappTransaction(transaction);
+    const [incomingTransaction, { clientScope } = { clientScope: undefined }] = params;
+    invariant(incomingTransaction, () => new InvalidParams());
+    const transaction = validateDappTransaction(incomingTransaction);
     const searchParams = new URLSearchParams({
       origin,
       transaction: JSON.stringify(transaction),

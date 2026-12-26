@@ -914,6 +914,10 @@ describe('PublicController signing methods', () => {
       ],
       ['customData without paymaster params', { customData: { gasPerPubdata: '0xc350' } }],
       ['top-level paymaster params', { paymasterParams: PAYMASTER_PARAMS }],
+      ['a type with an invisible character', { type: '\u200b2' }],
+      ['a type with a leading space', { type: ' 2' }],
+      ['a type with trailing characters', { type: '2x' }],
+      ['the ZKsync transaction type', { type: '0x71' }],
     ])('refuses %s before any window opens', async (_label, fields) => {
       const { outcome, harness } = await run({
         method: 'eth_sendTransaction',
@@ -926,6 +930,10 @@ describe('PublicController signing methods', () => {
     it.each([
       ['a plain transaction', {}],
       ['an explicit null customData', { customData: null }],
+      ['type 0', { type: 0 }],
+      ['type 1', { type: 1 }],
+      ['type 2', { type: 2 }],
+      ['a hex type', { type: '0x2' }],
     ])('opens the approval window for %s', async (_label, fields) => {
       const { outcome, harness } = await run({
         method: 'eth_sendTransaction',
