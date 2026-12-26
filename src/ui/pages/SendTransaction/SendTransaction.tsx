@@ -287,6 +287,7 @@ function TransactionDefaultView({
   interpretation: InterpretResponse | null | undefined;
   interpretQuery: {
     isInitialLoading: boolean;
+    isFetching: boolean;
     isError: boolean;
   };
   populatedTransaction: IncomingTransactionWithChainId;
@@ -630,6 +631,16 @@ function SendTransactionContent({
     refetchOnWindowFocus: false,
   });
 
+  /**
+   * The check will run, but it waits for gas prices or for the sponsorship
+   * eligibility. This is not the same as a request that is never checked.
+   */
+  const isInterpretationPending =
+    !interpretQuery.data &&
+    !interpretQuery.isError &&
+    Boolean(network?.flags.supportsSimulations) &&
+    (isWaitingForGasrices || (paymasterPossible && eligibilityQuery.isLoading));
+
   const interpretationHasCriticalWarning = hasCriticalWarning(interpretQuery.data?.data.warnings);
 
   /**
@@ -779,7 +790,11 @@ function SendTransactionContent({
             allowanceQuantityCommon={allowanceQuantityCommon || null}
             customAllowanceQuantityBase={allowanceQuantityBase || null}
             interpretation={interpretQuery.data}
-            interpretQuery={interpretQuery}
+            interpretQuery={{
+              isInitialLoading: interpretQuery.isInitialLoading || isInterpretationPending,
+              isFetching: interpretQuery.isFetching,
+              isError: interpretQuery.isError,
+            }}
             populatedTransaction={populatedTransaction}
             configuration={configuration}
             onConfigurationChange={handleConfigurationChange}

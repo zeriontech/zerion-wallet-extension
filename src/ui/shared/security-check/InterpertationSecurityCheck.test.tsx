@@ -1,11 +1,17 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type {
+  InterpretResponse,
   Warning,
   WarningSeverity,
 } from 'src/modules/zerion-api/requests/wallet-simulate-transaction';
+import { InterpretationSecurityCheck } from './InterpertationSecurityCheck';
 import { WarningList } from './WarningList';
 import { getSecurityCheckView, getWarningKind } from './warningPresentation';
+
+vi.mock('src/ui/components/PortalToRootNode', () => ({ PortalToRootNode: () => null }));
+// The dialogs need a DOM, which unit tests do not have
+vi.mock('src/ui/ui-kit/ModalDialogs/BottomSheetDialog', () => ({ BottomSheetDialog: () => null }));
 
 function warning(
   severity: WarningSeverity,
@@ -111,5 +117,54 @@ describe('WarningList', () => {
     expect(keys.every(Boolean)).toBe(true);
     expect(new Set(keys).size).toBe(keys.length);
     expect(render([first, second]).match(/Safe settings change/g)).toHaveLength(2);
+  });
+});
+
+const idle = { isInitialLoading: false, isFetching: false, isError: false };
+const result = (warnings: Warning[] = []): InterpretResponse => ({
+  data: { action: null, warnings },
+});
+
+function renderCheck(
+  interpretation: InterpretResponse | null | undefined,
+  interpretQuery: Partial<typeof idle> = {},
+) {
+  return renderToStaticMarkup(
+    <InterpretationSecurityCheck
+      interpretation={interpretation}
+      interpretQuery={{ ...idle, ...interpretQuery }}
+    />,
+  );
+}
+
+describe('InterpretationSecurityCheck', () => {
+  test.each([
+    ['the check was disabled', undefined],
+    ['the network does not support simulations', null],
+  ])('reads "Not checked" when %s', (_name, interpretation) => {
+    const html = renderCheck(interpretation);
+    expect(html).toContain('Not checked');
+    expect(html).not.toContain('No Risks Found');
+    expect(html).not.toContain('--positive');
+  });
+
+  test('keeps loading while there is no result yet', () => {
+    expect(renderCheck(undefined, { isInitialLoading: true })).toContain('Simulating...');
+    // A previous query answered with nothing and the next one is in flight
+    expect(renderCheck(null, { isFetching: true })).toContain('Simulating...');
+  });
+
+  test('reads "Unverified" when the check failed', () => {
+    expect(renderCheck(undefined, { isError: true })).toContain('Unverified');
+  });
+
+  test('reads "No Risks Found" only for a real result', () => {
+    const html = renderCheck(result());
+    expect(html).toContain('No Risks Found');
+    expect(html).not.toContain('Not checked');
+  });
+
+  test('keeps showing a result while it is refreshed', () => {
+    expect(renderCheck(result(), { isFetching: true })).toContain('No Risks Found');
   });
 });

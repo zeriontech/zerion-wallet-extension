@@ -137,7 +137,7 @@ const TESTS = [
   ],
   [
     'safe-tx-preview-chain.spec.ts',
-    'an unsupported domain chain keeps the origin chain and hides the network',
+    'an unsupported domain chain is not checked and hides the network',
     4.0,
   ],
   [
@@ -145,10 +145,10 @@ const TESTS = [
     'a zero-padded hex domain chain id resolves to the same chain',
     4.0,
   ],
-  ['safe-tx-preview-chain.spec.ts', 'a lookalike SafeTx keeps the origin chain', 4.0],
+  ['safe-tx-preview-chain.spec.ts', 'a lookalike SafeTx simulates on its domain chain', 4.0],
   [
     'safe-tx-preview-chain.spec.ts',
-    'a non-SafeTx payload keeps simulating on the origin chain',
+    'a non-SafeTx payload simulates on its domain chain with a notice',
     4.0,
   ],
   ['safe-tx-details.spec.ts', 'shows the decoded transfer and the three Ledger hashes', 4.0],

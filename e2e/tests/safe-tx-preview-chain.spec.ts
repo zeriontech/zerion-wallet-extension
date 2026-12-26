@@ -45,8 +45,8 @@ const safeTxTypedData = {
   },
 };
 
-// Not a SafeTx, but it also carries a domain chain id. Such payloads keep the
-// dapp's selected chain.
+// Not a SafeTx, but it also carries a domain chain id, which is the only chain
+// the signature is valid on.
 const permitTypedData = {
   types: {
     Permit: [
@@ -106,9 +106,10 @@ async function openPreview(
   page: Page,
   extensionPopupUrl: string,
   typedData: Record<string, unknown>,
+  status = 'No Risks Found',
 ) {
   await page.goto(previewUrl(extensionPopupUrl, typedData));
-  await expect(page.getByRole('button', { name: 'No Risks Found' })).toBeVisible({
+  await expect(page.getByRole('button', { name: status })).toBeVisible({
     timeout: 30_000,
   });
 }
@@ -130,19 +131,26 @@ test('a canonical SafeTx preview simulates on its domain chain', async ({
   await expect(page.getByText('Ethereum', { exact: true })).toHaveCount(0);
 });
 
-test('an unsupported domain chain keeps the origin chain and hides the network', async ({
+test('an unsupported domain chain is not checked and hides the network', async ({
   context,
   extensionPopupUrl,
   page,
 }) => {
   const bodies = await recordSimulation(context);
-  await openPreview(page, extensionPopupUrl, {
-    ...safeTxTypedData,
-    domain: { ...safeTxTypedData.domain, chainId: 999999 },
-  });
+  await openPreview(
+    page,
+    extensionPopupUrl,
+    {
+      ...safeTxTypedData,
+      domain: { ...safeTxTypedData.domain, chainId: 4503599627370495 },
+    },
+    'Not checked',
+  );
 
-  expect(bodies.length).toBeGreaterThan(0);
-  expect(bodies[0]?.chain).toBe('ethereum');
+  // A check on the origin chain would say nothing about this signature
+  expect(bodies).toHaveLength(0);
+  await expect(page.getByRole('button', { name: 'No Risks Found' })).toHaveCount(0);
+  await expect(page.getByText(/does not support \(chain ID 4503599627370495\)/)).toBeVisible();
   await expect(page.getByText('Base', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Ethereum', { exact: true })).toHaveCount(0);
 });
@@ -163,7 +171,11 @@ test('a zero-padded hex domain chain id resolves to the same chain', async ({
   expect(bodies.every((body) => body.chain === 'base')).toBe(true);
 });
 
-test('a lookalike SafeTx keeps the origin chain', async ({ context, extensionPopupUrl, page }) => {
+test('a lookalike SafeTx simulates on its domain chain', async ({
+  context,
+  extensionPopupUrl,
+  page,
+}) => {
   const bodies = await recordSimulation(context);
   await openPreview(page, extensionPopupUrl, {
     ...safeTxTypedData,
@@ -171,11 +183,11 @@ test('a lookalike SafeTx keeps the origin chain', async ({ context, extensionPop
   });
 
   expect(bodies.length).toBeGreaterThan(0);
-  expect(bodies[0]?.chain).toBe('ethereum');
-  expect(bodies.every((body) => body.chain === 'ethereum')).toBe(true);
+  expect(bodies[0]?.chain).toBe('base');
+  expect(bodies.every((body) => body.chain === 'base')).toBe(true);
 });
 
-test('a non-SafeTx payload keeps simulating on the origin chain', async ({
+test('a non-SafeTx payload simulates on its domain chain with a notice', async ({
   context,
   extensionPopupUrl,
   page,
@@ -184,8 +196,10 @@ test('a non-SafeTx payload keeps simulating on the origin chain', async ({
   await openPreview(page, extensionPopupUrl, permitTypedData);
 
   expect(bodies.length).toBeGreaterThan(0);
-  expect(bodies[0]?.chain).toBe('ethereum');
-  expect(bodies.every((body) => body.chain === 'ethereum')).toBe(true);
-  await expect(page.getByText('Base', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Ethereum', { exact: true })).toHaveCount(0);
+  expect(bodies[0]?.chain).toBe('base');
+  expect(bodies.every((body) => body.chain === 'base')).toBe(true);
+  await expect(page.getByText('Base', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('This signature is for Base, but the site is connected to Ethereum.'),
+  ).toBeVisible();
 });

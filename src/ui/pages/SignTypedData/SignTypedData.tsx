@@ -62,11 +62,17 @@ import { getHardwareError } from '@zeriontech/hardware-wallet-connection';
 import { useGlobalPreferences } from 'src/ui/features/preferences/usePreferences';
 import type { PopoverToastHandle } from '../Settings/PopoverToast';
 import { PopoverToast } from '../Settings/PopoverToast';
+import { TransactionWarning } from '../SendTransaction/TransactionWarnings/TransactionWarning';
 import { AddressActionNetworkFee } from '../SendTransaction/TransactionConfiguration/TransactionConfiguration';
 import { NetworkIcon } from 'src/ui/components/NetworkIcon';
 import { TypedDataAdvancedView } from './TypedDataAdvancedView';
 import { getPreviewAccount, PreviewAccountLine } from './PreviewAccountLine';
-import { resolvePreviewChain } from './resolvePreviewChain';
+import {
+  getDomainChainId,
+  getPreviewChainNotice,
+  resolvePreviewChain,
+  shouldShowPreviewNetwork,
+} from './resolvePreviewChain';
 import { SafeTxDetails } from './SafeTxDetails';
 import {
   getExtraFeeProtectionDecision,
@@ -105,6 +111,7 @@ function TypedDataDefaultView({
   wallet,
   network,
   showNetwork,
+  chainNotice,
   typedDataRaw,
   typedData,
   interpretQuery,
@@ -121,12 +128,13 @@ function TypedDataDefaultView({
   wallet: ExternallyOwnedAccount;
   network: NetworkInfo;
   showNetwork: boolean;
+  chainNotice: string | null;
   typedDataRaw: string;
   typedData: TypedData;
   interpretQuery: {
     isInitialLoading: boolean;
+    isFetching: boolean;
     isError: boolean;
-    isFetched: boolean;
   };
   interpretation?: SignatureInterpretResponse | null;
   allowanceQuantityCommon: string | null;
@@ -360,6 +368,7 @@ function TypedDataDefaultView({
               <UIText kind="small/regular">{network.name}</UIText>
             </HStack>
           ) : null}
+          {chainNotice ? <TransactionWarning message={chainNotice} /> : null}
           {isFeeBlocked && extraFeeDecision.summary ? (
             <HyperliquidFeeBlocked
               summary={extraFeeDecision.summary}
@@ -569,19 +578,32 @@ function SignTypedDataContent({
     suspense: true,
   });
 
-  const { networks } = useNetworks(chain ? [chain.toString()] : undefined);
-  // A canonical SafeTx belongs to the chain in its EIP-712 domain, which can
-  // differ from the chain the dapp has selected for its origin. Only a domain
-  // chain is shown as the transaction's network; a fallback keeps today's
-  // origin-chain preview without adding a network row.
+  const { preferences } = usePreferences();
+  const source = preferences?.testnetMode?.on ? 'testnet' : 'mainnet';
+
+  const { networks: originNetworks, loadNetworkByChainId } = useNetworks(
+    chain ? [chain.toString()] : undefined,
+  );
+  // The signature belongs to the chain in its EIP-712 domain, which can differ
+  // from the chain the dapp has selected for its origin and may not be loaded.
+  const domainChainId = getDomainChainId(typedData);
+  const domainNetworksQuery = useQuery({
+    queryKey: ['loadNetworkByChainId', domainChainId, source],
+    queryFn: () => (domainChainId ? loadNetworkByChainId(domainChainId) : null),
+    enabled: Boolean(
+      domainChainId && originNetworks && !originNetworks.hasNetworkById(domainChainId),
+    ),
+    suspense: false,
+    useErrorBoundary: false,
+    retry: 1,
+  });
+  const isLoadingDomainNetwork = domainNetworksQuery.isInitialLoading;
+  const networks = domainNetworksQuery.data ?? originNetworks;
   const preview =
     chain && networks ? resolvePreviewChain({ typedData, fallbackChain: chain, networks }) : null;
   const previewChain = preview?.chain ?? null;
   const chainId = previewChain && networks ? networks.getChainId(previewChain) : null;
   const network = previewChain && networks ? networks.getByNetworkId(previewChain) : null;
-
-  const { preferences } = usePreferences();
-  const source = preferences?.testnetMode?.on ? 'testnet' : 'mainnet';
 
   const { data: interpretation, ...interpretQuery } = useQuery({
     queryKey: [
@@ -606,7 +628,10 @@ function SignTypedDataContent({
             { source },
           )
         : null,
-    enabled: Boolean(chainId && network?.flags.supportsSimulations),
+    // A check on any chain but the signature's own would be meaningless
+    enabled: Boolean(
+      chainId && network?.flags.supportsSimulations && preview?.source !== 'unsupported',
+    ),
     suspense: false,
     retry: 1,
     refetchOnMount: false,
@@ -649,10 +674,23 @@ function SignTypedDataContent({
             clientScope={clientScope}
             wallet={wallet}
             network={network}
-            showNetwork={preview?.source === 'domain'}
+            showNetwork={Boolean(
+              chain &&
+              preview &&
+              shouldShowPreviewNetwork({ typedData, preview, fallbackChain: chain }),
+            )}
+            chainNotice={
+              chain && preview && networks && !isLoadingDomainNetwork
+                ? getPreviewChainNotice({ typedData, preview, fallbackChain: chain, networks })
+                : null
+            }
             typedDataRaw={typedDataRaw}
             typedData={typedData}
-            interpretQuery={interpretQuery}
+            interpretQuery={{
+              isInitialLoading: interpretQuery.isInitialLoading || isLoadingDomainNetwork,
+              isFetching: interpretQuery.isFetching,
+              isError: interpretQuery.isError,
+            }}
             interpretation={interpretation}
             customAllowanceQuantityBase={allowanceQuantityBase}
             allowanceQuantityBase={allowanceQuantityBase || requestedAllowanceQuantityBase}
