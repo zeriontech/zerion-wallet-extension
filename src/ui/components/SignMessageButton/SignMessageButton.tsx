@@ -75,6 +75,7 @@ export const SignMessageButton = React.forwardRef(function SignMessageButton(
   const personalSignMutation = useMutation({
     mutationFn: async (params: PersonalSignParams) => {
       if (isDeviceAccount(wallet)) {
+        await walletPort.request('assertSignerAddress', { address: wallet.address });
         const { params: methodParams, ...messageContextParams } = params;
         const [message] = methodParams;
         invariant(hardwareSignRef.current, 'HardwareSignMessage must be mounted');
@@ -89,7 +90,7 @@ export const SignMessageButton = React.forwardRef(function SignMessageButton(
         });
         return signature;
       } else {
-        return await walletPort.request('personalSign', params);
+        return await walletPort.request('personalSign', { ...params, address: wallet.address });
       }
     },
   });
@@ -98,6 +99,7 @@ export const SignMessageButton = React.forwardRef(function SignMessageButton(
     mutationFn: async (params: SignTypedDataParams) => {
       const { typedData, ...typedDataContext } = params;
       if (isDeviceAccount(wallet)) {
+        await walletPort.request('assertSignerAddress', { address: wallet.address });
         invariant(hardwareSignRef.current, 'HardwareSignMessage must be mounted');
         let signature = await hardwareSignRef.current.signTypedData_v4(typedData);
         if (legacySigning) {
@@ -111,6 +113,7 @@ export const SignMessageButton = React.forwardRef(function SignMessageButton(
         return signature;
       } else {
         return await walletPort.request('signTypedData_v4', {
+          address: wallet.address,
           typedData,
           typedDataContext,
         });
@@ -121,12 +124,16 @@ export const SignMessageButton = React.forwardRef(function SignMessageButton(
   const solanaSignMutation = useMutation({
     mutationFn: async (params: SolanaSignMessageParams) => {
       if (isDeviceAccount(wallet)) {
+        await walletPort.request('assertSignerAddress', { address: wallet.address });
         invariant(hardwareSignRef.current, 'HardwareSignMessage must be mounted');
         const { messageHex: message } = params;
         const signature = await hardwareSignRef.current.solana_signMessage(message);
         return signature;
       } else {
-        const result = await walletPort.request('solana_signMessage', params);
+        const result = await walletPort.request('solana_signMessage', {
+          ...params,
+          address: wallet.address,
+        });
         return result.signatureSerialized;
       }
     },
@@ -158,6 +165,7 @@ export const SignMessageButton = React.forwardRef(function SignMessageButton(
     <>
       <KeyboardShortcut
         combination="mod+enter"
+        confirmation={true}
         onKeyDown={() => onClick?.()}
         disabled={!shortcutActive}
       />
@@ -186,6 +194,7 @@ export const SignMessageButton = React.forwardRef(function SignMessageButton(
         <>
           <KeyboardShortcut
             combination="mod+enter"
+            confirmation={true}
             onKeyDown={() => handleClick(null)}
             disabled={!shortcutActive}
           />

@@ -36,7 +36,11 @@ import type { Chain } from 'src/modules/networks/Chain';
 import { createChain } from 'src/modules/networks/Chain';
 import { prepareGasAndNetworkFee } from 'src/modules/ethereum/transactions/fetchAndAssignGasPrice';
 import type { TypedData } from 'src/modules/ethereum/message-signing/TypedData';
-import { prepareTypedData } from 'src/modules/ethereum/message-signing/prepareTypedData';
+import { normalizeTypedData } from 'src/modules/ethereum/message-signing/normalizeTypedData';
+import {
+  prepareTypedData,
+  toTypedData,
+} from 'src/modules/ethereum/message-signing/prepareTypedData';
 import { toUtf8String } from 'src/modules/ethereum/message-signing/toUtf8String';
 import { removeSignature } from 'src/modules/ethereum/transactions/removeSignature';
 import { normalizeAddress } from 'src/shared/normalizeAddress';
@@ -78,12 +82,17 @@ import {
   broadcastTransactionPatched,
   checkEip712Tx,
 } from 'src/modules/ethereum/account-abstraction/zksync-patch';
+import {
+  isZerionOriginatedTx,
+  shouldSignAsPaymasterTx,
+} from 'src/modules/ethereum/account-abstraction/paymasterPolicy';
 import { isSolanaAddress } from 'src/modules/solana/shared';
 import { solFromBase64, solToBase64 } from 'src/modules/solana/transactions/create';
 import { fromSecretKeyToEd25519 } from 'src/modules/solana/keypairs';
 import type { SolSignTransactionResult } from 'src/modules/solana/transactions/SolTransactionResponse';
 import type { BlockchainType } from 'src/shared/wallet/classifiers';
 import { uint8ArrayToBase64 } from 'src/modules/crypto';
+import { isSolanaTransactionPayload } from 'src/modules/solana/isSolanaTransactionPayload';
 import { SolanaSigning } from 'src/modules/solana/signing';
 import type { AtLeastOneOf } from 'src/shared/type-utils/OneOf';
 import type { StringBase64 } from 'src/shared/types/StringBase64';
@@ -1218,6 +1227,29 @@ export class Wallet {
     return chainId;
   }
 
+  /**
+   * A signing request belongs to the wallet it was opened for. The selected
+   * wallet may change while the request is open, so every signing method must
+   * check it right before it takes the key.
+   */
+  private ensureSignerAddress(address: string) {
+    invariant(address, () => new InvalidParams());
+    const currentAddress = this.ensureCurrentAddress();
+    if (normalizeAddress(address) !== normalizeAddress(currentAddress)) {
+      throw new Error('This request was opened for a different wallet');
+    }
+    return currentAddress;
+  }
+
+  /** For hardware wallets: they sign in the UI, which must check the wallet first */
+  async assertSignerAddress({
+    params: { address },
+    context,
+  }: WalletMethodParams<{ address: string }>) {
+    this.verifyInternalOrigin(context);
+    this.ensureSignerAddress(address);
+  }
+
   private async sendTransaction({
     transaction: incomingTransaction,
     txContext,
@@ -1252,6 +1284,11 @@ export class Wallet {
     const networksStore = getNetworksStore(Model.getPreferences(this.record));
     const networks = await networksStore.loadNetworksByChainId(chainId);
     const network = networks.getNetworkById(chainId);
+    const isPaymasterTx = shouldSignAsPaymasterTx({
+      transaction: incomingTransaction,
+      network,
+      isZerionOriginated: isZerionOriginatedTx(txContext),
+    });
     const prepared = prepareTransaction(incomingTransaction);
     const txWithFee =
       initiator === INTERNAL_ORIGIN
@@ -1259,9 +1296,7 @@ export class Wallet {
         : (await prepareGasAndNetworkFee(prepared, networks, 'node')).transaction;
     const transaction = await prepareNonce(txWithFee, network);
 
-    const paymasterEligible = Boolean(transaction.customData?.paymasterParams);
-
-    if (paymasterEligible) {
+    if (isPaymasterTx) {
       try {
         const eip712Tx = omit(transaction, ['authorizationList']); // authorizationList can't be part of EIP712 transaction
         const { chainId } = eip712Tx;
@@ -1269,7 +1304,7 @@ export class Wallet {
         const typedData = createTypedData(eip712Tx);
         const signature = await this.signTypedData_v4({
           context,
-          params: { typedData, typedDataContext: txContext },
+          params: { address: currentAddress, typedData, typedDataContext: txContext },
         });
         const rawTransaction = serializePaymasterTx({
           transaction: eip712Tx,
@@ -1335,6 +1370,7 @@ export class Wallet {
     params,
     context,
   }: WalletMethodParams<{
+    address: string;
     transaction: StringBase64;
     params: TransactionContextParams;
     /** Whether to emit 'transactionSent' event */
@@ -1343,7 +1379,7 @@ export class Wallet {
     this.verifyInternalOrigin(context);
     this.ensureStringOrigin(context);
     this.ensureRecord(this.record);
-    const currentAddress = this.ensureCurrentAddress();
+    const currentAddress = this.ensureSignerAddress(params.address);
     // TODO: infer signer address from transaction instead
     invariant(isSolanaAddress(currentAddress), 'Active address is not solana');
     const { transaction: txBase64, params: transactionContextParams, silent = false } = params;
@@ -1381,13 +1417,14 @@ export class Wallet {
     params,
     context,
   }: WalletMethodParams<{
+    address: string;
     transactions: StringBase64[];
     params: TransactionContextParams;
   }>): Promise<SolSignTransactionResult[]> {
     this.verifyInternalOrigin(context);
     this.ensureStringOrigin(context);
     this.ensureRecord(this.record);
-    const currentAddress = this.ensureCurrentAddress();
+    const currentAddress = this.ensureSignerAddress(params.address);
     const { transactions: txsBase64, params: transactionContextParams } = params;
     invariant(txsBase64 && Array.isArray(txsBase64), () => new InvalidParams());
     invariant(txsBase64.length > 0, 'No transactions provided');
@@ -1484,6 +1521,7 @@ export class Wallet {
     params,
     context,
   }: WalletMethodParams<{
+    address: string;
     transaction: StringBase64;
     params: TransactionContextParams;
   }>): Promise<SolSignTransactionResult> {
@@ -1529,6 +1567,9 @@ export class Wallet {
   }: WalletMethodParams<{ signerAddress: string; messageHex: string } & MessageContextParams>) {
     this.verifyInternalOrigin(context);
     const messageUint8 = ethers.getBytes(messageHex);
+    if (isSolanaTransactionPayload(messageUint8)) {
+      throw new Error('A transaction cannot be signed as a message');
+    }
     const keypair = this.getKeypairByAddress(signerAddress);
     const result = SolanaSigning.signMessage(messageUint8, keypair);
     this.registerPersonalSign({
@@ -1544,16 +1585,16 @@ export class Wallet {
   }
 
   async solana_signMessage({
-    params,
+    params: { address, ...params },
     context,
-  }: WalletMethodParams<{ messageHex: string } & MessageContextParams>): Promise<{
+  }: WalletMethodParams<{ address: string; messageHex: string } & MessageContextParams>): Promise<{
     signatureSerialized: string;
   }> {
     this.verifyInternalOrigin(context);
     this.ensureRecord(this.record);
-    const address = this.ensureCurrentAddress();
+    const signerAddress = this.ensureSignerAddress(address);
     return this.solana_signMessageWithAddress({
-      params: { signerAddress: address, ...params },
+      params: { signerAddress, ...params },
       context,
     });
   }
@@ -1623,9 +1664,10 @@ export class Wallet {
   }
 
   async signTypedData_v4({
-    params: { typedData: rawTypedData, typedDataContext: messageContextParams },
+    params: { address, typedData: rawTypedData, typedDataContext: messageContextParams },
     context,
   }: WalletMethodParams<{
+    address: string;
     typedData: TypedData | string;
     typedDataContext: MessageContextParams;
   }>) {
@@ -1633,13 +1675,15 @@ export class Wallet {
     if (!rawTypedData) {
       throw new InvalidParams();
     }
+    const typedData = normalizeTypedData(toTypedData(rawTypedData));
+    this.ensureSignerAddress(address);
     const signer = this.getOfflineSigner();
-    const signature = signTypedData(rawTypedData, signer);
+    const signature = signTypedData(typedData, signer);
 
     this.registerTypedDataSign({
       params: {
         address: signer.address,
-        typedData: rawTypedData,
+        typedData,
         ...messageContextParams,
       },
     });
@@ -1701,12 +1745,14 @@ export class Wallet {
 
   async personalSign({
     params: {
+      address,
       params: [message],
       ...messageContextParams
     },
     context,
   }: WalletMethodParams<
     {
+      address: string;
       params: [string, string?, string?];
     } & MessageContextParams
   >) {
@@ -1714,7 +1760,7 @@ export class Wallet {
     if (message == null) {
       throw new InvalidParams();
     }
-    const currentAddress = this.ensureCurrentAddress();
+    const currentAddress = this.ensureSignerAddress(address);
     return this.signMessage({
       params: {
         signerAddress: currentAddress,

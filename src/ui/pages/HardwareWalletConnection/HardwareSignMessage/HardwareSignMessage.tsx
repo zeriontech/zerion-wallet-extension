@@ -10,6 +10,8 @@ import { VStack } from 'src/ui/ui-kit/VStack';
 import { useMutation } from '@tanstack/react-query';
 import { invariant } from 'src/shared/invariant';
 import type { TypedData } from 'src/modules/ethereum/message-signing/TypedData';
+import { normalizeTypedData } from 'src/modules/ethereum/message-signing/normalizeTypedData';
+import { toTypedData } from 'src/modules/ethereum/message-signing/prepareTypedData';
 import { TextPulse } from 'src/ui/components/TextPulse';
 import { BottomSheetDialog } from 'src/ui/ui-kit/ModalDialogs/BottomSheetDialog';
 import { isRpcRequest } from 'src/shared/custom-rpc';
@@ -106,7 +108,8 @@ export const HardwareSignMessage = React.forwardRef(function HardwareSignMessage
           {
             id: nanoid(),
             method: 'signTypedData_v4',
-            params: { derivationPath, typedData },
+            // Same values as the software path signs and the page shows
+            params: { derivationPath, typedData: normalizeTypedData(toTypedData(typedData)) },
           },
           iframeRef.current.contentWindow,
         );

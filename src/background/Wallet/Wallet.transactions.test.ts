@@ -2,11 +2,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/tes
 import {
   Connection,
   Keypair,
+  PublicKey,
   SystemProgram,
   Transaction,
   TransactionInstruction,
   SendTransactionError,
 } from '@solana/web3.js';
+import { ethers } from 'ethers';
+import nacl from 'tweetnacl';
 import { Wallet } from './Wallet';
 import { INTERNAL_ORIGIN } from 'src/background/constants';
 import { emitter } from 'src/background/events';
@@ -112,6 +115,8 @@ vi.mock('webextension-polyfill', () => {
   return { default: browser };
 });
 
+const networkState = vi.hoisted(() => ({ supportsSponsoredTransactions: false }));
+
 vi.mock('src/modules/networks/networks-store.background', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
@@ -120,7 +125,10 @@ vi.mock('src/modules/networks/networks-store.background', async (importOriginal)
     getNetworksStore: () => ({
       fetchNetworkById: async () => ({ id: 'solana' }),
       loadNetworksByChainId: async () => ({
-        getNetworkById: () => ({ id: 'ethereum' }),
+        getNetworkById: () => ({
+          id: 'ethereum',
+          flags: { supportsSponsoredTransactions: networkState.supportsSponsoredTransactions },
+        }),
       }),
     }),
   };
@@ -262,7 +270,11 @@ describe('Solana signing failures', () => {
     });
 
     const promise = wallet.solana_signAndSendTransaction({
-      params: { transaction: createSignedTransaction(), params: createTxContext() },
+      params: {
+        address: SOLANA_ADDRESS,
+        transaction: createSignedTransaction(),
+        params: createTxContext(),
+      },
       context: { origin: INTERNAL_ORIGIN },
     });
 
@@ -291,7 +303,7 @@ describe('Solana signing failures', () => {
     );
 
     const promise = wallet.solana_signAndSendTransaction({
-      params: { transaction: signed, params: createTxContext() },
+      params: { address: SOLANA_ADDRESS, transaction: signed, params: createTxContext() },
       context: { origin: INTERNAL_ORIGIN },
     });
 
@@ -310,7 +322,11 @@ describe('Solana signing failures', () => {
     });
 
     const promise = wallet.solana_signTransaction({
-      params: { transaction: createSignedTransaction(), params: createTxContext() },
+      params: {
+        address: SOLANA_ADDRESS,
+        transaction: createSignedTransaction(),
+        params: createTxContext(),
+      },
       context: { origin: INTERNAL_ORIGIN },
     });
 
@@ -332,6 +348,7 @@ describe('Solana signing failures', () => {
 
     const promise = wallet.solana_signAllTransactions({
       params: {
+        address: SOLANA_ADDRESS,
         transactions: [createSignedTransaction(), createSignedTransaction()],
         params: txContext,
       },
@@ -421,5 +438,301 @@ describe('EVM dapp signing fees', () => {
         method,
       ]),
     );
+  });
+});
+
+describe('paymaster transactions', () => {
+  const from = '0x0000000000000000000000000000000000000001';
+  const paymaster = '0x0000000000000000000000000000000000000003';
+  const transaction = {
+    type: 113,
+    from,
+    to: '0x0000000000000000000000000000000000000002',
+    chainId: 324,
+    nonce: 0,
+    gasLimit: '0x5208',
+    maxFeePerGas: '0x10',
+    maxPriorityFeePerGas: '0x0',
+    customData: { paymasterParams: { paymaster, paymasterInput: '0x' } },
+  };
+
+  function setup({ supportsSponsoredTransactions }: { supportsSponsoredTransactions: boolean }) {
+    networkState.supportsSponsoredTransactions = supportsSponsoredTransactions;
+    const wallet = new Wallet('test-wallet', null, {} as never);
+    const internals = wallet as unknown as WalletInternals;
+    vi.spyOn(wallet, 'ensureCurrentAddress').mockReturnValue(from);
+    vi.spyOn(wallet, 'getChainIdForOrigin').mockResolvedValue('0x144' as ChainId);
+    vi.spyOn(internals, 'assertNetworkMode').mockResolvedValue({ mode: 'default' });
+    const getSigner = vi.spyOn(internals, 'getSigner').mockRejectedValue(new Error('signer used'));
+    const signTypedData = vi
+      .spyOn(wallet, 'signTypedData_v4')
+      .mockResolvedValue(`0x${'11'.repeat(32)}${'22'.repeat(32)}1b`);
+    const broadcast = vi
+      .spyOn(wallet, 'sendSignedTransaction')
+      .mockResolvedValue({ hash: '0xhash' } as never);
+    const send = (context: Partial<TransactionContextParams>) =>
+      wallet.signAndSendTransaction({
+        params: [{ ...transaction }, createTxContext({ chain: 'zksync-era', ...context })],
+        context: { origin: INTERNAL_ORIGIN },
+      });
+    return { send, signTypedData, broadcast, getSigner };
+  }
+
+  afterEach(() => {
+    networkState.supportsSponsoredTransactions = false;
+  });
+
+  test.each([true, false])(
+    'never signs paymaster data the wallet did not add itself (sponsored chain: %s)',
+    async (supportsSponsoredTransactions) => {
+      const { send, signTypedData, broadcast, getSigner } = setup({
+        supportsSponsoredTransactions,
+      });
+      await expect(send({ initiator: 'https://dapp.test' })).rejects.toThrow(/paymaster/i);
+      expect(signTypedData).not.toHaveBeenCalled();
+      expect(broadcast).not.toHaveBeenCalled();
+      expect(getSigner).not.toHaveBeenCalled();
+    },
+  );
+
+  test('refuses a sponsored transaction on a chain without sponsorship', async () => {
+    const { send, signTypedData } = setup({ supportsSponsoredTransactions: false });
+    await expect(send({ initiator: INTERNAL_ORIGIN })).rejects.toThrow(/paymaster/i);
+    await expect(send({ initiator: 'https://dapp.test', sponsoredByZerion: true })).rejects.toThrow(
+      /paymaster/i,
+    );
+    expect(signTypedData).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['started in the wallet', { initiator: INTERNAL_ORIGIN }],
+    [
+      'started by a site and sponsored by Zerion',
+      { initiator: 'https://dapp.test', sponsoredByZerion: true },
+    ],
+  ])('signs a sponsored transaction %s', async (_label, context) => {
+    vi.spyOn(rpcRequest, 'sendRpcRequest').mockResolvedValue({
+      jsonrpc: '2.0',
+      id: 1,
+      result: '0x5208',
+    });
+    const { send, signTypedData, broadcast } = setup({ supportsSponsoredTransactions: true });
+    await expect(send(context)).resolves.toEqual({ hash: '0xhash' });
+    expect(signTypedData).toHaveBeenCalledTimes(1);
+    expect(broadcast).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('solana_signMessageWithAddress', () => {
+  const keypair = Keypair.fromSeed(new Uint8Array(32).fill(1));
+  const signerAddress = keypair.publicKey.toBase58();
+
+  function sign(message: Uint8Array) {
+    const wallet = new Wallet('test-wallet', null, {} as never);
+    vi.spyOn(
+      wallet as unknown as { getKeypairByAddress: () => Keypair },
+      'getKeypairByAddress',
+    ).mockReturnValue(keypair);
+    return wallet.solana_signMessageWithAddress({
+      params: {
+        signerAddress,
+        messageHex: ethers.hexlify(message),
+        initiator: 'https://dapp.test',
+        clientScope: null,
+      },
+      context: { origin: INTERNAL_ORIGIN },
+    });
+  }
+
+  test('refuses to sign transaction bytes as a message', async () => {
+    const transaction = new Transaction({
+      feePayer: keypair.publicKey,
+      recentBlockhash: PublicKey.default.toBase58(),
+    }).add(
+      SystemProgram.transfer({
+        fromPubkey: keypair.publicKey,
+        toPubkey: keypair.publicKey,
+        lamports: 1,
+      }),
+    );
+    await expect(sign(transaction.serializeMessage())).rejects.toThrow(/transaction/i);
+  });
+
+  test('signs a text message', async () => {
+    const message = new TextEncoder().encode('Sign in to dapp.test');
+    const { signatureSerialized } = await sign(message);
+    expect(
+      nacl.sign.detached.verify(
+        message,
+        Uint8Array.from(Buffer.from(signatureSerialized, 'base64')),
+        keypair.publicKey.toBytes(),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe('a request is signed only by the wallet it was opened for', () => {
+  const evmSigner = new ethers.Wallet(`0x${'11'.repeat(32)}`);
+  const keypair = Keypair.fromSeed(new Uint8Array(32).fill(1));
+  const solanaAddress = keypair.publicKey.toBase58();
+  const messageContext = { initiator: 'https://dapp.test', clientScope: null };
+  const context = { origin: INTERNAL_ORIGIN };
+  const otherEvm = '0x0000000000000000000000000000000000000002';
+  const otherSolana = Keypair.fromSeed(new Uint8Array(32).fill(2)).publicKey.toBase58();
+
+  const typedData = {
+    domain: { name: 'Test' },
+    primaryType: 'Mail',
+    types: { Mail: [{ name: 'contents', type: 'string' }] },
+    message: { contents: 'hello' },
+  };
+  const transaction = uint8ArrayToBase64(
+    new Transaction({
+      feePayer: keypair.publicKey,
+      recentBlockhash: PublicKey.default.toBase58(),
+    })
+      .add(
+        SystemProgram.transfer({
+          fromPubkey: keypair.publicKey,
+          toPubkey: keypair.publicKey,
+          lamports: 1,
+        }),
+      )
+      .serialize({ requireAllSignatures: false }),
+  ) as StringBase64;
+
+  type Request = (wallet: Wallet, address: string) => Promise<unknown>;
+  const solanaParams = () => createTxContext({ chain: 'solana' });
+
+  const requests: Array<[string, { address: string; other: string; sign: Request }]> = [
+    [
+      'signTypedData_v4',
+      {
+        address: evmSigner.address,
+        other: otherEvm,
+        sign: (wallet, address) =>
+          wallet.signTypedData_v4({
+            params: { address, typedData, typedDataContext: messageContext },
+            context,
+          }),
+      },
+    ],
+    [
+      'personalSign',
+      {
+        address: evmSigner.address,
+        other: otherEvm,
+        sign: (wallet, address) =>
+          wallet.personalSign({
+            params: { address, params: ['hello'], ...messageContext },
+            context,
+          }),
+      },
+    ],
+    [
+      'solana_signMessage',
+      {
+        address: solanaAddress,
+        other: otherSolana,
+        sign: (wallet, address) =>
+          wallet.solana_signMessage({
+            params: { address, messageHex: '0x68656c6c6f', ...messageContext },
+            context,
+          }),
+      },
+    ],
+    [
+      'solana_signTransaction',
+      {
+        address: solanaAddress,
+        other: otherSolana,
+        sign: (wallet, address) =>
+          wallet.solana_signTransaction({
+            params: { address, transaction, params: solanaParams() },
+            context,
+          }),
+      },
+    ],
+    [
+      'solana_signAndSendTransaction',
+      {
+        address: solanaAddress,
+        other: otherSolana,
+        sign: (wallet, address) =>
+          wallet.solana_signAndSendTransaction({
+            params: { address, transaction, params: solanaParams() },
+            context,
+          }),
+      },
+    ],
+    [
+      'solana_signAllTransactions',
+      {
+        address: solanaAddress,
+        other: otherSolana,
+        sign: (wallet, address) =>
+          wallet.solana_signAllTransactions({
+            params: { address, transactions: [transaction], params: solanaParams() },
+            context,
+          }),
+      },
+    ],
+  ];
+
+  function setup(currentAddress: string) {
+    const wallet = new Wallet('test-wallet', null, {} as never);
+    const internals = wallet as unknown as Record<
+      | 'ensureRecord'
+      | 'assertNetworkMode'
+      | 'getOfflineSigner'
+      | 'getOfflineSignerByAddress'
+      | 'getKeypairByAddress'
+      | 'broadcastSolanaTransaction',
+      () => unknown
+    >;
+    vi.spyOn(internals, 'ensureRecord').mockReturnValue(undefined);
+    vi.spyOn(internals, 'assertNetworkMode').mockResolvedValue({ mode: 'default' });
+    vi.spyOn(internals, 'broadcastSolanaTransaction').mockResolvedValue('sent');
+    vi.spyOn(wallet, 'ensureCurrentAddress').mockReturnValue(currentAddress);
+    const keys = [
+      vi.spyOn(internals, 'getOfflineSigner').mockReturnValue(evmSigner),
+      vi.spyOn(internals, 'getOfflineSignerByAddress').mockReturnValue(evmSigner),
+      vi.spyOn(internals, 'getKeypairByAddress').mockReturnValue(keypair),
+    ];
+    return { wallet, keys };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test.each(requests)('%s signs for the current wallet', async (_method, { address, sign }) => {
+    const { wallet } = setup(address);
+    await expect(sign(wallet, address)).resolves.toBeTruthy();
+  });
+
+  test.each(requests)(
+    '%s refuses after the wallet was switched',
+    async (_method, { address, other, sign }) => {
+      const { wallet, keys } = setup(other);
+      await expect((async () => sign(wallet, address))()).rejects.toThrow(/different wallet/);
+      for (const key of keys) {
+        expect(key).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  test('refuses a request that does not name its wallet', async () => {
+    const { wallet } = setup(evmSigner.address);
+    for (const [, { sign }] of requests) {
+      await expect((async () => sign(wallet, undefined as never))()).rejects.toThrow();
+    }
+  });
+
+  test('lets hardware flows check the wallet before using the device', async () => {
+    const { wallet } = setup(evmSigner.address);
+    const check = (address: string) => wallet.assertSignerAddress({ params: { address }, context });
+    await expect(check(evmSigner.address.toLowerCase())).resolves.toBeUndefined();
+    await expect(check(otherEvm)).rejects.toThrow(/different wallet/);
   });
 });

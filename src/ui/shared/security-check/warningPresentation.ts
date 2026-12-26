@@ -5,7 +5,27 @@ import type {
 import type { TransactionWarningKind } from 'src/ui/pages/SendTransaction/TransactionWarnings/TransactionWarning';
 import type { SecurityButtonKind } from './SecurityStatusButton';
 
-export type InterpretationMode = 'loading' | 'error' | 'success';
+export type InterpretationMode = 'loading' | 'error' | 'success' | 'notChecked';
+
+/**
+ * `success` needs an actual result. A disabled query, or one that answered
+ * without running the check, must not look like a passed check.
+ */
+export function getInterpretationMode({
+  interpretQuery: { isInitialLoading, isFetching, isError },
+  hasInterpretation,
+}: {
+  interpretQuery: { isInitialLoading: boolean; isFetching: boolean; isError: boolean };
+  hasInterpretation: boolean;
+}): InterpretationMode {
+  if (isInitialLoading || (isFetching && !hasInterpretation)) {
+    return 'loading';
+  }
+  if (isError) {
+    return 'error';
+  }
+  return hasInterpretation ? 'success' : 'notChecked';
+}
 
 /** Each warning card takes its own severity, not the highest one's. */
 export function getWarningKind(severity: WarningSeverity): TransactionWarningKind {
@@ -47,6 +67,9 @@ export function getSecurityCheckView(
   }
   if (mode === 'error') {
     return { kind: 'unknown', title: 'Unverified', dialog: 'error' };
+  }
+  if (mode === 'notChecked') {
+    return { kind: 'unknown', title: 'Not checked', dialog: 'notChecked' };
   }
   switch (warningSeverity) {
     case 'Red':

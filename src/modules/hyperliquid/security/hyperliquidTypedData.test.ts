@@ -7,6 +7,23 @@ import {
   parseHyperliquidFeePercent,
 } from './hyperliquidTypedData';
 
+const ACTION_FIELDS: Record<string, string> = {
+  ApproveAgent: 'string hyperliquidChain,address agentAddress,string agentName,uint64 nonce',
+  ApproveBuilderFee: 'string hyperliquidChain,string maxFeeRate,address builder,uint64 nonce',
+  Withdraw: 'string hyperliquidChain,string destination,string amount,uint64 time',
+  UsdSend: 'string hyperliquidChain,string destination,string amount,uint64 time',
+  SpotSend: 'string hyperliquidChain,string destination,string token,string amount,uint64 time',
+  SetReferrer: 'string hyperliquidChain,string code,uint64 nonce',
+  UserSetAbstraction: 'string hyperliquidChain,address user,string abstraction,uint64 nonce',
+};
+
+function parseFields(fields = 'string hyperliquidChain') {
+  return fields.split(',').map((field) => {
+    const [type, name] = field.split(' ');
+    return { name, type };
+  });
+}
+
 function hyperliquidTypedData(
   primaryType: string,
   message: Record<string, unknown> = {},
@@ -20,7 +37,7 @@ function hyperliquidTypedData(
     },
     types: {
       EIP712Domain: [],
-      [`HyperliquidTransaction:${primaryType}`]: [],
+      [`HyperliquidTransaction:${primaryType}`]: parseFields(ACTION_FIELDS[primaryType]),
     },
     primaryType: `HyperliquidTransaction:${primaryType}`,
     message,
@@ -168,6 +185,74 @@ describe('getHyperliquidSignatureSummary', () => {
     expect(getHyperliquidSignatureSummary(hyperliquidTypedData('SomeNewAction', {}))).toMatchObject(
       { kind: 'unknown', primaryType: 'SomeNewAction' },
     );
+  });
+});
+
+describe('the summary describes what is signed', () => {
+  const REFERRER = 'HyperliquidTransaction:SetReferrer';
+  /** A payload that claims one type in `primaryType` and signs another */
+  const withClaimedType = (typedData: TypedData, primaryType: string): TypedData => ({
+    ...typedData,
+    types: {
+      ...typedData.types,
+      Wrapper: [{ name: 'value', type: String(typedData.primaryType) }],
+    },
+    primaryType,
+  });
+  const usdSend = hyperliquidTypedData('UsdSend', {
+    hyperliquidChain: 'Mainnet',
+    destination: '0xabc',
+    amount: '100',
+    time: 1,
+  });
+
+  test('a declared primary type that is not signed is ignored', () => {
+    const summary = getHyperliquidSignatureSummary({
+      ...withClaimedType(usdSend, REFERRER),
+      message: { ...usdSend.message, code: 'ZERION' },
+    });
+    expect(summary).toMatchObject({
+      kind: 'usdSend',
+      rawPrimaryType: 'HyperliquidTransaction:UsdSend',
+      destination: '0xabc',
+      amount: '100',
+    });
+    expect(summary?.code).toBeUndefined();
+  });
+
+  test.each([undefined, REFERRER])(
+    'a payload whose type cannot be resolved is not described (%s)',
+    (primaryType) => {
+      const summary = getHyperliquidSignatureSummary({ ...usdSend, primaryType });
+      expect(summary?.kind).toBe('unknown');
+      expect(summary?.rawPrimaryType).toBe('');
+    },
+  );
+
+  test('message values outside the signed type are not shown', () => {
+    const summary = getHyperliquidSignatureSummary({
+      ...usdSend,
+      types: { 'HyperliquidTransaction:UsdSend': parseFields('string destination,uint64 amount') },
+    });
+    expect(summary?.destination).toBe('0xabc');
+    expect(summary?.amount).toBeUndefined();
+
+    const agent = hyperliquidTypedData('ApproveAgent', {
+      agent: '0x1111111111111111111111111111111111111111',
+    });
+    expect(getHyperliquidSignatureSummary(agent)?.agentAddress).toBeUndefined();
+  });
+
+  test('fee protection follows the signed type', () => {
+    const decision = getExtraFeeProtectionDecision({
+      origin: 'https://app.hyperliquid.xyz',
+      typedData: withClaimedType(
+        hyperliquidTypedData('ApproveBuilderFee', { maxFeeRate: '0.1%' }),
+        REFERRER,
+      ),
+      protectionEnabled: true,
+    });
+    expect(decision.blocked).toBe(true);
   });
 });
 

@@ -26,6 +26,11 @@ export type TransactionContextParams = {
   feeSource?: string | null;
   feeFormulaVersion?: string | null;
   initiator: string;
+  /**
+   * The wallet attached Zerion's own paymaster to this transaction. Set by the
+   * extension UI only, never from site input.
+   */
+  sponsoredByZerion?: boolean;
   clientScope: ClientScope | null;
   addressAction: AnyAddressAction | null;
   warningWasShown?: boolean;

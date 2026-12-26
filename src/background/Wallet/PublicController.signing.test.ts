@@ -1,3 +1,4 @@
+import { PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { Wallet } from './Wallet';
 import type { NotificationWindowProps } from '../NotificationWindow/NotificationWindow';
@@ -784,6 +785,58 @@ describe('PublicController signing methods', () => {
     );
   });
 
+  describe('a request belongs to the wallet it was opened for', () => {
+    const OTHER_WALLET = 'other-wallet';
+
+    async function openRequest(methodCase: MethodCase) {
+      const harness = createHarness({
+        address: methodCase.address,
+        connected: true,
+        ensureThrows: false,
+        device: false,
+        bluetooth: false,
+      });
+      const promise = harness.controller[methodCase.method]({
+        id: 'request-1',
+        params: methodCase.params,
+        context: { origin: ORIGIN, tabId: 7 },
+      });
+      promise.catch(() => null);
+      await flush();
+      expect(harness.opened).toHaveLength(1);
+      return { ...harness, promise, dialog: harness.opened[0] };
+    }
+
+    const cases = METHODS.map((methodCase) => [methodCase.method, methodCase] as const);
+
+    it.each(cases)('%s tells the dialog which wallet must sign', async (_method, methodCase) => {
+      const { wallet, dialog } = await openRequest(methodCase);
+      expect(new URLSearchParams(dialog.search).get('address')).toBe(methodCase.address);
+      wallet.destroy();
+    });
+
+    it.each(cases)('%s is declined when the wallet is switched', async (_method, methodCase) => {
+      const { wallet, emitted } = await openRequest(methodCase);
+      wallet.emitter.emit('currentAddressChange', [methodCase.address]);
+      await flush();
+      expect(emitted).toEqual([]);
+      wallet.emitter.emit('currentAddressChange', [OTHER_WALLET]);
+      await flush();
+      expect(emitted).toEqual([{ event: 'reject', id: 'window-1', error: expect.any(Error) }]);
+      wallet.destroy();
+    });
+
+    it.each(cases)('%s stays settled after a later switch', async (_method, methodCase) => {
+      const { wallet, emitted, dialog, promise } = await openRequest(methodCase);
+      dialog.onResolve('signed');
+      await expect(promise).resolves.toBe('signed');
+      wallet.emitter.emit('currentAddressChange', [OTHER_WALLET]);
+      await flush();
+      expect(emitted).toEqual([]);
+      wallet.destroy();
+    });
+  });
+
   describe('refusals are explicit', () => {
     const approvalRoutes = ['/sendTransaction', '/signMessage', '/signTypedData'];
 
@@ -898,5 +951,103 @@ describe('PublicController signing methods', () => {
         ]);
       },
     );
+  });
+
+  describe('eth_sendTransaction accepts only fields a site may set', () => {
+    const PAYMASTER_PARAMS = { paymaster: OTHER_EVM, paymasterInput: '0x949431dc' };
+
+    it.each([
+      [
+        'paymaster params on chain 324',
+        { chainId: '0x144', customData: { paymasterParams: PAYMASTER_PARAMS } },
+      ],
+      [
+        'paymaster params on a custom chain',
+        { chainId: '0x1e240', customData: { paymasterParams: PAYMASTER_PARAMS } },
+      ],
+      ['customData without paymaster params', { customData: { gasPerPubdata: '0xc350' } }],
+      ['top-level paymaster params', { paymasterParams: PAYMASTER_PARAMS }],
+      ['a type with an invisible character', { type: '\u200b2' }],
+      ['a type with a leading space', { type: ' 2' }],
+      ['a type with trailing characters', { type: '2x' }],
+      ['the ZKsync transaction type', { type: '0x71' }],
+    ])('refuses %s before any window opens', async (_label, fields) => {
+      const { outcome, harness } = await run({
+        method: 'eth_sendTransaction',
+        params: [{ ...TRANSACTION, ...fields }],
+      });
+      expect((outcome.throws as Error | undefined)?.constructor.name).toBe('InvalidParams');
+      expect(harness.opened).toEqual([]);
+    });
+
+    it.each([
+      ['a plain transaction', {}],
+      ['an explicit null customData', { customData: null }],
+      ['type 0', { type: 0 }],
+      ['type 1', { type: 1 }],
+      ['type 2', { type: 2 }],
+      ['a hex type', { type: '0x2' }],
+    ])('opens the approval window for %s', async (_label, fields) => {
+      const { outcome, harness } = await run({
+        method: 'eth_sendTransaction',
+        params: [{ ...TRANSACTION, ...fields }],
+        responses: [{ kind: 'resolve-signing', value: '0xhash' }],
+      });
+      expect(outcome.returns).toBe('0xhash');
+      expect(harness.opened.map(({ route }) => route)).toEqual(['/sendTransaction']);
+    });
+  });
+
+  describe('sol_signMessage signs messages only', () => {
+    const payer = new PublicKey(SOL);
+    const transaction = new Transaction({
+      feePayer: payer,
+      recentBlockhash: PublicKey.default.toBase58(),
+    }).add(SystemProgram.transfer({ fromPubkey: payer, toPubkey: payer, lamports: 1 }));
+
+    it.each([
+      ['a transaction message', transaction.serializeMessage()],
+      ['a serialized transaction', transaction.serialize({ requireAllSignatures: false })],
+    ])('refuses %s before any window opens', async (_label, bytes) => {
+      const { outcome, harness } = await run({
+        method: 'sol_signMessage',
+        params: { messageSerialized: bytes.toString('base64') },
+      });
+      expect((outcome.throws as Error | undefined)?.constructor.name).toBe('InvalidParams');
+      expect(harness.opened).toEqual([]);
+    });
+  });
+
+  describe('eth_signTypedData_v4 shows the values that are signed', () => {
+    const permit = (allowed: unknown) => ({
+      domain: { name: 'Dai Stablecoin', version: '1', chainId: 1 },
+      types: {
+        Permit: [
+          { name: 'spender', type: 'address' },
+          { name: 'allowed', type: 'bool' },
+        ],
+      },
+      primaryType: 'Permit',
+      message: { spender: OTHER_EVM, allowed },
+    });
+
+    it('passes a normalized payload to the approval window', async () => {
+      const { harness } = await run({
+        method: 'eth_signTypedData_v4',
+        params: [EVM, permit('false')],
+        responses: [{ kind: 'resolve-signing', value: '0xsignature' }],
+      });
+      const typedDataRaw = new URLSearchParams(harness.opened[0].search).get('typedDataRaw');
+      expect(JSON.parse(String(typedDataRaw)).message.allowed).toBe(false);
+    });
+
+    it('refuses a value that does not match its type', async () => {
+      const { outcome, harness } = await run({
+        method: 'eth_signTypedData_v4',
+        params: [EVM, permit('no')],
+      });
+      expect((outcome.throws as Error | undefined)?.constructor.name).toBe('InvalidParams');
+      expect(harness.opened).toEqual([]);
+    });
   });
 });

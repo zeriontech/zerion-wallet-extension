@@ -1,9 +1,10 @@
 import React, { useRef } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
+import { RequestWallet } from 'src/ui/components/RequestWallet';
 import { PageColumn } from 'src/ui/components/PageColumn';
 import { PageTop } from 'src/ui/components/PageTop';
-import { walletPort, windowPort } from 'src/ui/shared/channels';
+import { windowPort } from 'src/ui/shared/channels';
 import { Spacer } from 'src/ui/ui-kit/Spacer';
 import { UIText } from 'src/ui/ui-kit/UIText';
 import { VStack } from 'src/ui/ui-kit/VStack';
@@ -289,16 +290,8 @@ function SignMessageContent({
   );
 }
 
-export function SignMessage() {
+function SignMessageRequest({ wallet }: { wallet: ExternallyOwnedAccount }) {
   const [params] = useSearchParams();
-  const { data: wallet, isLoading } = useQuery({
-    queryKey: ['wallet/uiGetCurrentWallet'],
-    queryFn: () => walletPort.request('uiGetCurrentWallet'),
-    useErrorBoundary: true,
-  });
-  if (isLoading || !wallet) {
-    return null;
-  }
   const clientScope = params.get('clientScope');
   const origin = params.get('origin');
   const message = params.get('message');
@@ -312,4 +305,8 @@ export function SignMessage() {
       wallet={wallet}
     />
   );
+}
+
+export function SignMessage() {
+  return <RequestWallet render={(wallet) => <SignMessageRequest wallet={wallet} />} />;
 }

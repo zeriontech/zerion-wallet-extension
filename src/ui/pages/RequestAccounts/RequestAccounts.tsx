@@ -321,6 +321,7 @@ function RequestAccountsView({
           </Button>
           <KeyboardShortcut
             combination="mod+enter"
+            confirmation={true}
             onKeyDown={() => onConfirm({ address: selectedWallet.address, origin })}
             disabled={!shortcutActive}
           />

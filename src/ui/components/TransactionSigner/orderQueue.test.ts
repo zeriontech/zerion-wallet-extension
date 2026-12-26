@@ -75,6 +75,7 @@ const executeOrder =
 const getOrderStatus = vi.fn(() => new Promise<never>(() => undefined));
 const quoteStreamOpened = vi.fn();
 
+vi.doMock('src/background/constants', () => import('src/background/constants.mock'));
 vi.doMock('src/ui/shared/channels', () => ({
   walletPort: { request: walletPortRequest },
 }));

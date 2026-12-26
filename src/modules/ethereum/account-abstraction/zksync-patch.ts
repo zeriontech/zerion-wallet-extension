@@ -4,6 +4,14 @@ import type { Provider as ZksProvider } from 'zksync-ethers';
 import { EIP712Signer, utils as zksUtils, types as zksTypes } from 'zksync-ethers';
 import type { IncomingTransaction } from '../types/IncomingTransaction';
 
+/** An omitted type means the EIP-712 type; any other type must not be signed in this form */
+export function getEip712TxType(type: number | null | undefined) {
+  if (type != null && type !== zksUtils.EIP712_TX_TYPE) {
+    throw new Error('Unexpected transaction type for an EIP-712 transaction');
+  }
+  return zksUtils.EIP712_TX_TYPE;
+}
+
 /**
  * Patches runtime implementation of buggy `EIP712Signer.getSignInput`;
  * See: https://github.com/zksync-sdk/zksync-ethers/pull/228
@@ -15,7 +23,7 @@ function patchEip712SignerGetSignInput() {
     const gasPerPubdataByteLimit =
       transaction.customData?.gasPerPubdata || zksUtils.DEFAULT_GAS_PER_PUBDATA_LIMIT;
     return {
-      txType: transaction.type || zksUtils.EIP712_TX_TYPE,
+      txType: getEip712TxType(transaction.type),
       from: transaction.from,
       to: transaction.to,
       gasLimit: transaction.gasLimit || 0n,

@@ -1,9 +1,9 @@
 import React from 'react';
 import type { Perp } from 'src/modules/zerion-api/requests/search-query';
+import { formatPerpChange } from 'src/modules/hyperliquid/formatPerpChange';
 import { getPerpIconUrl } from 'src/modules/hyperliquid/getPerpIconUrl';
 import { useCurrency } from 'src/modules/currency/useCurrency';
 import { formatPriceValue } from 'src/shared/units/formatPriceValue';
-import { formatPercent } from 'src/shared/units/formatPercent';
 import { HStack } from 'src/ui/ui-kit/HStack';
 import { VStack } from 'src/ui/ui-kit/VStack';
 import { UIText } from 'src/ui/ui-kit/UIText';
@@ -23,7 +23,6 @@ export function PerpsMarketRow({ perp }: { perp: Perp }) {
       : relativeChange1d >= 0
         ? 'var(--positive-500)'
         : 'var(--negative-500)';
-  const changePrefix = relativeChange1d != null && relativeChange1d > 0 ? '+' : '';
   // iOS subtitle: "{24h volume, compact} · {leverage}x", e.g. "$2.5M · 10x".
   const volumeLabel =
     volume24h != null ? formatPriceValue(volume24h, 'en', currency, { notation: 'compact' }) : null;
@@ -67,8 +66,7 @@ export function PerpsMarketRow({ perp }: { perp: Perp }) {
             </UIText>
             {relativeChange1d != null ? (
               <UIText kind="small/regular" color={changeColor}>
-                {changePrefix}
-                {formatPercent(relativeChange1d, 'en')}%
+                {formatPerpChange(relativeChange1d)}
               </UIText>
             ) : null}
           </HStack>

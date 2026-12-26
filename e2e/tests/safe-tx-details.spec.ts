@@ -253,8 +253,9 @@ test('keeps the network row when the preview falls back', async ({
   // A canonical SafeTx on a chain the wallet does not know keeps the origin
   // chain preview, so the page-level row is hidden and the details block must
   // still name the transaction's domain chain.
+  // The wallet looks the chain id up, so this one must not exist.
   const unsupportedChain = structuredClone(BASE_TYPED_DATA);
-  unsupportedChain.domain = { ...unsupportedChain.domain, chainId: 999999 };
+  unsupportedChain.domain = { ...unsupportedChain.domain, chainId: 4503599627370495 };
   await page.goto(previewUrl(extensionPopupUrl, unsupportedChain));
 
   await expect(page.getByText('Safe transaction details', { exact: true })).toBeVisible({
@@ -262,7 +263,7 @@ test('keeps the network row when the preview falls back', async ({
   });
   await expect(page.getByText(BASE_SAFE, { exact: true })).toBeVisible();
   await expect(page.getByText('Network', { exact: true })).toBeVisible();
-  await expect(page.getByText('Chain 999999', { exact: true })).toBeVisible();
+  await expect(page.getByText('Chain 4503599627370495', { exact: true })).toBeVisible();
   await expect(page.getByText('Base', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Ethereum', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Token transfer', { exact: true })).toBeVisible();

@@ -1,4 +1,5 @@
 import { types } from 'zksync-ethers';
+import { normalizeTypedData } from '../message-signing/normalizeTypedData';
 import { createTypedData, serializePaymasterTx } from './createTypedData';
 import { parseEip712Patched } from './zksync-patch';
 
@@ -165,6 +166,8 @@ describe('Paymaster tx signing', () => {
   test('Typed data is created correctly', () => {
     const typedData = createTypedData(sample.transaction);
     expect(typedData).toEqual(sample.typedData);
+    // Signing normalizes typed data; the wallet's own payload must pass as is
+    expect(normalizeTypedData(typedData)).toEqual(sample.typedData);
   });
 
   test('Paymaster tx is signed correctly', () => {

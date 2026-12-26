@@ -68,4 +68,55 @@ test.describe('Signatures', () => {
     await permitApproval.approveSignature();
     await dapp.expectSignature(dapp.permitVariantResult);
   });
+
+  test('the signing shortcut ignores a held key and needs a new key press', async ({
+    context,
+    dapp,
+    onboardingWallet,
+    extensionPopupUrl,
+  }) => {
+    await dapp.approveConnection(onboardingWallet.address);
+
+    const settings = await context.newPage();
+    await settings.goto(`${extensionPopupUrl}#/settings/experiments`);
+    const toggle = settings
+      .getByText('Keyboard Shortcut to Sign', { exact: true })
+      .locator('xpath=../..')
+      .locator('input[type=checkbox]');
+    await toggle.evaluate((element) => (element as HTMLInputElement).click());
+    await expect.poll(() => toggle.isChecked()).toBe(true);
+    await settings.close();
+
+    const hex = `0x${Buffer.from('Shortcut test message', 'utf8').toString('hex')}`;
+    const approvalPromise = dapp.waitForApprovalWindow();
+    let settled = false;
+    const responsePromise = dapp
+      .request<string>('personal_sign', [hex, onboardingWallet.address])
+      .finally(() => {
+        settled = true;
+      });
+    const approval = await approvalPromise;
+    await approval.expectSignMessage('Shortcut test message');
+
+    // What the OS sends while keys pressed before the window opened are still held
+    const cdp = await context.newCDPSession(approval.page);
+    const modifiers = process.platform === 'darwin' ? 4 : 2;
+    for (let index = 0; index < 40; index++) {
+      await cdp.send('Input.dispatchKeyEvent', {
+        type: 'rawKeyDown',
+        modifiers,
+        key: 'Enter',
+        code: 'Enter',
+        windowsVirtualKeyCode: 13,
+        autoRepeat: true,
+      });
+      await approval.page.waitForTimeout(30);
+    }
+    expect(settled).toBe(false);
+    expect(approval.page.isClosed()).toBe(false);
+
+    await approval.page.keyboard.press('ControlOrMeta+Enter');
+    const response = await responsePromise;
+    expect(response.ok).toBe(true);
+  });
 });

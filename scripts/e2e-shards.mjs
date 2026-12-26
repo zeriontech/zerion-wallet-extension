@@ -137,7 +137,7 @@ const TESTS = [
   ],
   [
     'safe-tx-preview-chain.spec.ts',
-    'an unsupported domain chain keeps the origin chain and hides the network',
+    'an unsupported domain chain is not checked and hides the network',
     4.0,
   ],
   [
@@ -145,10 +145,10 @@ const TESTS = [
     'a zero-padded hex domain chain id resolves to the same chain',
     4.0,
   ],
-  ['safe-tx-preview-chain.spec.ts', 'a lookalike SafeTx keeps the origin chain', 4.0],
+  ['safe-tx-preview-chain.spec.ts', 'a lookalike SafeTx simulates on its domain chain', 4.0],
   [
     'safe-tx-preview-chain.spec.ts',
-    'a non-SafeTx payload keeps simulating on the origin chain',
+    'a non-SafeTx payload simulates on its domain chain with a notice',
     4.0,
   ],
   ['safe-tx-details.spec.ts', 'shows the decoded transfer and the three Ledger hashes', 4.0],
@@ -171,6 +171,11 @@ const TESTS = [
     'hyperliquid-signatures.spec.ts',
     'Hyperliquid signatures › renders Enable trading in plain words and keeps the payload',
     4.0,
+  ],
+  [
+    'hyperliquid-signatures.spec.ts',
+    'Hyperliquid signatures › cannot be signed by a different wallet than the request was opened for',
+    3.5,
   ],
 
   // Dapp suite. These run against the hosted zerion-test-dapp deployment by
@@ -221,6 +226,11 @@ const TESTS = [
     9.0,
   ],
   [
+    'signatures.spec.ts',
+    'Signatures › the signing shortcut ignores a held key and needs a new key press',
+    9.0,
+  ],
+  [
     'transactions.spec.ts',
     'Transactions › eth_sendTransaction opens the approval and surfaces the missing testnet balance',
     10.0,
@@ -229,6 +239,21 @@ const TESTS = [
     'transactions.spec.ts',
     'Transactions › rejecting eth_sendTransaction returns error code 4001 to the dapp',
     8.0,
+  ],
+  [
+    'transactions.spec.ts',
+    'Transactions › call data sent as `input` is simulated and shown as the `data` that is signed',
+    9.0,
+  ],
+  [
+    'transactions.spec.ts',
+    'Transactions › eth_sendTransaction with different `data` and `input` is declined without an approval',
+    7.0,
+  ],
+  [
+    'transactions.spec.ts',
+    'Transactions › eth_sendTransaction to a name instead of an address is declined without an approval',
+    7.0,
   ],
   [
     'unsupported-features.spec.ts',

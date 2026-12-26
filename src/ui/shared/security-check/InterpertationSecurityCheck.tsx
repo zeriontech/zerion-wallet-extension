@@ -19,7 +19,7 @@ import type {
 import { SecurityStatusButton } from './SecurityStatusButton';
 import { WarningList } from './WarningList';
 import type { InterpretationMode } from './warningPresentation';
-import { getSecurityCheckView } from './warningPresentation';
+import { getInterpretationMode, getSecurityCheckView } from './warningPresentation';
 
 const WarningSeverityPriority: Record<WarningSeverity, number> = {
   Gray: 0,
@@ -48,6 +48,11 @@ export function hasCriticalWarning(warnings?: Warning[] | null) {
   return severity === 'Red' || severity === 'Orange';
 }
 
+const ERROR_MESSAGE =
+  'We were unable to simulate the transaction or complete all security checks. Please proceed with caution.';
+const NOT_CHECKED_MESSAGE =
+  'Security checks are not available for this request, so it was not checked for risks. Please proceed with caution.';
+
 function InterpretationDescritionDialog({ mode }: { mode: InterpretationMode }) {
   if (mode === 'loading') {
     return (
@@ -75,7 +80,7 @@ function InterpretationDescritionDialog({ mode }: { mode: InterpretationMode }) 
       </VStack>
     );
   }
-  if (mode === 'error') {
+  if (mode === 'error' || mode === 'notChecked') {
     return (
       <VStack
         gap={32}
@@ -97,10 +102,9 @@ function InterpretationDescritionDialog({ mode }: { mode: InterpretationMode }) 
           }}
         />
         <VStack gap={16} style={{ position: 'relative' }}>
-          <UIText kind="headline/h3">Unverified</UIText>
+          <UIText kind="headline/h3">{mode === 'error' ? 'Unverified' : 'Not checked'}</UIText>
           <UIText kind="body/regular">
-            We were unable to simulate the transaction or complete all security checks. Please
-            proceed with caution.
+            {mode === 'error' ? ERROR_MESSAGE : NOT_CHECKED_MESSAGE}
           </UIText>
           <UIText kind="body/regular">Security checks are powered by Blockaid.</UIText>
         </VStack>
@@ -157,17 +161,18 @@ export function InterpretationSecurityCheck({
   interpretation: InterpretResponse | null | undefined;
   interpretQuery: {
     isInitialLoading: boolean;
+    isFetching: boolean;
     isError: boolean;
   };
 }) {
   const loadingDialogRef = useRef<HTMLDialogElement | null>(null);
   const errorDialogRef = useRef<HTMLDialogElement | null>(null);
+  const notCheckedDialogRef = useRef<HTMLDialogElement | null>(null);
   const successDialogRef = useRef<HTMLDialogElement | null>(null);
-  const mode: InterpretationMode = interpretQuery.isInitialLoading
-    ? 'loading'
-    : interpretQuery.isError
-      ? 'error'
-      : 'success';
+  const mode = getInterpretationMode({
+    interpretQuery,
+    hasInterpretation: interpretation != null,
+  });
 
   const warnings = useMemo(() => sortWarnings(interpretation?.data.warnings), [interpretation]);
   const warningSeverity = warnings?.at(0)?.severity;
@@ -186,7 +191,9 @@ export function InterpretationSecurityCheck({
                 ? () => errorDialogRef.current?.showModal()
                 : securityCheckView.dialog === 'success'
                   ? () => successDialogRef.current?.showModal()
-                  : undefined
+                  : securityCheckView.dialog === 'notChecked'
+                    ? () => notCheckedDialogRef.current?.showModal()
+                    : undefined
           }
           title={securityCheckView.title}
         />
@@ -232,6 +239,15 @@ export function InterpretationSecurityCheck({
       </PortalToRootNode>
       <PortalToRootNode>
         <BottomSheetDialog
+          ref={notCheckedDialogRef}
+          height="fit-content"
+          containerStyle={{ padding: 0, overflow: 'hidden' }}
+        >
+          <InterpretationDescritionDialog mode="notChecked" />
+        </BottomSheetDialog>
+      </PortalToRootNode>
+      <PortalToRootNode>
+        <BottomSheetDialog
           ref={successDialogRef}
           height="fit-content"
           containerStyle={{ padding: 0, overflow: 'hidden' }}
@@ -243,7 +259,9 @@ export function InterpretationSecurityCheck({
         {warnings?.length && (mode !== 'error' || warningSeverity !== 'Gray') ? (
           <WarningList warnings={warnings} />
         ) : mode === 'error' ? (
-          <TransactionWarning message="We were unable to simulate the transaction or complete all security checks. Please proceed with caution. " />
+          <TransactionWarning message={ERROR_MESSAGE} />
+        ) : mode === 'notChecked' ? (
+          <TransactionWarning message={NOT_CHECKED_MESSAGE} />
         ) : null}
       </Content>
     </>

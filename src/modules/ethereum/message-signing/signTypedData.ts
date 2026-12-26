@@ -1,9 +1,11 @@
 import type { ethers } from 'ethers';
 import type { TypedData } from './TypedData';
-import { prepareTypedData, removeUnusedTypes } from './prepareTypedData';
+import { normalizeTypedData } from './normalizeTypedData';
+import { prepareTypedData, toTypedData } from './prepareTypedData';
+import { removeUnusedTypes } from './removeUnusedTypes';
 
 export async function signTypedData(rawTypedData: string | TypedData, signer: ethers.Wallet) {
-  const typedData = prepareTypedData(rawTypedData);
+  const typedData = prepareTypedData(normalizeTypedData(toTypedData(rawTypedData)));
 
   // ethers throws error if typedData.types has unused types
   // however we can remove them and signed message will stay the same

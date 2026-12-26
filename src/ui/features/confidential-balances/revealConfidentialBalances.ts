@@ -31,14 +31,17 @@ export const CONFIDENTIAL_TYPED_DATA_CONTEXT = {
 
 /**
  * Silent signer: the background's offline signer, i.e. the *current* wallet,
- * so the Reveal's `address` must be the current address; the dialog
- * guarantees that.
+ * so the Reveal's `address` must be the current address; the background
+ * refuses to sign otherwise.
  */
-export const signWithBackground: PermitSigner = (typedData: TypedData) =>
-  walletPort.request('signTypedData_v4', {
-    typedData,
-    typedDataContext: CONFIDENTIAL_TYPED_DATA_CONTEXT,
-  });
+function createBackgroundPermitSigner(address: string): PermitSigner {
+  return (typedData: TypedData) =>
+    walletPort.request('signTypedData_v4', {
+      address,
+      typedData,
+      typedDataContext: CONFIDENTIAL_TYPED_DATA_CONTEXT,
+    });
+}
 
 /**
  * Ledger signer: the device signs through the mounted `HardwareSignMessage`,
@@ -72,7 +75,7 @@ export async function signPermits(
   address: string,
   permits: Permit[],
   {
-    sign = signWithBackground,
+    sign = createBackgroundPermitSigner(address),
     onStep,
   }: { sign?: PermitSigner; onStep?: (index: number) => void } = {},
 ): Promise<StoredPermit[]> {

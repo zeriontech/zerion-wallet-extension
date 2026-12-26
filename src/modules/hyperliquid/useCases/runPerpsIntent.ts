@@ -21,6 +21,7 @@ export async function runPerpsIntent({
     deps: {
       signTypedData: (typedData: TypedData) =>
         walletPort.request('signTypedData_v4', {
+          address: context.address,
           typedData,
           typedDataContext: {
             initiator: INTERNAL_ORIGIN,

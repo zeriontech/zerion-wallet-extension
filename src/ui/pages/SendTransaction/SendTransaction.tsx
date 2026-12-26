@@ -11,6 +11,7 @@ import type {
   IncomingTransactionWithChainId,
 } from 'src/modules/ethereum/types/IncomingTransaction';
 import { useNetworks } from 'src/modules/networks/useNetworks';
+import { RequestWallet } from 'src/ui/components/RequestWallet';
 import { PageColumn } from 'src/ui/components/PageColumn';
 import { PageTop } from 'src/ui/components/PageTop';
 import { walletPort, windowPort } from 'src/ui/shared/channels';
@@ -287,6 +288,7 @@ function TransactionDefaultView({
   interpretation: InterpretResponse | null | undefined;
   interpretQuery: {
     isInitialLoading: boolean;
+    isFetching: boolean;
     isError: boolean;
   };
   populatedTransaction: IncomingTransactionWithChainId;
@@ -630,6 +632,16 @@ function SendTransactionContent({
     refetchOnWindowFocus: false,
   });
 
+  /**
+   * The check will run, but it waits for gas prices or for the sponsorship
+   * eligibility. This is not the same as a request that is never checked.
+   */
+  const isInterpretationPending =
+    !interpretQuery.data &&
+    !interpretQuery.isError &&
+    Boolean(network?.flags.supportsSimulations) &&
+    (isWaitingForGasrices || (paymasterPossible && eligibilityQuery.isLoading));
+
   const interpretationHasCriticalWarning = hasCriticalWarning(interpretQuery.data?.data.warnings);
 
   /**
@@ -681,11 +693,15 @@ function SendTransactionContent({
       let tx = await configureTransactionToBeSigned(populatedTransaction, {
         requireNonce: paymasterEligible,
       });
+      let sponsoredByZerion = false;
       if (paymasterEligible) {
-        tx = await fetchAndAssignPaymaster(tx, {
+        const sponsoredTx = await fetchAndAssignPaymaster(tx, {
           source,
           apiClient: ZerionAPI,
         });
+        // The same object comes back when no sponsorship was attached
+        sponsoredByZerion = sponsoredTx !== tx;
+        tx = sponsoredTx;
       }
       const feeValueCommon = feeValueCommonRef.current || null;
       const feeSpeed = configuration.networkFee.speed;
@@ -707,6 +723,7 @@ function SendTransactionContent({
         feeSource: feeProvenance?.source ?? null,
         feeFormulaVersion: feeProvenance?.formulaVersion ?? null,
         initiator: origin,
+        sponsoredByZerion,
         clientScope: clientScope || 'External Dapp',
         addressAction,
       });
@@ -774,7 +791,11 @@ function SendTransactionContent({
             allowanceQuantityCommon={allowanceQuantityCommon || null}
             customAllowanceQuantityBase={allowanceQuantityBase || null}
             interpretation={interpretQuery.data}
-            interpretQuery={interpretQuery}
+            interpretQuery={{
+              isInitialLoading: interpretQuery.isInitialLoading || isInterpretationPending,
+              isFetching: interpretQuery.isFetching,
+              isError: interpretQuery.isError,
+            }}
             populatedTransaction={populatedTransaction}
             configuration={configuration}
             onConfigurationChange={handleConfigurationChange}
@@ -875,13 +896,8 @@ function SendTransactionContent({
   );
 }
 
-function EthSendTransaction() {
+function EthSendTransaction({ wallet }: { wallet: ExternallyOwnedAccount }) {
   const [params] = useSearchParams();
-  const { data: wallet, isLoading } = useQuery({
-    queryKey: ['wallet/uiGetCurrentWallet'],
-    queryFn: () => walletPort.request('uiGetCurrentWallet'),
-    useErrorBoundary: true,
-  });
   const transactionStringified = params.get('transaction');
   invariant(transactionStringified, 'transaction get-parameter is required for this view');
   const origin = params.get('origin');
@@ -896,7 +912,7 @@ function EthSendTransaction() {
   const { populatedTransaction, expectedGas } = usePreparedTx(incomingTransaction, origin);
   const { networks } = useNetworks();
 
-  if (isLoading || !wallet || !networks || !populatedTransaction) {
+  if (!networks || !populatedTransaction) {
     return null;
   }
   const chainId = normalizeChainId(populatedTransaction.chainId);
@@ -1111,7 +1127,7 @@ function normalizeTxParams(params: URLSearchParams):
   }
 }
 
-function SolSendTransaction() {
+function SolSendTransaction({ wallet }: { wallet: ExternallyOwnedAccount }) {
   const [params] = useSearchParams();
   const { currency } = useCurrency();
   const { networks } = useNetworks();
@@ -1121,13 +1137,6 @@ function SolSendTransaction() {
 
   invariant(origin, 'origin get-parameter is required for this view');
 
-  const { data: wallet } = useQuery({
-    queryKey: ['wallet/uiGetCurrentWallet'],
-    queryFn: () => walletPort.request('uiGetCurrentWallet'),
-    suspense: true,
-    useErrorBoundary: true,
-  });
-  invariant(wallet, 'Wallet must be available');
   const { preferences } = usePreferences();
   // `interpretTxBasedOnEligibility` reads the source from preferences itself,
   // but it still has to take part in the query key so that toggling testnet
@@ -1297,9 +1306,12 @@ function SolSendTransaction() {
 
 export function SendTransaction() {
   const [params] = useSearchParams();
-  if (params.get('ecosystem') === 'solana') {
-    return <SolSendTransaction />;
-  } else {
-    return <EthSendTransaction />;
-  }
+  const isSolana = params.get('ecosystem') === 'solana';
+  return (
+    <RequestWallet
+      render={(wallet) =>
+        isSolana ? <SolSendTransaction wallet={wallet} /> : <EthSendTransaction wallet={wallet} />
+      }
+    />
+  );
 }

@@ -2,7 +2,7 @@ import type { TypedData } from 'src/modules/ethereum/message-signing/TypedData';
 import { createChain } from 'src/modules/networks/Chain';
 import type { NetworkInfo } from 'src/modules/networks/NetworkInfo';
 import { Networks } from 'src/modules/networks/Networks';
-import { resolvePreviewChain } from './resolvePreviewChain';
+import { getPreviewChainNotice, resolvePreviewChain } from './resolvePreviewChain';
 
 const flags: NetworkInfo['flags'] = {
   supportsTrading: true,
@@ -136,37 +136,33 @@ describe('resolvePreviewChain', () => {
       safeTx({ message: { ...SAFE_TX_MESSAGE, value: '0x0' } }),
       'base',
     ],
-    ['non-SafeTx payload with a domain chain id', permit(), 'ethereum'],
-    ['non-SafeTx payload with a hex domain chain id', permit('0x2105'), 'ethereum'],
+    ['non-SafeTx payload with a domain chain id', permit(), 'base'],
+    ['non-SafeTx payload with a hex domain chain id', permit('0x2105'), 'base'],
     [
       'primaryType is not SafeTx even with a SafeTx type',
       safeTx({ chainId: 8453, primaryType: 'Order' }),
-      'ethereum',
+      'base',
     ],
-    ['types.SafeTx is missing', { ...safeTx(), types: {} }, 'ethereum'],
-    ['an extra domain key', safeTx({ domain: { salt: '0x00' } }), 'ethereum'],
-    [
-      'a missing verifyingContract',
-      safeTx({ domain: { verifyingContract: undefined } }),
-      'ethereum',
-    ],
+    ['types.SafeTx is missing', { ...safeTx(), types: {} }, 'base'],
+    ['an extra domain key', safeTx({ domain: { salt: '0x00' } }), 'base'],
+    ['a missing verifyingContract', safeTx({ domain: { verifyingContract: undefined } }), 'base'],
     [
       'a non-address verifyingContract',
       safeTx({ domain: { verifyingContract: 'not-an-address' } }),
-      'ethereum',
+      'base',
     ],
-    ['reordered SafeTx fields', safeTx({ fields: [...SAFE_TX_FIELDS].reverse() }), 'ethereum'],
+    ['reordered SafeTx fields', safeTx({ fields: [...SAFE_TX_FIELDS].reverse() }), 'base'],
     [
       'a wrong SafeTx field type',
       safeTx({ fields: [{ name: 'to', type: 'string' }, ...SAFE_TX_FIELDS.slice(1)] }),
-      'ethereum',
+      'base',
     ],
     [
       'an extra SafeTx field',
       safeTx({ fields: [...SAFE_TX_FIELDS, { name: 'extra', type: 'uint256' }] }),
-      'ethereum',
+      'base',
     ],
-    ['an empty EIP712Domain type', safeTx({ eip712Domain: [] }), 'ethereum'],
+    ['an empty EIP712Domain type', safeTx({ eip712Domain: [] }), 'base'],
     [
       'a retyped EIP712Domain field',
       safeTx({
@@ -175,10 +171,10 @@ describe('resolvePreviewChain', () => {
           { name: 'verifyingContract', type: 'address' },
         ],
       }),
-      'ethereum',
+      'base',
     ],
-    ['a missing message key', safeTx({ message: MESSAGE_WITHOUT_NONCE }), 'ethereum'],
-    ['an extra message key', safeTx({ message: { ...SAFE_TX_MESSAGE, extra: '0' } }), 'ethereum'],
+    ['a missing message key', safeTx({ message: MESSAGE_WITHOUT_NONCE }), 'base'],
+    ['an extra message key', safeTx({ message: { ...SAFE_TX_MESSAGE, extra: '0' } }), 'base'],
     ['chain id is missing', safeTx({ domain: { chainId: undefined } }), 'ethereum'],
     ['chain id is blank', safeTx({ chainId: '   ' }), 'ethereum'],
     ['chain id is zero', safeTx({ chainId: 0 }), 'ethereum'],
@@ -213,10 +209,12 @@ describe('resolvePreviewChain', () => {
       'ethereum',
     ],
     ['a missing domain chain', safeTx({ domain: { chainId: undefined } }), 'fallback', 'ethereum'],
-    ['a zero domain chain', safeTx({ chainId: 0 }), 'fallback', 'ethereum'],
-    ['an unsupported domain chain', safeTx({ chainId: '999999' }), 'fallback', 'ethereum'],
-    ['a non-Safe payload with a domain chain', permit(), 'fallback', 'ethereum'],
-    ['a lookalike SafeTx', safeTx({ domain: { salt: '0x00' } }), 'fallback', 'ethereum'],
+    ['a zero domain chain', safeTx({ chainId: 0 }), 'unsupported', 'ethereum'],
+    ['a malformed domain chain', permit('not-a-chain'), 'unsupported', 'ethereum'],
+    ['an unsupported domain chain', safeTx({ chainId: '999999' }), 'unsupported', 'ethereum'],
+    ['an unsupported permit chain', permit(999999), 'unsupported', 'ethereum'],
+    ['a permit with a domain chain', permit(), 'domain', 'base'],
+    ['a lookalike SafeTx', safeTx({ domain: { salt: '0x00' } }), 'domain', 'base'],
   ])('%s reports %s provenance', (_name, typedData, source, chain) => {
     const result = resolvePreviewChain({
       typedData,
@@ -225,5 +223,44 @@ describe('resolvePreviewChain', () => {
     });
     expect(result.source).toBe(source);
     expect(result.chain.toString()).toBe(chain);
+  });
+
+  test('a permit for a chain other than the selected one is checked on its own chain', () => {
+    const result = resolvePreviewChain({
+      typedData: permit(1),
+      fallbackChain: createChain('custom-network'),
+      networks,
+    });
+    expect(result).toMatchObject({ source: 'domain', domainChainId: '0x1' });
+    expect(result.chain.toString()).toBe('ethereum');
+  });
+});
+
+describe('getPreviewChainNotice', () => {
+  const getNotice = (typedData: TypedData, fallbackChain = FALLBACK_CHAIN) =>
+    getPreviewChainNotice({
+      typedData,
+      preview: resolvePreviewChain({ typedData, fallbackChain, networks }),
+      fallbackChain,
+      networks,
+    });
+
+  test('warns when the signature is for another network', () => {
+    expect(getNotice(permit(8453))).toBe(
+      'This signature is for Base, but the site is connected to Ethereum.',
+    );
+  });
+
+  test('warns when the network of the signature is not supported', () => {
+    expect(getNotice(permit(999999))).toBe(
+      'This signature is for a network that Zerion does not support (chain ID 999999).',
+    );
+  });
+
+  test('stays silent when there is nothing to point out', () => {
+    expect(getNotice(permit(1))).toBeNull();
+    expect(getNotice(safeTx({ domain: { chainId: undefined } }))).toBeNull();
+    // The page names the network of a Safe transaction already
+    expect(getNotice(safeTx({ chainId: 8453 }))).toBeNull();
   });
 });

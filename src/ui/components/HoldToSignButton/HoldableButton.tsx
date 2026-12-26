@@ -39,6 +39,7 @@ export function HoldableButton({
     <>
       <KeyboardShortcut
         combination={shortcutCombination}
+        confirmation={true}
         onKeyDown={() => onFire()}
         disabled={!shortcutActive}
         availableDuringInputs={true}

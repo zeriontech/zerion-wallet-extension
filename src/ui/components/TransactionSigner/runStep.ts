@@ -12,6 +12,7 @@ import {
 } from 'src/ui/pages/HardwareWalletConnection/HardwareSignTransaction/HardwareSignTransaction';
 import { hardwareMessageHandler } from 'src/ui/pages/HardwareWalletConnection/shared/messageHandler';
 import { getLedgerIframeController } from 'src/ui/hardware-wallet/useLedgerIframeController';
+import { isZerionOriginatedTx } from 'src/modules/ethereum/account-abstraction/paymasterPolicy';
 import { prepareTransaction } from 'src/modules/ethereum/transactions/prepareTransaction';
 import { getNetworksStore } from 'src/modules/networks/networks-store.client';
 import { ZerionAPI } from 'src/modules/zerion-api/zerion-api.client';
@@ -23,8 +24,10 @@ import type { RunStep } from './runQueue';
 import type { OrderStepParams, SendTxParams } from './types';
 
 async function signSendStepSoftware({
+  queue,
   params: { transaction, ...txContext },
 }: {
+  queue: QueueRecord;
   params: SendTxParams;
 }): Promise<SignTransactionResult> {
   // EVM and Solana software-wallet paths copied from
@@ -44,6 +47,7 @@ async function signSendStepSoftware({
   );
   const methodName = txContext.method ? methodMap[txContext.method] : methodMap.default;
   const result = await walletPort.request(methodName, {
+    address: queue.options.wallet.address,
     transaction: transaction.solana,
     params: txContext,
   });
@@ -75,6 +79,8 @@ async function signSendStepHardware({
     invariant(contentWindow, 'Ledger iframe contentWindow not available');
     const signed = await signRegularOrPaymasterTx({
       transaction: normalizedTransaction,
+      network,
+      isZerionOriginated: isZerionOriginatedTx(txContext),
       messageHandler: hardwareMessageHandler,
       derivationPath: wallet.derivationPath,
       contentWindow,
@@ -149,7 +155,7 @@ export const runStep: RunStep = async ({ queue, step, index }) => {
   if (step.kind === 'send') {
     result = isHardware
       ? await signSendStepHardware({ queue, params: step.params })
-      : await signSendStepSoftware({ params: step.params });
+      : await signSendStepSoftware({ queue, params: step.params });
   }
   invariant(result, 'Step result is unexpectedly null');
 
