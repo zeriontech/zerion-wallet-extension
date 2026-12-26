@@ -1,5 +1,30 @@
 # zerion-wallet
 
+## 1.47.1
+
+### Patch Changes
+
+- 460e8b2: The keyboard shortcut to connect, sign or send now needs a new key press: it ignores a key that is held down and any press in the first half second after the request appears.
+- 460e8b2: Decline a transaction request from a site whose recipient is not a hex address, so the recipient that is reviewed is the recipient that is signed.
+- b34c6ef: Respect Hide Balances in the Send and Swap asset pickers, including NFT quantities in Send.
+- 460e8b2: Describe Hyperliquid signatures using only the data that is signed, and point to the raw payload when an action is not recognized.
+- 15953ea: Ignore a pending simulation result after leaving Send.
+- 274149f: Swap/Send: a non-default network-fee pick (Slow) now expires 24 hours after it was picked and falls back to Fast, matching the existing 24-hour expiry of a Custom fee. Saved presets without a timestamp also fall back to Fast.
+- 460e8b2: Show "Not checked" when no security check ran, check signatures on the network they are made for, and point out when that network differs from the connected one.
+- 460e8b2: Perps: the 24h change in the market list and in search was 100 times too small (+0.02% instead of +1.82%).
+- c869a72: Keep the selected slippage when tabbing through Custom in Swap.
+- 460e8b2: Sign a request only with the wallet it was opened for, and decline pending requests when the wallet is switched.
+- 460e8b2: Simulate exactly the transaction that is signed: sites can only set standard transaction fields, call data sent as `input` is treated as `data`, and a request where the two differ is declined.
+- 460e8b2: Decline Solana message signing requests whose content is a transaction; sites need to request a transaction signature instead.
+- 75cd6fe: Swap and Send details: render the “Details” toggle in true Aeonik Pro Bold instead of a synthesized weight, and show the slippage applied to an auto quote (`Auto · 2%`) from the v3 `slippage` field without moving the row or auto-expanding the details.
+- 8262527: Reset the swap security check whenever the selected quote is re-requested. A 20-second price refresh or a refetch after an expired quote now clears the previous simulation result and its warning, and the button returns to its initial state; the next tap simulates the new quote instead of signing the old one. Signing is only possible for the exact quote and transactions the current simulation belongs to.
+- eef51c5: Swap: key the blue "Blockaid does not support this network" card to the chain's simulation support instead of simulation gaps, and show the "unable to simulate" copy when a supported chain returns no interpreted action. Compare the simulated output to the quote's guaranteed `minimumOutputAmount` (same-chain only, exact units, equality passes), summing matching incoming transfers, so CowSwap fills at the minimum no longer raise a false "Output amount mismatch".
+- 4e96521: Swap: keep the security-check loader shield-shaped in production builds. The `url:` SVG asset is inlined as a `data:image/svg+xml` URL whose attributes contain single quotes; the unquoted CSS `url()` token was terminated by that quote, so `mask-image` was dropped and the rotating gradient rendered as a square.
+- 11b6dfc: Fix sends on Tempo and other EIP-1559 chains prepared without the backend failing with "pre-eip-1559 transaction do not support maxFeePerGas".
+- 460e8b2: Accept only standard transaction fields from connected sites, and use sponsored network fees only for transactions Zerion sponsors.
+- 460e8b2: Check the transaction type requested by a site before opening the approval window, and decline unsupported or malformed types.
+- 460e8b2: Show typed data exactly as it is signed: values are converted to their declared types, data outside the signature is left out, and requests with invalid values are declined.
+
 ## 1.47.0
 
 ### Minor Changes
