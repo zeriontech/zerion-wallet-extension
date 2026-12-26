@@ -199,6 +199,7 @@ export function RegularSignButton({
     <>
       <KeyboardShortcut
         combination="mod+enter"
+        confirmation={true}
         onKeyDown={() => fire()}
         disabled={!shortcutActive}
         availableDuringInputs={true}

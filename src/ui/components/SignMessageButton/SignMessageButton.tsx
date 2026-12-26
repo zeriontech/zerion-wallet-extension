@@ -165,6 +165,7 @@ export const SignMessageButton = React.forwardRef(function SignMessageButton(
     <>
       <KeyboardShortcut
         combination="mod+enter"
+        confirmation={true}
         onKeyDown={() => onClick?.()}
         disabled={!shortcutActive}
       />
@@ -193,6 +194,7 @@ export const SignMessageButton = React.forwardRef(function SignMessageButton(
         <>
           <KeyboardShortcut
             combination="mod+enter"
+            confirmation={true}
             onKeyDown={() => handleClick(null)}
             disabled={!shortcutActive}
           />

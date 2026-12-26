@@ -169,6 +169,7 @@ export const SignTransactionButton = React.forwardRef(function SignTransactionBu
     <>
       <KeyboardShortcut
         combination="mod+enter"
+        confirmation={true}
         onKeyDown={() => onClick?.()}
         disabled={!shortcutActive}
       />
@@ -198,6 +199,7 @@ export const SignTransactionButton = React.forwardRef(function SignTransactionBu
           <>
             <KeyboardShortcut
               combination="mod+enter"
+              confirmation={true}
               onKeyDown={() => handleClick(null)}
               disabled={!shortcutActive}
             />

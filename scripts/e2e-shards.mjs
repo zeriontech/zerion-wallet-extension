@@ -226,6 +226,11 @@ const TESTS = [
     9.0,
   ],
   [
+    'signatures.spec.ts',
+    'Signatures › the signing shortcut ignores a held key and needs a new key press',
+    9.0,
+  ],
+  [
     'transactions.spec.ts',
     'Transactions › eth_sendTransaction opens the approval and surfaces the missing testnet balance',
     10.0,

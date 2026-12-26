@@ -1,12 +1,18 @@
 import { useEffect, useRef } from 'react';
 import { isHotkey } from 'src/modules/is-hotkey';
 import { emitter } from 'src/ui/shared/events';
+import { isConfirmationKeyPress } from './confirmationShortcut';
 
 interface Props {
   combination: string;
   onKeyDown: (event: KeyboardEvent, combination: string) => void;
   disabled?: boolean;
   availableDuringInputs?: boolean;
+  /**
+   * Set for a shortcut that confirms a request (connect, sign, send).
+   * It then ignores a held key and any key pressed right after it became available.
+   */
+  confirmation?: boolean;
 }
 
 const inputTagNames = new Set(['INPUT', 'TEXTAREA', 'SELECT', 'OPTION']);
@@ -26,6 +32,7 @@ export function KeyboardShortcut({
   onKeyDown,
   disabled = false,
   availableDuringInputs = false,
+  confirmation = false,
 }: Props) {
   const handler = useRef(onKeyDown);
   useEffect(() => {
@@ -36,6 +43,7 @@ export function KeyboardShortcut({
     if (disabled) {
       return;
     }
+    const activeSince = performance.now();
     function handleKeyDown(event: KeyboardEvent) {
       // do not activate single-letter keyboard shortcuts when user
       // is focused in a text field or another form control. Check both
@@ -51,6 +59,17 @@ export function KeyboardShortcut({
         if (!handler.current) {
           return;
         }
+        if (
+          confirmation &&
+          !isConfirmationKeyPress({
+            repeat: event.repeat,
+            activeSince,
+            now: performance.now(),
+          })
+        ) {
+          event.preventDefault();
+          return;
+        }
         event.preventDefault();
         handler.current(event, combination);
         emitter.emit('hotkeydown', combination);
@@ -61,6 +80,6 @@ export function KeyboardShortcut({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [combination, disabled, availableDuringInputs]);
+  }, [combination, disabled, availableDuringInputs, confirmation]);
   return null;
 }
