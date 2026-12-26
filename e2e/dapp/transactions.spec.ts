@@ -85,4 +85,76 @@ test.describe('Transactions', () => {
     }
     expect(response.error.code).toBe(4001);
   });
+
+  test('call data sent as `input` is simulated and shown as the `data` that is signed', async ({
+    context,
+    dapp,
+    onboardingWallet,
+  }) => {
+    const callData = `0xa9059cbb${'0'.repeat(60)}beef${'0'.repeat(63)}1`;
+    const simulated: Array<Record<string, unknown>> = [];
+    await context.route('**/wallet/simulate-transactions/v1*', async (route) => {
+      simulated.push(route.request().postDataJSON().transactions[0].evm);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: { action: null, warnings: [] } }),
+      });
+    });
+    await dapp.approveConnection(onboardingWallet.address);
+    await dapp.selectNetwork(SEPOLIA_CHAIN_ID);
+
+    const approvalPromise = dapp.waitForApprovalWindow();
+    const responsePromise = dapp.request('eth_sendTransaction', [
+      {
+        from: onboardingWallet.address,
+        to: '0x000000000000000000000000000000000000dEaD',
+        value: '0x0',
+        gas: '0x186a0',
+        input: callData,
+        somethingElse: '0x1234',
+      },
+    ]);
+    const approval = await approvalPromise;
+    await approval.expectSendTransaction();
+    await expect.poll(() => simulated.length, { timeout: 30_000 }).toBeGreaterThan(0);
+    for (const transaction of simulated) {
+      expect(transaction.data).toBe(callData);
+      expect(transaction).not.toHaveProperty('input');
+      expect(transaction).not.toHaveProperty('somethingElse');
+    }
+    await approval.page.getByRole('button', { name: /^Details$/ }).click();
+    await expect(approval.dialog).toContainText(callData);
+    await approval.page
+      .locator('dialog[open]')
+      .getByRole('button', { name: 'Close' })
+      .first()
+      .click();
+    await approval.cancelTransaction();
+    expect((await responsePromise).ok).toBe(false);
+  });
+
+  test('eth_sendTransaction with different `data` and `input` is declined without an approval', async ({
+    dapp,
+    onboardingWallet,
+  }) => {
+    await dapp.approveConnection(onboardingWallet.address);
+    await dapp.selectNetwork(SEPOLIA_CHAIN_ID);
+
+    const response = await dapp.request('eth_sendTransaction', [
+      {
+        from: onboardingWallet.address,
+        to: '0x000000000000000000000000000000000000dEaD',
+        value: '0x0',
+        data: '0x',
+        input: `0xa9059cbb${'0'.repeat(60)}beef${'0'.repeat(63)}1`,
+      },
+    ]);
+    expect(response.ok).toBe(false);
+    if (response.ok) {
+      return;
+    }
+    expect(response.error.code).toBe(-32602);
+    await dapp.expectNoExtensionPages();
+  });
 });

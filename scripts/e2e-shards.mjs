@@ -236,6 +236,16 @@ const TESTS = [
     8.0,
   ],
   [
+    'transactions.spec.ts',
+    'Transactions › call data sent as `input` is simulated and shown as the `data` that is signed',
+    9.0,
+  ],
+  [
+    'transactions.spec.ts',
+    'Transactions › eth_sendTransaction with different `data` and `input` is declined without an approval',
+    7.0,
+  ],
+  [
     'unsupported-features.spec.ts',
     'Unsupported methods and malformed payloads › unsupported signing and transaction methods fail without an approval window',
     10.0,

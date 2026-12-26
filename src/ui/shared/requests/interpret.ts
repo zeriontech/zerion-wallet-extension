@@ -8,7 +8,31 @@ import { invariant } from 'src/shared/invariant';
 import type { TransactionEVM } from 'src/shared/types/Quote';
 import type { TypedData } from '../../../modules/ethereum/message-signing/TypedData';
 import { getGas } from '../../../modules/ethereum/transactions/getGas';
+import { prepareTransaction } from '../../../modules/ethereum/transactions/prepareTransaction';
 
+/**
+ * Rule: the transaction that is simulated is the transaction that is signed.
+ *
+ * The EVM transaction is passed through `prepareTransaction`, the same function
+ * the signer uses, so a field the signer ignores can never reach the simulator
+ * and what the transaction does (`from`, `to`, `data`, `value`, `chainId`,
+ * `type`, `accessList`, `authorizationList`, `customData`) is identical.
+ *
+ * Exceptions, and why they are safe:
+ *
+ * 1. `nonce`, the gas limit and the fee fields. The wallet sets their final
+ *    values at signing time: the user can change the network fee after the
+ *    simulation and the nonce is read again. They decide the cost and the
+ *    order of a transaction, not its effect.
+ * 2. Encoding. The API expects `gas`, `maxFee` and `maxPriorityFee` and hex
+ *    numbers, and needs explicit defaults for a missing `type`, `value` and
+ *    `data`. These are the values the signer would use, written differently.
+ * 3. Sponsored transactions are simulated as the typed data that is signed
+ *    (see `interpretTxBasedOnEligibility`), with paymaster parameters that are
+ *    requested again for signing. Only Zerion sets these, never a site.
+ *
+ * Do not add a field here that `prepareTransaction` does not keep.
+ */
 export function interpretTransactions(
   {
     address,
@@ -33,8 +57,9 @@ export function interpretTransactions(
       invariant(transaction.evm.to, 'EVM transaction to is required for simulation');
       const gas = getGas(transaction.evm);
       invariant(gas, 'EVM transaction gas is required for simulation');
+      const signed = prepareTransaction(transaction.evm);
       normalizedEvmTx = {
-        ...transaction.evm,
+        ...signed,
         from: transaction.evm.from,
         to: transaction.evm.to,
         gas: valueToHex(gas),
@@ -54,7 +79,7 @@ export function interpretTransactions(
             ? valueToHex(transaction.evm.maxPriorityFeePerGas)
             : null,
         value: transaction.evm.value != null ? valueToHex(transaction.evm.value) : '0x0',
-        data: transaction.evm.data != null ? transaction.evm.data : '0x',
+        data: signed.data != null ? signed.data : '0x',
         customData: transaction.evm.customData || null,
       };
       return { evm: normalizedEvmTx };
