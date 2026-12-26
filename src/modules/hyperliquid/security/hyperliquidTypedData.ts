@@ -1,4 +1,5 @@
 import type { TypedData } from 'src/modules/ethereum/message-signing/TypedData';
+import { getSignedTypes } from 'src/modules/ethereum/message-signing/signedTypes';
 
 /** Official Hyperliquid trading frontend. Eligibility checks require this exact origin. */
 export const HYPERLIQUID_APP_ORIGIN = 'https://app.hyperliquid.xyz';
@@ -26,7 +27,7 @@ export interface HyperliquidSignatureSummary {
   kind: HyperliquidSignatureKind;
   /** Primary type without the `HyperliquidTransaction:` prefix. */
   primaryType: string;
-  /** Primary type exactly as it appears in the payload. */
+  /** Full name of the signed type; empty when the payload does not resolve to one. */
   rawPrimaryType: string;
   /** `Exchange`-domain signatures carry an action hash, not decoded fields. */
   isL1Action: boolean;
@@ -64,6 +65,18 @@ export function isOfficialHyperliquidOrigin(origin: string | null | undefined): 
 export function isHyperliquidTypedData(typedData: TypedData): boolean {
   const name = typedData.domain?.name;
   return name === HYPERLIQUID_USER_SIGNED_DOMAIN_NAME || name === HYPERLIQUID_L1_DOMAIN_NAME;
+}
+
+const TEXT_TYPES = new Set(['string', 'address']);
+
+/** Leaves only the text fields that the signed type declares */
+function getSignedTextFields(
+  message: Record<string, unknown>,
+  fields: Array<{ name: string; type: string }>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    fields.filter(({ type }) => TEXT_TYPES.has(type)).map(({ name }) => [name, message[name]]),
+  );
 }
 
 function readString(message: Record<string, unknown>, keys: string[]): string | undefined {
@@ -137,8 +150,10 @@ function stripPrefix(primaryType: string): string {
 
 /**
  * Decodes the Hyperliquid fields the wallet can trust from a typed-data
- * payload. Never guesses values that are absent: unknown payloads come back as
- * `kind: 'unknown'` and keep the raw payload visible in the signing UI.
+ * payload. Only the signed type and the message fields it declares are used;
+ * the payload's own `primaryType` and undeclared fields are not covered by the
+ * signature. Never guesses values that are absent: unknown payloads come back
+ * as `kind: 'unknown'` and keep the raw payload visible in the signing UI.
  */
 export function getHyperliquidSignatureSummary(
   typedData: TypedData,
@@ -150,7 +165,8 @@ export function getHyperliquidSignatureSummary(
   ) {
     return null;
   }
-  const rawPrimaryType = typedData.primaryType ?? '';
+  const signed = getSignedTypes(typedData);
+  const rawPrimaryType = signed?.primaryType ?? '';
   const primaryType = stripPrefix(rawPrimaryType);
 
   if (domainName === HYPERLIQUID_L1_DOMAIN_NAME || primaryType === 'Agent') {
@@ -162,7 +178,7 @@ export function getHyperliquidSignatureSummary(
     };
   }
 
-  const message = (typedData.message ?? {}) as Record<string, unknown>;
+  const message = getSignedTextFields(typedData.message ?? {}, signed?.types[rawPrimaryType] ?? []);
   const base = { primaryType, rawPrimaryType, isL1Action: false as const };
 
   switch (primaryType) {

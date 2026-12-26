@@ -352,7 +352,14 @@ describe('transaction sign analytics', () => {
 describe('hyperliquid signed-message analytics', () => {
   const hyperliquidTypedData = {
     domain: { name: 'HyperliquidSignTransaction', version: '1', chainId: 42161 },
-    types: {},
+    types: {
+      'HyperliquidTransaction:ApproveBuilderFee': [
+        { name: 'hyperliquidChain', type: 'string' },
+        { name: 'maxFeeRate', type: 'string' },
+        { name: 'builder', type: 'address' },
+        { name: 'nonce', type: 'uint64' },
+      ],
+    },
     primaryType: 'HyperliquidTransaction:ApproveBuilderFee',
     message: {
       hyperliquidChain: 'Mainnet',

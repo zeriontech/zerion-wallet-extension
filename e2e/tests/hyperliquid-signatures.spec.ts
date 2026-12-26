@@ -23,6 +23,22 @@ function signTypedDataUrl({
   return `${extensionPopupUrl}#/signTypedData?${params.toString()}`;
 }
 
+// The summary only shows message fields that the types declare
+const ACTION_FIELDS: Record<string, Array<{ name: string; type: string }>> = {
+  ApproveBuilderFee: [
+    { name: 'hyperliquidChain', type: 'string' },
+    { name: 'maxFeeRate', type: 'string' },
+    { name: 'builder', type: 'address' },
+    { name: 'nonce', type: 'uint64' },
+  ],
+  ApproveAgent: [
+    { name: 'hyperliquidChain', type: 'string' },
+    { name: 'agentAddress', type: 'address' },
+    { name: 'agentName', type: 'string' },
+    { name: 'nonce', type: 'uint64' },
+  ],
+};
+
 function hyperliquidTypedData(
   primaryType: string,
   message: Record<string, unknown>,
@@ -41,7 +57,7 @@ function hyperliquidTypedData(
         { name: 'chainId', type: 'uint256' },
         { name: 'verifyingContract', type: 'address' },
       ],
-      [`HyperliquidTransaction:${primaryType}`]: [],
+      [`HyperliquidTransaction:${primaryType}`]: ACTION_FIELDS[primaryType],
     },
     primaryType: `HyperliquidTransaction:${primaryType}`,
     message,
