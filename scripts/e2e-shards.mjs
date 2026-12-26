@@ -172,6 +172,11 @@ const TESTS = [
     'Hyperliquid signatures › renders Enable trading in plain words and keeps the payload',
     4.0,
   ],
+  [
+    'hyperliquid-signatures.spec.ts',
+    'Hyperliquid signatures › cannot be signed by a different wallet than the request was opened for',
+    3.5,
+  ],
 
   // Dapp suite. These run against the hosted zerion-test-dapp deployment by
   // default; DAPP_URL overrides it for a local dapp.

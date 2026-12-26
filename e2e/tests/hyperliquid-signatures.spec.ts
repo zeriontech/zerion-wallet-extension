@@ -9,10 +9,13 @@ function signTypedDataUrl({
   extensionPopupUrl,
   typedData,
   origin,
+  address,
 }: {
   extensionPopupUrl: ExtensionPopupUrl;
   typedData: Record<string, unknown>;
   origin: string;
+  /** The wallet the request was opened for; the current one by default */
+  address?: string;
 }) {
   const params = new URLSearchParams({
     origin,
@@ -20,6 +23,9 @@ function signTypedDataUrl({
     method: 'eth_signTypedData_v4',
     windowId: 'e2e-sign-typed-data',
   });
+  if (address) {
+    params.set('address', address);
+  }
   return `${extensionPopupUrl}#/signTypedData?${params.toString()}`;
 }
 
@@ -133,6 +139,30 @@ describe('Hyperliquid signatures', () => {
       await expect(page.getByText(/cannot withdraw funds/i)).toBeVisible();
       await page.getByRole('button', { name: /Data/ }).click();
       await expect(page.locator('dialog[open]').getByText(/"agentAddress"/)).toBeVisible();
+    },
+  );
+
+  extensionTest(
+    'cannot be signed by a different wallet than the request was opened for',
+    async ({ page, extensionPopupUrl }) => {
+      await page.route('https://api.hyperliquid.xyz/info', (route) => route.fulfill({ json: 0 }));
+      await page.goto(
+        signTypedDataUrl({
+          extensionPopupUrl,
+          origin: 'https://app.hyperliquid.xyz',
+          address: '0x2222222222222222222222222222222222222222',
+          typedData: hyperliquidTypedData('ApproveAgent', {
+            hyperliquidChain: 'Mainnet',
+            agentAddress: '0x1111111111111111111111111111111111111111',
+            agentName: 'web',
+            nonce: 1767225600000,
+          }),
+        }),
+      );
+
+      await expect(page.getByText('Wallet changed')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Sign$/ })).toHaveCount(0);
     },
   );
 });

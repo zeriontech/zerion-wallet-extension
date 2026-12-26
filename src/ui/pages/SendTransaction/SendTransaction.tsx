@@ -11,6 +11,7 @@ import type {
   IncomingTransactionWithChainId,
 } from 'src/modules/ethereum/types/IncomingTransaction';
 import { useNetworks } from 'src/modules/networks/useNetworks';
+import { RequestWallet } from 'src/ui/components/RequestWallet';
 import { PageColumn } from 'src/ui/components/PageColumn';
 import { PageTop } from 'src/ui/components/PageTop';
 import { walletPort, windowPort } from 'src/ui/shared/channels';
@@ -895,13 +896,8 @@ function SendTransactionContent({
   );
 }
 
-function EthSendTransaction() {
+function EthSendTransaction({ wallet }: { wallet: ExternallyOwnedAccount }) {
   const [params] = useSearchParams();
-  const { data: wallet, isLoading } = useQuery({
-    queryKey: ['wallet/uiGetCurrentWallet'],
-    queryFn: () => walletPort.request('uiGetCurrentWallet'),
-    useErrorBoundary: true,
-  });
   const transactionStringified = params.get('transaction');
   invariant(transactionStringified, 'transaction get-parameter is required for this view');
   const origin = params.get('origin');
@@ -916,7 +912,7 @@ function EthSendTransaction() {
   const { populatedTransaction, expectedGas } = usePreparedTx(incomingTransaction, origin);
   const { networks } = useNetworks();
 
-  if (isLoading || !wallet || !networks || !populatedTransaction) {
+  if (!networks || !populatedTransaction) {
     return null;
   }
   const chainId = normalizeChainId(populatedTransaction.chainId);
@@ -1131,7 +1127,7 @@ function normalizeTxParams(params: URLSearchParams):
   }
 }
 
-function SolSendTransaction() {
+function SolSendTransaction({ wallet }: { wallet: ExternallyOwnedAccount }) {
   const [params] = useSearchParams();
   const { currency } = useCurrency();
   const { networks } = useNetworks();
@@ -1141,13 +1137,6 @@ function SolSendTransaction() {
 
   invariant(origin, 'origin get-parameter is required for this view');
 
-  const { data: wallet } = useQuery({
-    queryKey: ['wallet/uiGetCurrentWallet'],
-    queryFn: () => walletPort.request('uiGetCurrentWallet'),
-    suspense: true,
-    useErrorBoundary: true,
-  });
-  invariant(wallet, 'Wallet must be available');
   const { preferences } = usePreferences();
   // `interpretTxBasedOnEligibility` reads the source from preferences itself,
   // but it still has to take part in the query key so that toggling testnet
@@ -1317,9 +1306,12 @@ function SolSendTransaction() {
 
 export function SendTransaction() {
   const [params] = useSearchParams();
-  if (params.get('ecosystem') === 'solana') {
-    return <SolSendTransaction />;
-  } else {
-    return <EthSendTransaction />;
-  }
+  const isSolana = params.get('ecosystem') === 'solana';
+  return (
+    <RequestWallet
+      render={(wallet) =>
+        isSolana ? <SolSendTransaction wallet={wallet} /> : <EthSendTransaction wallet={wallet} />
+      }
+    />
+  );
 }

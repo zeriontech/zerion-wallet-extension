@@ -71,6 +71,7 @@ export class PublicController {
         });
       }
     });
+    return id;
   }
 
   async showCorrectEcosystemWalletSelection({
@@ -148,22 +149,29 @@ export class PublicController {
     return { origin: context.origin, tabId: context.tabId || null };
   }
 
-  /** Opens the approval dialog for a signing request and settles with the user's decision */
+  /**
+   * Opens the approval dialog for a signing request and settles with the user's decision.
+   * The request belongs to `address`: the dialog gets it to show and check the
+   * signer, and switching to another wallet declines the request.
+   */
   private async openSigningDialog<T = unknown>({
+    address,
     origin,
     tabId,
     id,
     ecosystem,
     route,
-    search,
+    searchParams,
   }: {
+    address: string;
     origin: string;
     tabId: number | null;
     id: string | number;
     ecosystem: BlockchainType;
     route: string;
-    search: string;
+    searchParams: URLSearchParams;
   }): Promise<T> {
+    searchParams.set('address', address);
     const wallet = this.wallet.getCurrentWalletSync({
       context: INTERNAL_SYMBOL_CONTEXT,
     });
@@ -173,17 +181,35 @@ export class PublicController {
     const isDeviceWallet = wallet ? isDeviceAccount(wallet) : false;
     const openInTab = isDeviceWallet && preferences.bluetoothSupportEnabled;
     return new Promise<T>((resolve, reject) => {
-      this.safeOpenDialogWindow<T>(origin, {
+      let windowIdPromise: Promise<string> | null = null;
+      const stopWatchingWallet = this.wallet.emitter.on(
+        'currentAddressChange',
+        async ([currentAddress]) => {
+          if (currentAddress && normalizeAddress(currentAddress) === normalizeAddress(address)) {
+            return;
+          }
+          const windowId = await windowIdPromise;
+          if (windowId) {
+            this.notificationWindow.emit('reject', {
+              id: windowId,
+              error: new UserRejected('Wallet was switched'),
+            });
+          }
+        },
+      );
+      windowIdPromise = this.safeOpenDialogWindow<T>(origin, {
         requestId: `${origin}:${id}`,
         route,
         // Solana requests have never asked for the taller hardware-wallet window
         height: ecosystem === 'evm' && isDeviceWallet ? 800 : undefined,
-        search,
+        search: `?${searchParams}`,
         tabId,
         onResolve: (result) => {
+          stopWatchingWallet();
           resolve(result);
         },
         onDismiss: () => {
+          stopWatchingWallet();
           reject(new UserRejectedTxSignature());
         },
         type: openInTab ? 'tab' : undefined,
@@ -241,7 +267,7 @@ export class PublicController {
     clientScope?: string;
     method?: 'signAndSendTransaction' | 'signTransaction';
   }>): Promise<SolSignTransactionResult> {
-    const { origin, tabId } = await this.requireConnectedAccount(context, 'solana');
+    const { currentAddress, origin, tabId } = await this.requireConnectedAccount(context, 'solana');
     const searchParams = new URLSearchParams({
       origin,
       transaction: txBase64,
@@ -252,12 +278,13 @@ export class PublicController {
       searchParams.append('clientScope', clientScope);
     }
     return this.openSigningDialog<SolSignTransactionResult>({
+      address: currentAddress,
       origin,
       tabId,
       id,
       ecosystem: 'solana',
       route: '/sendTransaction',
-      search: `?${searchParams}`,
+      searchParams,
     });
   }
 
@@ -269,7 +296,7 @@ export class PublicController {
     transactionsBase64: string[];
     clientScope?: string;
   }>): Promise<SolSignTransactionResult[]> {
-    const { origin, tabId } = await this.requireConnectedAccount(context, 'solana');
+    const { currentAddress, origin, tabId } = await this.requireConnectedAccount(context, 'solana');
     const searchParams = new URLSearchParams({
       origin,
       transactions: JSON.stringify(transactionsBase64),
@@ -280,12 +307,13 @@ export class PublicController {
       searchParams.append('clientScope', clientScope);
     }
     return this.openSigningDialog<SolSignTransactionResult[]>({
+      address: currentAddress,
       origin,
       tabId,
       id,
       ecosystem: 'solana',
       route: '/sendTransaction',
-      search: `?${searchParams}`,
+      searchParams,
     });
   }
 
@@ -312,12 +340,13 @@ export class PublicController {
       searchParams.append('clientScope', clientScope);
     }
     return this.openSigningDialog({
+      address: currentAddress,
       origin,
       tabId,
       id,
       ecosystem: 'solana',
       route: '/signMessage',
-      search: `?${searchParams}`,
+      searchParams,
     });
   }
 
@@ -422,7 +451,7 @@ export class PublicController {
     [IncomingTransaction, /* TODO: refactor to use {context} instead? */ { clientScope?: string }?]
   >) {
     // TODO: should we check transaction.from instead of currentAddress?
-    const { origin, tabId } = await this.requireConnectedAccount(context, 'evm');
+    const { currentAddress, origin, tabId } = await this.requireConnectedAccount(context, 'evm');
     const [incomingTransaction, { clientScope } = { clientScope: undefined }] = params;
     invariant(incomingTransaction, () => new InvalidParams());
     const transaction = validateDappTransaction(incomingTransaction);
@@ -441,12 +470,13 @@ export class PublicController {
     });
 
     return this.openSigningDialog({
+      address: currentAddress,
       origin,
       tabId,
       id,
       ecosystem: 'evm',
       route: '/sendTransaction',
-      search: `?${searchParams}`,
+      searchParams,
     });
   }
 
@@ -464,16 +494,17 @@ export class PublicController {
     }
     const stringifiedData = sanitizeTypedDataRaw(data);
     return this.openSigningDialog({
+      address: currentAddress,
       origin,
       tabId,
       id,
       ecosystem: 'evm',
       route: '/signTypedData',
-      search: `?${new URLSearchParams({
+      searchParams: new URLSearchParams({
         origin,
         typedDataRaw: stringifiedData,
         method: 'eth_signTypedData_v4',
-      })}`,
+      }),
     });
   }
 
@@ -542,12 +573,13 @@ export class PublicController {
       searchParams.append('clientScope', clientScope);
     }
     return this.openSigningDialog({
+      address: currentAddress,
       origin,
       tabId,
       id,
       ecosystem: 'evm',
       route: '/signMessage',
-      search: `?${searchParams}`,
+      searchParams,
     });
   }
 

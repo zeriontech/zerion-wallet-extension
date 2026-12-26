@@ -270,7 +270,11 @@ describe('Solana signing failures', () => {
     });
 
     const promise = wallet.solana_signAndSendTransaction({
-      params: { transaction: createSignedTransaction(), params: createTxContext() },
+      params: {
+        address: SOLANA_ADDRESS,
+        transaction: createSignedTransaction(),
+        params: createTxContext(),
+      },
       context: { origin: INTERNAL_ORIGIN },
     });
 
@@ -299,7 +303,7 @@ describe('Solana signing failures', () => {
     );
 
     const promise = wallet.solana_signAndSendTransaction({
-      params: { transaction: signed, params: createTxContext() },
+      params: { address: SOLANA_ADDRESS, transaction: signed, params: createTxContext() },
       context: { origin: INTERNAL_ORIGIN },
     });
 
@@ -318,7 +322,11 @@ describe('Solana signing failures', () => {
     });
 
     const promise = wallet.solana_signTransaction({
-      params: { transaction: createSignedTransaction(), params: createTxContext() },
+      params: {
+        address: SOLANA_ADDRESS,
+        transaction: createSignedTransaction(),
+        params: createTxContext(),
+      },
       context: { origin: INTERNAL_ORIGIN },
     });
 
@@ -340,6 +348,7 @@ describe('Solana signing failures', () => {
 
     const promise = wallet.solana_signAllTransactions({
       params: {
+        address: SOLANA_ADDRESS,
         transactions: [createSignedTransaction(), createSignedTransaction()],
         params: txContext,
       },
@@ -559,5 +568,171 @@ describe('solana_signMessageWithAddress', () => {
         keypair.publicKey.toBytes(),
       ),
     ).toBe(true);
+  });
+});
+
+describe('a request is signed only by the wallet it was opened for', () => {
+  const evmSigner = new ethers.Wallet(`0x${'11'.repeat(32)}`);
+  const keypair = Keypair.fromSeed(new Uint8Array(32).fill(1));
+  const solanaAddress = keypair.publicKey.toBase58();
+  const messageContext = { initiator: 'https://dapp.test', clientScope: null };
+  const context = { origin: INTERNAL_ORIGIN };
+  const otherEvm = '0x0000000000000000000000000000000000000002';
+  const otherSolana = Keypair.fromSeed(new Uint8Array(32).fill(2)).publicKey.toBase58();
+
+  const typedData = {
+    domain: { name: 'Test' },
+    primaryType: 'Mail',
+    types: { Mail: [{ name: 'contents', type: 'string' }] },
+    message: { contents: 'hello' },
+  };
+  const transaction = uint8ArrayToBase64(
+    new Transaction({
+      feePayer: keypair.publicKey,
+      recentBlockhash: PublicKey.default.toBase58(),
+    })
+      .add(
+        SystemProgram.transfer({
+          fromPubkey: keypair.publicKey,
+          toPubkey: keypair.publicKey,
+          lamports: 1,
+        }),
+      )
+      .serialize({ requireAllSignatures: false }),
+  ) as StringBase64;
+
+  type Request = (wallet: Wallet, address: string) => Promise<unknown>;
+  const solanaParams = () => createTxContext({ chain: 'solana' });
+
+  const requests: Array<[string, { address: string; other: string; sign: Request }]> = [
+    [
+      'signTypedData_v4',
+      {
+        address: evmSigner.address,
+        other: otherEvm,
+        sign: (wallet, address) =>
+          wallet.signTypedData_v4({
+            params: { address, typedData, typedDataContext: messageContext },
+            context,
+          }),
+      },
+    ],
+    [
+      'personalSign',
+      {
+        address: evmSigner.address,
+        other: otherEvm,
+        sign: (wallet, address) =>
+          wallet.personalSign({
+            params: { address, params: ['hello'], ...messageContext },
+            context,
+          }),
+      },
+    ],
+    [
+      'solana_signMessage',
+      {
+        address: solanaAddress,
+        other: otherSolana,
+        sign: (wallet, address) =>
+          wallet.solana_signMessage({
+            params: { address, messageHex: '0x68656c6c6f', ...messageContext },
+            context,
+          }),
+      },
+    ],
+    [
+      'solana_signTransaction',
+      {
+        address: solanaAddress,
+        other: otherSolana,
+        sign: (wallet, address) =>
+          wallet.solana_signTransaction({
+            params: { address, transaction, params: solanaParams() },
+            context,
+          }),
+      },
+    ],
+    [
+      'solana_signAndSendTransaction',
+      {
+        address: solanaAddress,
+        other: otherSolana,
+        sign: (wallet, address) =>
+          wallet.solana_signAndSendTransaction({
+            params: { address, transaction, params: solanaParams() },
+            context,
+          }),
+      },
+    ],
+    [
+      'solana_signAllTransactions',
+      {
+        address: solanaAddress,
+        other: otherSolana,
+        sign: (wallet, address) =>
+          wallet.solana_signAllTransactions({
+            params: { address, transactions: [transaction], params: solanaParams() },
+            context,
+          }),
+      },
+    ],
+  ];
+
+  function setup(currentAddress: string) {
+    const wallet = new Wallet('test-wallet', null, {} as never);
+    const internals = wallet as unknown as Record<
+      | 'ensureRecord'
+      | 'assertNetworkMode'
+      | 'getOfflineSigner'
+      | 'getOfflineSignerByAddress'
+      | 'getKeypairByAddress'
+      | 'broadcastSolanaTransaction',
+      () => unknown
+    >;
+    vi.spyOn(internals, 'ensureRecord').mockReturnValue(undefined);
+    vi.spyOn(internals, 'assertNetworkMode').mockResolvedValue({ mode: 'default' });
+    vi.spyOn(internals, 'broadcastSolanaTransaction').mockResolvedValue('sent');
+    vi.spyOn(wallet, 'ensureCurrentAddress').mockReturnValue(currentAddress);
+    const keys = [
+      vi.spyOn(internals, 'getOfflineSigner').mockReturnValue(evmSigner),
+      vi.spyOn(internals, 'getOfflineSignerByAddress').mockReturnValue(evmSigner),
+      vi.spyOn(internals, 'getKeypairByAddress').mockReturnValue(keypair),
+    ];
+    return { wallet, keys };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test.each(requests)('%s signs for the current wallet', async (_method, { address, sign }) => {
+    const { wallet } = setup(address);
+    await expect(sign(wallet, address)).resolves.toBeTruthy();
+  });
+
+  test.each(requests)(
+    '%s refuses after the wallet was switched',
+    async (_method, { address, other, sign }) => {
+      const { wallet, keys } = setup(other);
+      await expect((async () => sign(wallet, address))()).rejects.toThrow(/different wallet/);
+      for (const key of keys) {
+        expect(key).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  test('refuses a request that does not name its wallet', async () => {
+    const { wallet } = setup(evmSigner.address);
+    for (const [, { sign }] of requests) {
+      await expect((async () => sign(wallet, undefined as never))()).rejects.toThrow();
+    }
+  });
+
+  test('lets hardware flows check the wallet before using the device', async () => {
+    const { wallet } = setup(evmSigner.address);
+    const check = (address: string) => wallet.assertSignerAddress({ params: { address }, context });
+    await expect(check(evmSigner.address.toLowerCase())).resolves.toBeUndefined();
+    await expect(check(otherEvm)).rejects.toThrow(/different wallet/);
   });
 });

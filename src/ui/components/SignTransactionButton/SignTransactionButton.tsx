@@ -70,6 +70,7 @@ export const SignTransactionButton = React.forwardRef(function SignTransactionBu
       if (transaction.evm) {
         // ethereum flow
         if (isDeviceAccount(wallet)) {
+          await walletPort.request('assertSignerAddress', { address: wallet.address });
           invariant(hardwareSignRef.current, 'HardwareSignTransaction must be mounted');
           const signedTx = await hardwareSignRef.current.signTransaction({
             transaction: transaction.evm,
@@ -92,6 +93,7 @@ export const SignTransactionButton = React.forwardRef(function SignTransactionBu
       } else {
         // solana
         if (isDeviceAccount(wallet)) {
+          await walletPort.request('assertSignerAddress', { address: wallet.address });
           invariant(hardwareSignRef.current, 'HardwareSignTransaction must be mounted');
           invariant(
             txContext.method !== 'signAllTransactions',
@@ -121,6 +123,7 @@ export const SignTransactionButton = React.forwardRef(function SignTransactionBu
         );
         const methodName = txContext.method ? methodMap[txContext.method] : methodMap.default;
         const result = await walletPort.request(methodName, {
+          address: wallet.address,
           transaction: transaction.solana,
           params: txContext,
         });
@@ -135,6 +138,7 @@ export const SignTransactionButton = React.forwardRef(function SignTransactionBu
         throw new Error('TODO: Support hardware signing for Solana');
       }
       const result = await walletPort.request('solana_signAllTransactions', {
+        address: wallet.address,
         transactions: solana,
         params,
       });

@@ -24,8 +24,10 @@ import type { RunStep } from './runQueue';
 import type { OrderStepParams, SendTxParams } from './types';
 
 async function signSendStepSoftware({
+  queue,
   params: { transaction, ...txContext },
 }: {
+  queue: QueueRecord;
   params: SendTxParams;
 }): Promise<SignTransactionResult> {
   // EVM and Solana software-wallet paths copied from
@@ -45,6 +47,7 @@ async function signSendStepSoftware({
   );
   const methodName = txContext.method ? methodMap[txContext.method] : methodMap.default;
   const result = await walletPort.request(methodName, {
+    address: queue.options.wallet.address,
     transaction: transaction.solana,
     params: txContext,
   });
@@ -152,7 +155,7 @@ export const runStep: RunStep = async ({ queue, step, index }) => {
   if (step.kind === 'send') {
     result = isHardware
       ? await signSendStepHardware({ queue, params: step.params })
-      : await signSendStepSoftware({ params: step.params });
+      : await signSendStepSoftware({ queue, params: step.params });
   }
   invariant(result, 'Step result is unexpectedly null');
 

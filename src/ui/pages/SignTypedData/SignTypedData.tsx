@@ -1,8 +1,9 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { RequestWallet } from 'src/ui/components/RequestWallet';
 import { PageColumn } from 'src/ui/components/PageColumn';
-import { walletPort, windowPort } from 'src/ui/shared/channels';
+import { windowPort } from 'src/ui/shared/channels';
 import { Spacer } from 'src/ui/ui-kit/Spacer';
 import { UIText } from 'src/ui/ui-kit/UIText';
 import { VStack } from 'src/ui/ui-kit/VStack';
@@ -731,16 +732,8 @@ function SignTypedDataContent({
   );
 }
 
-export function SignTypedData() {
+function SignTypedDataRequest({ wallet }: { wallet: ExternallyOwnedAccount }) {
   const [params] = useSearchParams();
-  const { data: wallet, isLoading } = useQuery({
-    queryKey: ['wallet/uiGetCurrentWallet'],
-    queryFn: () => walletPort.request('uiGetCurrentWallet'),
-    useErrorBoundary: true,
-  });
-  if (isLoading || !wallet) {
-    return null;
-  }
   const origin = params.get('origin');
   invariant(origin, 'origin get-parameter is required for this view');
   const clientScope = params.get('clientScope');
@@ -756,4 +749,8 @@ export function SignTypedData() {
       wallet={wallet}
     />
   );
+}
+
+export function SignTypedData() {
+  return <RequestWallet render={(wallet) => <SignTypedDataRequest wallet={wallet} />} />;
 }

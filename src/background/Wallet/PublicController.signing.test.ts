@@ -785,6 +785,58 @@ describe('PublicController signing methods', () => {
     );
   });
 
+  describe('a request belongs to the wallet it was opened for', () => {
+    const OTHER_WALLET = 'other-wallet';
+
+    async function openRequest(methodCase: MethodCase) {
+      const harness = createHarness({
+        address: methodCase.address,
+        connected: true,
+        ensureThrows: false,
+        device: false,
+        bluetooth: false,
+      });
+      const promise = harness.controller[methodCase.method]({
+        id: 'request-1',
+        params: methodCase.params,
+        context: { origin: ORIGIN, tabId: 7 },
+      });
+      promise.catch(() => null);
+      await flush();
+      expect(harness.opened).toHaveLength(1);
+      return { ...harness, promise, dialog: harness.opened[0] };
+    }
+
+    const cases = METHODS.map((methodCase) => [methodCase.method, methodCase] as const);
+
+    it.each(cases)('%s tells the dialog which wallet must sign', async (_method, methodCase) => {
+      const { wallet, dialog } = await openRequest(methodCase);
+      expect(new URLSearchParams(dialog.search).get('address')).toBe(methodCase.address);
+      wallet.destroy();
+    });
+
+    it.each(cases)('%s is declined when the wallet is switched', async (_method, methodCase) => {
+      const { wallet, emitted } = await openRequest(methodCase);
+      wallet.emitter.emit('currentAddressChange', [methodCase.address]);
+      await flush();
+      expect(emitted).toEqual([]);
+      wallet.emitter.emit('currentAddressChange', [OTHER_WALLET]);
+      await flush();
+      expect(emitted).toEqual([{ event: 'reject', id: 'window-1', error: expect.any(Error) }]);
+      wallet.destroy();
+    });
+
+    it.each(cases)('%s stays settled after a later switch', async (_method, methodCase) => {
+      const { wallet, emitted, dialog, promise } = await openRequest(methodCase);
+      dialog.onResolve('signed');
+      await expect(promise).resolves.toBe('signed');
+      wallet.emitter.emit('currentAddressChange', [OTHER_WALLET]);
+      await flush();
+      expect(emitted).toEqual([]);
+      wallet.destroy();
+    });
+  });
+
   describe('refusals are explicit', () => {
     const approvalRoutes = ['/sendTransaction', '/signMessage', '/signTypedData'];
 

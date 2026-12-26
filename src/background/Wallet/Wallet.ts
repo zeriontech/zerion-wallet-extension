@@ -1227,6 +1227,29 @@ export class Wallet {
     return chainId;
   }
 
+  /**
+   * A signing request belongs to the wallet it was opened for. The selected
+   * wallet may change while the request is open, so every signing method must
+   * check it right before it takes the key.
+   */
+  private ensureSignerAddress(address: string) {
+    invariant(address, () => new InvalidParams());
+    const currentAddress = this.ensureCurrentAddress();
+    if (normalizeAddress(address) !== normalizeAddress(currentAddress)) {
+      throw new Error('This request was opened for a different wallet');
+    }
+    return currentAddress;
+  }
+
+  /** For hardware wallets: they sign in the UI, which must check the wallet first */
+  async assertSignerAddress({
+    params: { address },
+    context,
+  }: WalletMethodParams<{ address: string }>) {
+    this.verifyInternalOrigin(context);
+    this.ensureSignerAddress(address);
+  }
+
   private async sendTransaction({
     transaction: incomingTransaction,
     txContext,
@@ -1281,7 +1304,7 @@ export class Wallet {
         const typedData = createTypedData(eip712Tx);
         const signature = await this.signTypedData_v4({
           context,
-          params: { typedData, typedDataContext: txContext },
+          params: { address: currentAddress, typedData, typedDataContext: txContext },
         });
         const rawTransaction = serializePaymasterTx({
           transaction: eip712Tx,
@@ -1347,6 +1370,7 @@ export class Wallet {
     params,
     context,
   }: WalletMethodParams<{
+    address: string;
     transaction: StringBase64;
     params: TransactionContextParams;
     /** Whether to emit 'transactionSent' event */
@@ -1355,7 +1379,7 @@ export class Wallet {
     this.verifyInternalOrigin(context);
     this.ensureStringOrigin(context);
     this.ensureRecord(this.record);
-    const currentAddress = this.ensureCurrentAddress();
+    const currentAddress = this.ensureSignerAddress(params.address);
     // TODO: infer signer address from transaction instead
     invariant(isSolanaAddress(currentAddress), 'Active address is not solana');
     const { transaction: txBase64, params: transactionContextParams, silent = false } = params;
@@ -1393,13 +1417,14 @@ export class Wallet {
     params,
     context,
   }: WalletMethodParams<{
+    address: string;
     transactions: StringBase64[];
     params: TransactionContextParams;
   }>): Promise<SolSignTransactionResult[]> {
     this.verifyInternalOrigin(context);
     this.ensureStringOrigin(context);
     this.ensureRecord(this.record);
-    const currentAddress = this.ensureCurrentAddress();
+    const currentAddress = this.ensureSignerAddress(params.address);
     const { transactions: txsBase64, params: transactionContextParams } = params;
     invariant(txsBase64 && Array.isArray(txsBase64), () => new InvalidParams());
     invariant(txsBase64.length > 0, 'No transactions provided');
@@ -1496,6 +1521,7 @@ export class Wallet {
     params,
     context,
   }: WalletMethodParams<{
+    address: string;
     transaction: StringBase64;
     params: TransactionContextParams;
   }>): Promise<SolSignTransactionResult> {
@@ -1559,16 +1585,16 @@ export class Wallet {
   }
 
   async solana_signMessage({
-    params,
+    params: { address, ...params },
     context,
-  }: WalletMethodParams<{ messageHex: string } & MessageContextParams>): Promise<{
+  }: WalletMethodParams<{ address: string; messageHex: string } & MessageContextParams>): Promise<{
     signatureSerialized: string;
   }> {
     this.verifyInternalOrigin(context);
     this.ensureRecord(this.record);
-    const address = this.ensureCurrentAddress();
+    const signerAddress = this.ensureSignerAddress(address);
     return this.solana_signMessageWithAddress({
-      params: { signerAddress: address, ...params },
+      params: { signerAddress, ...params },
       context,
     });
   }
@@ -1638,9 +1664,10 @@ export class Wallet {
   }
 
   async signTypedData_v4({
-    params: { typedData: rawTypedData, typedDataContext: messageContextParams },
+    params: { address, typedData: rawTypedData, typedDataContext: messageContextParams },
     context,
   }: WalletMethodParams<{
+    address: string;
     typedData: TypedData | string;
     typedDataContext: MessageContextParams;
   }>) {
@@ -1649,6 +1676,7 @@ export class Wallet {
       throw new InvalidParams();
     }
     const typedData = normalizeTypedData(toTypedData(rawTypedData));
+    this.ensureSignerAddress(address);
     const signer = this.getOfflineSigner();
     const signature = signTypedData(typedData, signer);
 
@@ -1717,12 +1745,14 @@ export class Wallet {
 
   async personalSign({
     params: {
+      address,
       params: [message],
       ...messageContextParams
     },
     context,
   }: WalletMethodParams<
     {
+      address: string;
       params: [string, string?, string?];
     } & MessageContextParams
   >) {
@@ -1730,7 +1760,7 @@ export class Wallet {
     if (message == null) {
       throw new InvalidParams();
     }
-    const currentAddress = this.ensureCurrentAddress();
+    const currentAddress = this.ensureSignerAddress(address);
     return this.signMessage({
       params: {
         signerAddress: currentAddress,
