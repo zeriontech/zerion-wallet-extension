@@ -84,3 +84,39 @@ describe('transaction fields from a site', () => {
     expect(() => validateDappTransaction({ ...transaction, [field]: {} })).toThrow(field);
   });
 });
+
+describe('recipient from a site', () => {
+  test.each([
+    'vitalik.eth',
+    'example.com',
+    '0000000000000000000000000000000000000002',
+    '0x00000000000000000000000000000000000002',
+    '0x000000000000000000000000000000000000000002',
+    '0x000000000000000000000000000000000000000g',
+    'XE7338O073KYGTWWZN0F2WZ0R8PX5ZPPZS',
+    '',
+    '0x',
+    ' 0x0000000000000000000000000000000000000002',
+    2,
+    {},
+    ['0x0000000000000000000000000000000000000002'],
+  ])('a recipient that is not a hex address is declined: %j', (to) => {
+    expect(() => validateDappTransaction({ ...transaction, to })).toThrow('"to"');
+  });
+
+  test.each([
+    '0x0000000000000000000000000000000000000002',
+    '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045',
+    '0xD8DA6BF26964AF9D7EED9E03E53415D37AA96045',
+  ])('a hex address is accepted: %s', (to) => {
+    expect(validateDappTransaction({ ...transaction, to })).toEqual({ ...transaction, to });
+  });
+
+  test.each([null, undefined])('a contract deployment may leave the recipient %s', (to) => {
+    expect(validateDappTransaction({ from: transaction.from, to, data: '0x6000' })).toEqual({
+      from: transaction.from,
+      to,
+      data: '0x6000',
+    });
+  });
+});

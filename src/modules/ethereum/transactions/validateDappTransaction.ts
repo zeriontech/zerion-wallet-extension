@@ -45,6 +45,23 @@ function getCallData(transaction: Record<string, unknown>) {
   return data;
 }
 
+const HEX_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+
+/**
+ * The recipient must be a plain address. A name (ENS) would be looked up by
+ * the signer only at signing time, after the request was shown and simulated,
+ * so the signed recipient could differ from the reviewed one.
+ * A missing recipient is a contract deployment.
+ */
+function assertRecipient(to: unknown) {
+  if (to == null) {
+    return;
+  }
+  if (typeof to !== 'string' || !HEX_ADDRESS.test(to)) {
+    throw new InvalidParams('Transaction field "to" must be a hex address');
+  }
+}
+
 /** Legacy, EIP-2930, EIP-1559 and EIP-7702 transactions */
 const ALLOWED_TYPES = new Set([0, 1, 2, 4]);
 
@@ -82,6 +99,7 @@ export function validateDappTransaction<T>(transaction: T): T {
       result[field] = transaction[field];
     }
   }
+  assertRecipient(result.to);
   const data = getCallData(transaction);
   if (data != null || 'data' in transaction) {
     result.data = data;

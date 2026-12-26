@@ -157,4 +157,22 @@ test.describe('Transactions', () => {
     expect(response.error.code).toBe(-32602);
     await dapp.expectNoExtensionPages();
   });
+
+  test('eth_sendTransaction to a name instead of an address is declined without an approval', async ({
+    dapp,
+    onboardingWallet,
+  }) => {
+    await dapp.approveConnection(onboardingWallet.address);
+    await dapp.selectNetwork(SEPOLIA_CHAIN_ID);
+
+    const response = await dapp.request('eth_sendTransaction', [
+      { from: onboardingWallet.address, to: 'recipient.eth', value: '0x0' },
+    ]);
+    expect(response.ok).toBe(false);
+    if (response.ok) {
+      return;
+    }
+    expect(response.error.code).toBe(-32602);
+    await dapp.expectNoExtensionPages();
+  });
 });
