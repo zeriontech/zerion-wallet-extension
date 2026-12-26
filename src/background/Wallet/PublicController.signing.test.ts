@@ -899,4 +899,41 @@ describe('PublicController signing methods', () => {
       },
     );
   });
+
+  describe('eth_sendTransaction accepts only fields a site may set', () => {
+    const PAYMASTER_PARAMS = { paymaster: OTHER_EVM, paymasterInput: '0x949431dc' };
+
+    it.each([
+      [
+        'paymaster params on chain 324',
+        { chainId: '0x144', customData: { paymasterParams: PAYMASTER_PARAMS } },
+      ],
+      [
+        'paymaster params on a custom chain',
+        { chainId: '0x1e240', customData: { paymasterParams: PAYMASTER_PARAMS } },
+      ],
+      ['customData without paymaster params', { customData: { gasPerPubdata: '0xc350' } }],
+      ['top-level paymaster params', { paymasterParams: PAYMASTER_PARAMS }],
+    ])('refuses %s before any window opens', async (_label, fields) => {
+      const { outcome, harness } = await run({
+        method: 'eth_sendTransaction',
+        params: [{ ...TRANSACTION, ...fields }],
+      });
+      expect((outcome.throws as Error | undefined)?.constructor.name).toBe('InvalidParams');
+      expect(harness.opened).toEqual([]);
+    });
+
+    it.each([
+      ['a plain transaction', {}],
+      ['an explicit null customData', { customData: null }],
+    ])('opens the approval window for %s', async (_label, fields) => {
+      const { outcome, harness } = await run({
+        method: 'eth_sendTransaction',
+        params: [{ ...TRANSACTION, ...fields }],
+        responses: [{ kind: 'resolve-signing', value: '0xhash' }],
+      });
+      expect(outcome.returns).toBe('0xhash');
+      expect(harness.opened.map(({ route }) => route)).toEqual(['/sendTransaction']);
+    });
+  });
 });

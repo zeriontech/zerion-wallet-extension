@@ -19,6 +19,7 @@ import {
   createTypedData,
   serializePaymasterTx,
 } from 'src/modules/ethereum/account-abstraction/createTypedData';
+import { shouldSignAsPaymasterTx } from 'src/modules/ethereum/account-abstraction/paymasterPolicy';
 import { omit } from 'src/shared/omit';
 import type { StringBase64 } from 'src/shared/types/StringBase64';
 import type { BlockchainType } from 'src/shared/wallet/classifiers';
@@ -34,17 +35,26 @@ import { hardwareMessageHandler } from '../shared/messageHandler';
 export async function signRegularOrPaymasterTx({
   messageHandler,
   transaction: incomingTx,
+  network,
+  isZerionOriginated,
   derivationPath,
   contentWindow,
 }: {
-  messageHandler: typeof hardwareMessageHandler;
+  messageHandler: Pick<typeof hardwareMessageHandler, 'request'>;
   transaction: IncomingTransaction;
+  network: NetworkInfo;
+  /** See `isZerionOriginatedTx` */
+  isZerionOriginated: boolean;
   derivationPath: string;
   contentWindow: Window;
 }): Promise<SignTransactionResult> {
-  const paymasterEligible = Boolean(incomingTx.customData?.paymasterParams);
+  const isPaymasterTx = shouldSignAsPaymasterTx({
+    transaction: incomingTx,
+    network,
+    isZerionOriginated,
+  });
   const transaction = prepareTransaction(incomingTx);
-  if (paymasterEligible) {
+  if (isPaymasterTx) {
     const eip712Tx = omit(transaction, ['authorizationList']);
     const typedData = createTypedData(eip712Tx);
 
@@ -111,6 +121,8 @@ interface SignTransactionParams {
   transaction: IncomingTransaction;
   address: string;
   chain: Chain;
+  /** See `isZerionOriginatedTx` */
+  isZerionOriginated: boolean;
 }
 
 interface SolanaSignTransactionParams {
@@ -119,7 +131,7 @@ interface SolanaSignTransactionParams {
 }
 
 export interface SignTransactionHandle {
-  signTransaction: ({ transaction, address, chain }: SignTransactionParams) => Promise<string>;
+  signTransaction: (params: SignTransactionParams) => Promise<string>;
   solana_signTransaction: ({
     transaction,
     address,
@@ -195,7 +207,12 @@ export const HardwareSignTransaction = React.forwardRef(function HardwareSignTra
   }
 
   const { mutateAsync: signTransaction, ...signMutation } = useMutation({
-    mutationFn: async ({ transaction, address, chain }: SignTransactionParams): Promise<string> => {
+    mutationFn: async ({
+      transaction,
+      address,
+      chain,
+      isZerionOriginated,
+    }: SignTransactionParams): Promise<string> => {
       pushParams();
       const networksStore = await getNetworksStore();
       const network = await networksStore.fetchNetworkById(chain.toString());
@@ -209,6 +226,8 @@ export const HardwareSignTransaction = React.forwardRef(function HardwareSignTra
       try {
         const result = await signRegularOrPaymasterTx({
           transaction: normalizedTransaction,
+          network,
+          isZerionOriginated,
           messageHandler: hardwareMessageHandler,
           derivationPath,
           contentWindow,

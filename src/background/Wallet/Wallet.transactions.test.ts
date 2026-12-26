@@ -112,6 +112,8 @@ vi.mock('webextension-polyfill', () => {
   return { default: browser };
 });
 
+const networkState = vi.hoisted(() => ({ supportsSponsoredTransactions: false }));
+
 vi.mock('src/modules/networks/networks-store.background', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
@@ -120,7 +122,10 @@ vi.mock('src/modules/networks/networks-store.background', async (importOriginal)
     getNetworksStore: () => ({
       fetchNetworkById: async () => ({ id: 'solana' }),
       loadNetworksByChainId: async () => ({
-        getNetworkById: () => ({ id: 'ethereum' }),
+        getNetworkById: () => ({
+          id: 'ethereum',
+          flags: { supportsSponsoredTransactions: networkState.supportsSponsoredTransactions },
+        }),
       }),
     }),
   };
@@ -421,5 +426,87 @@ describe('EVM dapp signing fees', () => {
         method,
       ]),
     );
+  });
+});
+
+describe('paymaster transactions', () => {
+  const from = '0x0000000000000000000000000000000000000001';
+  const paymaster = '0x0000000000000000000000000000000000000003';
+  const transaction = {
+    type: 113,
+    from,
+    to: '0x0000000000000000000000000000000000000002',
+    chainId: 324,
+    nonce: 0,
+    gasLimit: '0x5208',
+    maxFeePerGas: '0x10',
+    maxPriorityFeePerGas: '0x0',
+    customData: { paymasterParams: { paymaster, paymasterInput: '0x' } },
+  };
+
+  function setup({ supportsSponsoredTransactions }: { supportsSponsoredTransactions: boolean }) {
+    networkState.supportsSponsoredTransactions = supportsSponsoredTransactions;
+    const wallet = new Wallet('test-wallet', null, {} as never);
+    const internals = wallet as unknown as WalletInternals;
+    vi.spyOn(wallet, 'ensureCurrentAddress').mockReturnValue(from);
+    vi.spyOn(wallet, 'getChainIdForOrigin').mockResolvedValue('0x144' as ChainId);
+    vi.spyOn(internals, 'assertNetworkMode').mockResolvedValue({ mode: 'default' });
+    const getSigner = vi.spyOn(internals, 'getSigner').mockRejectedValue(new Error('signer used'));
+    const signTypedData = vi
+      .spyOn(wallet, 'signTypedData_v4')
+      .mockResolvedValue(`0x${'11'.repeat(32)}${'22'.repeat(32)}1b`);
+    const broadcast = vi
+      .spyOn(wallet, 'sendSignedTransaction')
+      .mockResolvedValue({ hash: '0xhash' } as never);
+    const send = (context: Partial<TransactionContextParams>) =>
+      wallet.signAndSendTransaction({
+        params: [{ ...transaction }, createTxContext({ chain: 'zksync-era', ...context })],
+        context: { origin: INTERNAL_ORIGIN },
+      });
+    return { send, signTypedData, broadcast, getSigner };
+  }
+
+  afterEach(() => {
+    networkState.supportsSponsoredTransactions = false;
+  });
+
+  test.each([true, false])(
+    'never signs paymaster data the wallet did not add itself (sponsored chain: %s)',
+    async (supportsSponsoredTransactions) => {
+      const { send, signTypedData, broadcast, getSigner } = setup({
+        supportsSponsoredTransactions,
+      });
+      await expect(send({ initiator: 'https://dapp.test' })).rejects.toThrow(/paymaster/i);
+      expect(signTypedData).not.toHaveBeenCalled();
+      expect(broadcast).not.toHaveBeenCalled();
+      expect(getSigner).not.toHaveBeenCalled();
+    },
+  );
+
+  test('refuses a sponsored transaction on a chain without sponsorship', async () => {
+    const { send, signTypedData } = setup({ supportsSponsoredTransactions: false });
+    await expect(send({ initiator: INTERNAL_ORIGIN })).rejects.toThrow(/paymaster/i);
+    await expect(send({ initiator: 'https://dapp.test', sponsoredByZerion: true })).rejects.toThrow(
+      /paymaster/i,
+    );
+    expect(signTypedData).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['started in the wallet', { initiator: INTERNAL_ORIGIN }],
+    [
+      'started by a site and sponsored by Zerion',
+      { initiator: 'https://dapp.test', sponsoredByZerion: true },
+    ],
+  ])('signs a sponsored transaction %s', async (_label, context) => {
+    vi.spyOn(rpcRequest, 'sendRpcRequest').mockResolvedValue({
+      jsonrpc: '2.0',
+      id: 1,
+      result: '0x5208',
+    });
+    const { send, signTypedData, broadcast } = setup({ supportsSponsoredTransactions: true });
+    await expect(send(context)).resolves.toEqual({ hash: '0xhash' });
+    expect(signTypedData).toHaveBeenCalledTimes(1);
+    expect(broadcast).toHaveBeenCalledTimes(1);
   });
 });

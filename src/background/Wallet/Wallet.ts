@@ -78,6 +78,10 @@ import {
   broadcastTransactionPatched,
   checkEip712Tx,
 } from 'src/modules/ethereum/account-abstraction/zksync-patch';
+import {
+  isZerionOriginatedTx,
+  shouldSignAsPaymasterTx,
+} from 'src/modules/ethereum/account-abstraction/paymasterPolicy';
 import { isSolanaAddress } from 'src/modules/solana/shared';
 import { solFromBase64, solToBase64 } from 'src/modules/solana/transactions/create';
 import { fromSecretKeyToEd25519 } from 'src/modules/solana/keypairs';
@@ -1252,6 +1256,11 @@ export class Wallet {
     const networksStore = getNetworksStore(Model.getPreferences(this.record));
     const networks = await networksStore.loadNetworksByChainId(chainId);
     const network = networks.getNetworkById(chainId);
+    const isPaymasterTx = shouldSignAsPaymasterTx({
+      transaction: incomingTransaction,
+      network,
+      isZerionOriginated: isZerionOriginatedTx(txContext),
+    });
     const prepared = prepareTransaction(incomingTransaction);
     const txWithFee =
       initiator === INTERNAL_ORIGIN
@@ -1259,9 +1268,7 @@ export class Wallet {
         : (await prepareGasAndNetworkFee(prepared, networks, 'node')).transaction;
     const transaction = await prepareNonce(txWithFee, network);
 
-    const paymasterEligible = Boolean(transaction.customData?.paymasterParams);
-
-    if (paymasterEligible) {
+    if (isPaymasterTx) {
       try {
         const eip712Tx = omit(transaction, ['authorizationList']); // authorizationList can't be part of EIP712 transaction
         const { chainId } = eip712Tx;

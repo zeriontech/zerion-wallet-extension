@@ -12,6 +12,7 @@ import {
 } from 'src/ui/pages/HardwareWalletConnection/HardwareSignTransaction/HardwareSignTransaction';
 import { hardwareMessageHandler } from 'src/ui/pages/HardwareWalletConnection/shared/messageHandler';
 import { getLedgerIframeController } from 'src/ui/hardware-wallet/useLedgerIframeController';
+import { isZerionOriginatedTx } from 'src/modules/ethereum/account-abstraction/paymasterPolicy';
 import { prepareTransaction } from 'src/modules/ethereum/transactions/prepareTransaction';
 import { getNetworksStore } from 'src/modules/networks/networks-store.client';
 import { ZerionAPI } from 'src/modules/zerion-api/zerion-api.client';
@@ -75,6 +76,8 @@ async function signSendStepHardware({
     invariant(contentWindow, 'Ledger iframe contentWindow not available');
     const signed = await signRegularOrPaymasterTx({
       transaction: normalizedTransaction,
+      network,
+      isZerionOriginated: isZerionOriginatedTx(txContext),
       messageHandler: hardwareMessageHandler,
       derivationPath: wallet.derivationPath,
       contentWindow,

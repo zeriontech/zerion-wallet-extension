@@ -681,11 +681,15 @@ function SendTransactionContent({
       let tx = await configureTransactionToBeSigned(populatedTransaction, {
         requireNonce: paymasterEligible,
       });
+      let sponsoredByZerion = false;
       if (paymasterEligible) {
-        tx = await fetchAndAssignPaymaster(tx, {
+        const sponsoredTx = await fetchAndAssignPaymaster(tx, {
           source,
           apiClient: ZerionAPI,
         });
+        // The same object comes back when no sponsorship was attached
+        sponsoredByZerion = sponsoredTx !== tx;
+        tx = sponsoredTx;
       }
       const feeValueCommon = feeValueCommonRef.current || null;
       const feeSpeed = configuration.networkFee.speed;
@@ -707,6 +711,7 @@ function SendTransactionContent({
         feeSource: feeProvenance?.source ?? null,
         feeFormulaVersion: feeProvenance?.formulaVersion ?? null,
         initiator: origin,
+        sponsoredByZerion,
         clientScope: clientScope || 'External Dapp',
         addressAction,
       });

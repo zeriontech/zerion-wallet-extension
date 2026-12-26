@@ -17,6 +17,7 @@ import {
 import { INTERNAL_SYMBOL_CONTEXT } from 'src/background/constants';
 import { getNetworksStore } from 'src/modules/networks/networks-store.background';
 import type { IncomingTransaction } from 'src/modules/ethereum/types/IncomingTransaction';
+import { validateDappTransaction } from 'src/modules/ethereum/transactions/validateDappTransaction';
 import type { TypedData } from 'src/modules/ethereum/message-signing/TypedData';
 import { sanitizeTypedDataRaw } from 'src/modules/ethereum/message-signing/prepareTypedData';
 import { normalizeAddress } from 'src/shared/normalizeAddress';
@@ -420,6 +421,7 @@ export class PublicController {
     const { origin, tabId } = await this.requireConnectedAccount(context, 'evm');
     const [transaction, { clientScope } = { clientScope: undefined }] = params;
     invariant(transaction, () => new InvalidParams());
+    validateDappTransaction(transaction);
     const searchParams = new URLSearchParams({
       origin,
       transaction: JSON.stringify(transaction),

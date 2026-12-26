@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import React, { useImperativeHandle, useRef } from 'react';
+import { isZerionOriginatedTx } from 'src/modules/ethereum/account-abstraction/paymasterPolicy';
 import { createChain } from 'src/modules/networks/Chain';
 import { invariant } from 'src/shared/invariant';
 import type { ExternallyOwnedAccount } from 'src/shared/types/ExternallyOwnedAccount';
@@ -74,6 +75,7 @@ export const SignTransactionButton = React.forwardRef(function SignTransactionBu
             transaction: transaction.evm,
             chain: createChain(txContext.chain),
             address: wallet.address,
+            isZerionOriginated: isZerionOriginatedTx(txContext),
           });
           const result = await walletPort.request('sendSignedTransaction', {
             serialized: signedTx,
