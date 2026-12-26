@@ -965,4 +965,37 @@ describe('PublicController signing methods', () => {
       expect(harness.opened).toEqual([]);
     });
   });
+
+  describe('eth_signTypedData_v4 shows the values that are signed', () => {
+    const permit = (allowed: unknown) => ({
+      domain: { name: 'Dai Stablecoin', version: '1', chainId: 1 },
+      types: {
+        Permit: [
+          { name: 'spender', type: 'address' },
+          { name: 'allowed', type: 'bool' },
+        ],
+      },
+      primaryType: 'Permit',
+      message: { spender: OTHER_EVM, allowed },
+    });
+
+    it('passes a normalized payload to the approval window', async () => {
+      const { harness } = await run({
+        method: 'eth_signTypedData_v4',
+        params: [EVM, permit('false')],
+        responses: [{ kind: 'resolve-signing', value: '0xsignature' }],
+      });
+      const typedDataRaw = new URLSearchParams(harness.opened[0].search).get('typedDataRaw');
+      expect(JSON.parse(String(typedDataRaw)).message.allowed).toBe(false);
+    });
+
+    it('refuses a value that does not match its type', async () => {
+      const { outcome, harness } = await run({
+        method: 'eth_signTypedData_v4',
+        params: [EVM, permit('no')],
+      });
+      expect((outcome.throws as Error | undefined)?.constructor.name).toBe('InvalidParams');
+      expect(harness.opened).toEqual([]);
+    });
+  });
 });

@@ -1,5 +1,6 @@
 import type { TypedData } from './TypedData';
-import { sanitizeTypedData, sanitizeTypedDataRaw } from './prepareTypedData';
+import { normalizeTypedData } from './normalizeTypedData';
+import { sanitizeTypedDataRaw } from './prepareTypedData';
 
 function createTypedData(chainId?: string | number): TypedData {
   return {
@@ -29,28 +30,28 @@ function createTypedData(chainId?: string | number): TypedData {
   };
 }
 
-describe('sanitizeTypedData', () => {
+describe('normalizeTypedData', () => {
   test('trims whitespace-padded string chainId', () => {
-    expect(sanitizeTypedData(createTypedData(' 1')).domain.chainId).toBe('1');
-    expect(sanitizeTypedData(createTypedData('1 ')).domain.chainId).toBe('1');
-    expect(sanitizeTypedData(createTypedData(' 0x89 ')).domain.chainId).toBe('0x89');
+    expect(normalizeTypedData(createTypedData(' 1')).domain.chainId).toBe('1');
+    expect(normalizeTypedData(createTypedData('1 ')).domain.chainId).toBe('1');
+    expect(normalizeTypedData(createTypedData(' 0x89 ')).domain.chainId).toBe('0x89');
   });
 
   test('does not mutate the input typedData', () => {
     const typedData = createTypedData(' 1');
-    sanitizeTypedData(typedData);
+    normalizeTypedData(typedData);
     expect(typedData.domain.chainId).toBe(' 1');
   });
 
   test('returns well-formed typedData unchanged', () => {
     const asNumber = createTypedData(1);
-    expect(sanitizeTypedData(asNumber)).toBe(asNumber);
+    expect(normalizeTypedData(asNumber)).toEqual(asNumber);
     const asString = createTypedData('1');
-    expect(sanitizeTypedData(asString)).toBe(asString);
+    expect(normalizeTypedData(asString)).toEqual(asString);
     const asHexString = createTypedData('0x1');
-    expect(sanitizeTypedData(asHexString)).toBe(asHexString);
+    expect(normalizeTypedData(asHexString)).toEqual(asHexString);
     const withoutChainId = createTypedData();
-    expect(sanitizeTypedData(withoutChainId)).toBe(withoutChainId);
+    expect(normalizeTypedData(withoutChainId)).toEqual(withoutChainId);
   });
 });
 

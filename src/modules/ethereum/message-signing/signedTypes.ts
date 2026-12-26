@@ -1,7 +1,7 @@
 import { TypedDataEncoder } from 'ethers';
 import { omit } from 'src/shared/omit';
 import type { TypedData } from './TypedData';
-import { removeUnusedTypes } from './prepareTypedData';
+import { removeUnusedTypes } from './removeUnusedTypes';
 
 export interface SignedTypes {
   /** The struct the signature covers */

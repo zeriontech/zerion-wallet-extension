@@ -6,10 +6,8 @@ import type { OrderPlacedReport } from 'src/shared/types/OrderPlaced';
 import type { ExecuteOrderPayload } from 'src/modules/zerion-api/requests/transaction-execute-order';
 import { invariant } from 'src/shared/invariant';
 import { prepareTypedDataForSigning } from 'src/modules/ethereum/message-signing/prepareTypedDataForSigning';
-import {
-  prepareTypedData,
-  removeUnusedTypes,
-} from 'src/modules/ethereum/message-signing/prepareTypedData';
+import { prepareTypedData } from 'src/modules/ethereum/message-signing/prepareTypedData';
+import { removeUnusedTypes } from 'src/modules/ethereum/message-signing/removeUnusedTypes';
 import { findIntentTypedDataProblems } from 'src/ui/shared/forms/trading/intentTypedData';
 import {
   IntentSignerMismatchError,

@@ -36,7 +36,11 @@ import type { Chain } from 'src/modules/networks/Chain';
 import { createChain } from 'src/modules/networks/Chain';
 import { prepareGasAndNetworkFee } from 'src/modules/ethereum/transactions/fetchAndAssignGasPrice';
 import type { TypedData } from 'src/modules/ethereum/message-signing/TypedData';
-import { prepareTypedData } from 'src/modules/ethereum/message-signing/prepareTypedData';
+import { normalizeTypedData } from 'src/modules/ethereum/message-signing/normalizeTypedData';
+import {
+  prepareTypedData,
+  toTypedData,
+} from 'src/modules/ethereum/message-signing/prepareTypedData';
 import { toUtf8String } from 'src/modules/ethereum/message-signing/toUtf8String';
 import { removeSignature } from 'src/modules/ethereum/transactions/removeSignature';
 import { normalizeAddress } from 'src/shared/normalizeAddress';
@@ -1644,13 +1648,14 @@ export class Wallet {
     if (!rawTypedData) {
       throw new InvalidParams();
     }
+    const typedData = normalizeTypedData(toTypedData(rawTypedData));
     const signer = this.getOfflineSigner();
-    const signature = signTypedData(rawTypedData, signer);
+    const signature = signTypedData(typedData, signer);
 
     this.registerTypedDataSign({
       params: {
         address: signer.address,
-        typedData: rawTypedData,
+        typedData,
         ...messageContextParams,
       },
     });
