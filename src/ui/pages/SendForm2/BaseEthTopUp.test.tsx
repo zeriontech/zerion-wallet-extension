@@ -37,28 +37,58 @@ describe('Base ETH send top-up', () => {
     expect(html).not.toContain(wallet.address);
     expect(html.match(/href="[^"]+"/g)).toEqual([
       'href="https://www.bitpont.com/bridge/arbitrum/eth/base/eth/#bridgeTicket"',
+      'href="https://www.bitpont.com/bridge/solana/usdc/base/eth/#bridgeTicket"',
       'href="https://www.bitpont.com/swap/base/usdc/eth/#swap-workspace"',
     ]);
-    expect(html.match(/rel="noopener noreferrer"/g)).toHaveLength(2);
-    expect(html.match(/referrerpolicy="no-referrer"/gi)).toHaveLength(2);
-    expect(html.match(/target="_blank"/g)).toHaveLength(2);
+    expect(html.match(/rel="noopener noreferrer"/g)).toHaveLength(3);
+    expect(html.match(/referrerpolicy="no-referrer"/gi)).toHaveLength(3);
+    expect(html.match(/target="_blank"/g)).toHaveLength(3);
     expect(html).toContain('may charge a fee');
     expect(html).toContain('requires ETH for gas');
     expect(html).toContain('return to Zerion');
   });
 
-  it.each([undefined, '0', '0.000', '-1', 'NaN', '1e-3', '0x1'])(
-    'keeps only the bridge for an absent, empty or invalid native balance %s',
+  it.each([
+    undefined,
+    '0',
+    '0.000',
+    '-1',
+    'NaN',
+    '1e-3',
+    '0x1',
+    '0.0000000000000000001',
+    '1.',
+    '.01',
+    '1.2.3',
+    '1 ETH',
+  ])(
+    'keeps both bridges and hides the local swap for an absent, empty or invalid native balance %s',
     (nativeBalance) => {
       const html = render({ nativeBalance });
       expect(html).toContain('Bridge ETH from Arbitrum');
+      expect(html).toContain('Bridge Solana USDC to Base ETH');
+      expect(html).toContain('SOL for gas');
+      expect(html).toContain('Base receiving address');
+      expect(html).not.toContain(wallet.address);
+      expect(html.match(/href="[^"]+"/g)).toEqual([
+        'href="https://www.bitpont.com/bridge/arbitrum/eth/base/eth/#bridgeTicket"',
+        'href="https://www.bitpont.com/bridge/solana/usdc/base/eth/#bridgeTicket"',
+      ]);
       expect(html).not.toContain('Swap USDC');
       expect(html).not.toContain('/swap/');
     },
   );
 
+  it.each(['1', '0.000000000000000001'])(
+    'keeps the swap available for a positive balance of %s ETH',
+    (nativeBalance) => {
+      expect(render({ nativeBalance })).toContain('Swap USDC for ETH on Base');
+    },
+  );
+
   it('excludes watch-only and non-EVM wallets, missing hints and unrelated targets', () => {
     expect(render({ wallet: watch })).toBe('');
+    expect(render({ wallet: { ...wallet, address: '0x' + '0'.repeat(40) } })).toBe('');
     expect(render({ wallet: { ...wallet, address: 'other' } })).toBe('');
     expect(render({ depositTarget: resolve(2, 'usdc', 0) })).toBe('');
     expect(render({ depositTarget: resolve(1, 'usdc') })).toBe('');

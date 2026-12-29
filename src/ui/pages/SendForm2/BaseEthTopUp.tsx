@@ -7,16 +7,21 @@ import { UIText } from 'src/ui/ui-kit/UIText';
 import { VStack } from 'src/ui/ui-kit/VStack';
 import type { DepositTarget } from './resolveSendTopUpTarget';
 
-const routes = [
+const bridgeRoutes = [
   {
     label: 'Bridge ETH from Arbitrum',
     href: 'https://www.bitpont.com/bridge/arbitrum/eth/base/eth/#bridgeTicket',
   },
   {
-    label: 'Swap USDC for ETH on Base',
-    href: 'https://www.bitpont.com/swap/base/usdc/eth/#swap-workspace',
+    label: 'Bridge Solana USDC to Base ETH',
+    href: 'https://www.bitpont.com/bridge/solana/usdc/base/eth/#bridgeTicket',
   },
 ];
+
+const baseSwap = {
+  label: 'Swap USDC for ETH on Base',
+  href: 'https://www.bitpont.com/swap/base/usdc/eth/#swap-workspace',
+};
 
 export function BaseEthTopUp({
   wallet,
@@ -39,6 +44,7 @@ export function BaseEthTopUp({
     network.specification.eip155?.chainId !== 8453 ||
     network.baseAsset?.id !== depositTarget.outputFungibleId ||
     !isEthereumAddress(wallet.address) ||
+    /^0x0{40}$/.test(wallet.address) ||
     isReadonlyAccount(wallet)
   ) {
     return null;
@@ -50,8 +56,10 @@ export function BaseEthTopUp({
 
   // The bridge uses source-chain gas. A local swap needs ETH on Base.
   const hasBaseEth =
-    nativeBalance && /^\d+(?:\.\d{1,18})?$/.test(nativeBalance) && /[1-9]/.test(nativeBalance);
-  const availableRoutes = hasBaseEth ? routes : routes.slice(0, 1);
+    nativeBalance &&
+    (/^\d+$/.test(nativeBalance) || /^\d+\.\d{1,18}$/.test(nativeBalance)) &&
+    /[1-9]/.test(nativeBalance);
+  const availableRoutes = hasBaseEth ? [...bridgeRoutes, baseSwap] : bridgeRoutes;
 
   return (
     <details style={{ marginTop: 8, padding: 12 }}>
@@ -62,8 +70,9 @@ export function BaseEthTopUp({
       </summary>
       <VStack gap={12} style={{ marginTop: 8 }}>
         <UIText kind="small/regular">
-          Bitpont opens in a new tab and may charge a fee. Fund only your own wallet. Check the
-          amount you’ll receive and the network fees.
+          Bitpont opens in a new tab and may charge a fee. Verify your own Base receiving address,
+          the minimum ETH you’ll receive and the network fees. For Solana USDC, use a Solana wallet
+          with SOL for gas.
           {hasBaseEth ? ' Swapping on Base requires ETH for gas.' : null}
         </UIText>
         {availableRoutes.map(({ label, href }) => (
