@@ -753,6 +753,19 @@ function SendFormComponent({
         ) : wallet && slot.button === 'top-up' ? (
           <SendTopUpCTA
             wallet={wallet}
+            nativeBalance={
+              positions.find(
+                (p) =>
+                  p.chain.id === sendNetwork?.id && p.fungible.id === sendNetwork?.baseAsset?.id,
+              )?.amount.quantity
+            }
+            mainnetNetwork={
+              preferences &&
+              !preferences.testnetMode?.on &&
+              wallet.address.toLowerCase() === address.toLowerCase()
+                ? sendNetwork
+                : null
+            }
             depositTarget={resolveSendTopUpTarget({
               error: sendError,
               formState,
