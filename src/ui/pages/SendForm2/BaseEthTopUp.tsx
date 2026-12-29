@@ -1,11 +1,13 @@
 import React from 'react';
 import { getBaseAssetImplementation, type NetworkInfo } from 'src/modules/networks/NetworkInfo';
+import type { FungiblePosition } from 'src/modules/zerion-api/requests/wallet-get-simple-positions';
 import { isEthereumAddress } from 'src/shared/isEthereumAddress';
 import type { ExternallyOwnedAccount } from 'src/shared/types/ExternallyOwnedAccount';
 import { isReadonlyAccount } from 'src/shared/types/validators';
 import { UIText } from 'src/ui/ui-kit/UIText';
 import { VStack } from 'src/ui/ui-kit/VStack';
 import type { DepositTarget } from './resolveSendTopUpTarget';
+import type { SendFormState2 } from './types';
 
 const bridgeRoutes = [
   {
@@ -22,6 +24,62 @@ const baseSwap = {
   label: 'Swap USDC for ETH on Base',
   href: 'https://www.bitpont.com/swap/base/usdc/eth/#swap-workspace',
 };
+
+function isEthQuantity(value: string | undefined): value is string {
+  return typeof value === 'string' && (/^\d+$/.test(value) || /^\d+\.\d{1,18}$/.test(value));
+}
+
+// useSendTransaction skips preparation on local overdraw, so no server hint
+// can arrive. Keep this fallback separate from backend errors and sign controls.
+export function resolveLocalBaseEthTarget({
+  formState,
+  positions,
+  exceedsBalance,
+  amountEditPending,
+}: {
+  formState: SendFormState2;
+  positions: readonly {
+    chain: Pick<FungiblePosition['chain'], 'id'>;
+    fungible: Pick<FungiblePosition['fungible'], 'id' | 'implementations'>;
+    amount: Pick<FungiblePosition['amount'], 'quantity' | 'encrypted'>;
+  }[];
+  exceedsBalance: boolean;
+  amountEditPending: boolean;
+}): { depositTarget: DepositTarget; nativeBalance: string } | null {
+  const { inputChain, inputFungibleId, nftId, data, to } = formState;
+  if (
+    !exceedsBalance ||
+    amountEditPending ||
+    inputChain !== 'base' ||
+    inputFungibleId !== 'eth' ||
+    nftId ||
+    data ||
+    !to ||
+    !isEthereumAddress(to) ||
+    /^0x0{40}$/.test(to)
+  ) {
+    return null;
+  }
+  // useInputPosition can synthesize a zero when a position is missing.
+  // Only an actual, revealed holding is evidence of a balance here.
+  const holding = positions.find(
+    (p) => p.chain.id === inputChain && p.fungible.id === inputFungibleId,
+  );
+  const native = holding?.fungible.implementations[inputChain];
+  if (
+    !holding ||
+    holding.amount.encrypted ||
+    native?.address !== null ||
+    native.decimals !== 18 ||
+    !isEthQuantity(holding.amount.quantity)
+  ) {
+    return null;
+  }
+  return {
+    depositTarget: { outputChain: inputChain, outputFungibleId: inputFungibleId },
+    nativeBalance: holding.amount.quantity,
+  };
+}
 
 export function BaseEthTopUp({
   wallet,
@@ -55,10 +113,7 @@ export function BaseEthTopUp({
   }
 
   // The bridge uses source-chain gas. A local swap needs ETH on Base.
-  const hasBaseEth =
-    nativeBalance &&
-    (/^\d+$/.test(nativeBalance) || /^\d+\.\d{1,18}$/.test(nativeBalance)) &&
-    /[1-9]/.test(nativeBalance);
+  const hasBaseEth = isEthQuantity(nativeBalance) && /[1-9]/.test(nativeBalance);
   const availableRoutes = hasBaseEth ? [...bridgeRoutes, baseSwap] : bridgeRoutes;
 
   return (

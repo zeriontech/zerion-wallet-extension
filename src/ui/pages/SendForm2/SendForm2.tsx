@@ -90,6 +90,7 @@ import { useSendTransaction } from './useSendTransaction';
 import { resolveSendSlot } from './resolveSendSlot';
 import { exceedsBalance as resolveExceedsBalance } from './exceedsBalance';
 import { resolveSendTopUpTarget } from './resolveSendTopUpTarget';
+import { BaseEthTopUp, resolveLocalBaseEthTarget } from './BaseEthTopUp';
 import { SendTopUpCTA } from './SendTopUpCTA';
 import { nftPositionToDefiSdkNft } from './shared/nftPositionToDefiSdkNft';
 import { InputPosition } from './InputPosition';
@@ -616,6 +617,16 @@ function SendFormComponent({
   };
 
   const evmTx = clientTransaction?.evm ?? null;
+  const fundingNetwork =
+    preferences &&
+    !preferences.testnetMode?.on &&
+    wallet?.address.toLowerCase() === address.toLowerCase()
+      ? sendNetwork
+      : null;
+  const localTarget =
+    !sendData && !hasSimulated && !signMutation.isLoading
+      ? resolveLocalBaseEthTarget({ formState, positions, exceedsBalance, amountEditPending })
+      : null;
 
   return (
     <>
@@ -710,6 +721,9 @@ function SendFormComponent({
           ) : null}
           <TransactionWarning warning={resolved.warning} />
           {resolved.unverified ? <UnverifiedWarning /> : null}
+          {wallet && localTarget ? (
+            <BaseEthTopUp wallet={wallet} network={fundingNetwork} {...localTarget} />
+          ) : null}
         </VStack>
         <AssetSelectorDialog
           open={selectorDialog.open}
@@ -759,13 +773,7 @@ function SendFormComponent({
                   p.chain.id === sendNetwork?.id && p.fungible.id === sendNetwork?.baseAsset?.id,
               )?.amount.quantity
             }
-            mainnetNetwork={
-              preferences &&
-              !preferences.testnetMode?.on &&
-              wallet.address.toLowerCase() === address.toLowerCase()
-                ? sendNetwork
-                : null
-            }
+            mainnetNetwork={fundingNetwork}
             depositTarget={resolveSendTopUpTarget({
               error: sendError,
               formState,

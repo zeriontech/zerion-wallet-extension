@@ -1,8 +1,10 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { networksFallbackInfo } from 'src/modules/networks/networks-fallback';
-import { BaseEthTopUp } from './BaseEthTopUp';
+import { BaseEthTopUp, resolveLocalBaseEthTarget } from './BaseEthTopUp';
+import { exceedsBalance } from './exceedsBalance';
 import { resolveSendTopUpTarget } from './resolveSendTopUpTarget';
+import type { SendFormState2 } from './types';
 
 const base = networksFallbackInfo.find((network) => network.id === 'base')!;
 const watch = { name: null, address: '0x2222222222222222222222222222222222222222' };
@@ -29,6 +31,79 @@ function render(overrides: Partial<React.ComponentProps<typeof BaseEthTopUp>> = 
 }
 
 describe('Base ETH send top-up', () => {
+  const transfer: SendFormState2 = {
+    inputChain: 'base',
+    inputFungibleId: 'eth',
+    inputAmount: '0.002',
+    to: '0x1111111111111111111111111111111111111111',
+  };
+
+  const holding = {
+    chain: { id: 'base' },
+    fungible: base.baseAsset!,
+    amount: { quantity: '0' },
+  };
+
+  type Positions = Parameters<typeof resolveLocalBaseEthTarget>[0]['positions'];
+  function local(
+    formState = transfer,
+    balanceQuantity: string | null = '0.001',
+    pending = false,
+    positions: Positions = balanceQuantity === null
+      ? []
+      : [{ ...holding, amount: { quantity: balanceQuantity } }],
+  ) {
+    const target = resolveLocalBaseEthTarget({
+      formState,
+      positions,
+      exceedsBalance: exceedsBalance({ formState, inputPrice: 2000, balanceQuantity }),
+      amountEditPending: pending,
+    });
+    return target ? render(target) : '';
+  }
+
+  it('handles local overdraw before a quote exists without exposing transfer details', () => {
+    expect(local()).toBe(render({ depositTarget: resolve(1, 'eth') }));
+    expect(local({ ...transfer, inputKind: 'currency', inputAmount: '4' })).toBe(local());
+    expect(local()).not.toContain(transfer.to!);
+    expect(local()).not.toContain(transfer.inputAmount!);
+    expect(local(transfer, '0')).toContain('Bridge ETH from Arbitrum');
+    expect(local(transfer, '0')).not.toContain('/swap/');
+  });
+
+  it('waits for a settled, valid Base ETH transfer with a known shortfall', () => {
+    expect(local(transfer, '0.002')).toBe('');
+    expect(local(transfer, null)).toBe('');
+    expect(local(transfer, '0', true)).toBe('');
+    for (const changes of [
+      { inputChain: 'ethereum' },
+      { inputFungibleId: 'usdc' },
+      { data: '0x1234' },
+      { nftId: 'base:contract:1', nftAmount: '2' },
+      { to: undefined },
+      { to: 'invalid' },
+      { to: '0x' + '0'.repeat(40) },
+    ]) {
+      expect(local({ ...transfer, ...changes })).toBe('');
+    }
+  });
+
+  it('distinguishes real zero ETH from the synthetic zero used for missing positions', () => {
+    expect(local(transfer, '0', false, [holding])).toContain('Bridge ETH from Arbitrum');
+    expect(local(transfer, '0', false, [])).toBe('');
+    for (const changes of [
+      { amount: { quantity: '0', encrypted: true } },
+      { chain: { id: 'ethereum' } },
+      { fungible: { ...holding.fungible, id: 'usdc' } },
+      { fungible: { ...holding.fungible, implementations: {} } },
+    ]) {
+      expect(local(transfer, '0', false, [{ ...holding, ...changes }])).toBe('');
+    }
+    for (const quantity of ['-1', '1e-4', '0x0', '.001', '0.0000000000000000001']) {
+      expect(local(transfer, quantity)).toBe('');
+    }
+  });
+
   it('offers only fixed external routes for a gas or native balance shortfall', () => {
     const html = render();
     expect(render({ depositTarget: resolve(1, 'eth') })).toBe(html);
