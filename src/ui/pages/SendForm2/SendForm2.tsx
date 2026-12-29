@@ -91,6 +91,7 @@ import { resolveSendSlot } from './resolveSendSlot';
 import { exceedsBalance as resolveExceedsBalance } from './exceedsBalance';
 import { resolveSendTopUpTarget } from './resolveSendTopUpTarget';
 import { BaseEthTopUp, resolveLocalBaseEthTarget } from './BaseEthTopUp';
+import { ArbitrumUsdcTopUp } from './ArbitrumUsdcTopUp';
 import { SolanaSendTopUp } from './SolanaSendTopUp';
 import { SendTopUpCTA } from './SendTopUpCTA';
 import { nftPositionToDefiSdkNft } from './shared/nftPositionToDefiSdkNft';
@@ -732,6 +733,21 @@ function SendFormComponent({
               wallet={wallet}
               sender={address}
               network={fundingNetwork}
+              formState={formState}
+              positions={positions}
+            />
+          ) : null}
+          {wallet &&
+          canShowLocalFunding &&
+          exceedsBalance &&
+          !amountEditPending &&
+          formState.inputChain === 'arbitrum' ? (
+            <ArbitrumUsdcTopUp
+              key={address}
+              wallet={wallet}
+              sender={address}
+              network={fundingNetwork}
+              source={networks.getNetworkByName(createChain('binance-smart-chain')) ?? null}
               formState={formState}
               positions={positions}
             />
