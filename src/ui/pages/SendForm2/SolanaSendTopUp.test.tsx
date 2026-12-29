@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { networksFallbackInfo } from 'src/modules/networks/networks-fallback';
-import { SolanaUsdcTopUp } from './SolanaUsdcTopUp';
+import { SolanaSendTopUp } from './SolanaSendTopUp';
 import { exceedsBalance } from './exceedsBalance';
 
 const network = networksFallbackInfo.find((candidate) => candidate.id === 'solana')!;
@@ -29,10 +29,10 @@ const sol = {
   amount: { quantity: '0.5' },
 };
 
-type Props = React.ComponentProps<typeof SolanaUsdcTopUp>;
+type Props = React.ComponentProps<typeof SolanaSendTopUp>;
 function render(props: Partial<Props> = {}) {
   return renderToStaticMarkup(
-    <SolanaUsdcTopUp
+    <SolanaSendTopUp
       wallet={wallet}
       sender={sender}
       network={network}
@@ -165,4 +165,108 @@ describe('Solana USDC send shortfall', () => {
     ])
       expect(render({ formState: { ...formState, ...patch } })).toBe('');
   });
+});
+
+describe('Native SOL send shortfall', () => {
+  const state = { ...formState, inputAmount: '0.500000001', inputFungibleId: sol.fungible.id };
+  const usdt = {
+    ...usdc,
+    fungible: {
+      ...usdc.fungible,
+      id: 'usdt',
+      implementations: {
+        solana: { address: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', decimals: 6 },
+      },
+    },
+  };
+  const bridgeLinks = [
+    'href="https://www.bitpont.com/bridge/evm-56/usdc/solana/sol/#bridgeTicket"',
+    'href="https://www.bitpont.com/bridge/evm-56/usdt/solana/sol/#bridgeTicket"',
+  ];
+  it('uses the last lamport and offers only source assets that are available for a swap', () => {
+    expect(exceedsBalance({ formState: state, inputPrice: 60, balanceQuantity: '0.5' })).toBe(true);
+    const html = render({ formState: state });
+    expect(html).toContain('Get SOL on Solana');
+    expect(html).toContain('0.000000001 more SOL before fees');
+    expect(html).not.toContain('open=""');
+    expect(html).toContain('0.40%');
+    expect(html).not.toContain(sender);
+    expect(html).not.toContain(state.to);
+    expect(html).not.toContain(state.inputAmount);
+    expect(html.match(/href="[^"]+"/g)).toEqual([
+      'href="https://www.bitpont.com/swap/usdc/sol/#swap-workspace"',
+      ...bridgeLinks,
+    ]);
+    const both = render({ formState: state, positions: [sol, usdc, usdt] });
+    expect(both.match(/href="[^"]+"/g)).toEqual([
+      'href="https://www.bitpont.com/swap/usdc/sol/#swap-workspace"',
+      'href="https://www.bitpont.com/swap/usdt/sol/#swap-workspace"',
+      ...bridgeLinks,
+    ]);
+    expect(both.match(/referrerpolicy="no-referrer"/gi)).toHaveLength(4);
+    expect(both.match(/rel="noopener noreferrer"/g)).toHaveLength(4);
+    expect(both.match(/target="_blank"/g)).toHaveLength(4);
+  });
+
+  it('keeps bridges when SOL is zero and hides swaps that need local gas', () => {
+    const html = render({
+      formState: state,
+      positions: [{ ...sol, amount: { quantity: '0' } }, usdc, usdt],
+    });
+    expect(html.match(/href="[^"]+"/g)).toEqual(bridgeLinks);
+    expect(html).toContain('BNB for gas');
+    expect(html).not.toContain('Swap');
+  });
+
+  it('rejects wrapped SOL, an impostor base asset, unverified balances and hidden amounts', () => {
+    const wrapped = { address: 'So11111111111111111111111111111111111111112', decimals: 9 };
+    for (const bad of [
+      { ...sol, amount: { quantity: '0.0000000001' } },
+      { ...sol, amount: { quantity: '0', encrypted: true } },
+      { ...sol, fungible: { ...sol.fungible, verified: false } },
+      { ...sol, fungible: { ...sol.fungible, implementations: { solana: wrapped } } },
+      {
+        ...sol,
+        fungible: { ...sol.fungible, implementations: { solana: { address: null, decimals: 6 } } },
+      },
+      {
+        ...sol,
+        fungible: { ...sol.fungible, implementations: { solana: { address: mint, decimals: 6 } } },
+      },
+    ])
+      expect(render({ formState: state, positions: [bad, usdc] })).toBe('');
+    expect(render({ formState: state, positions: [usdc] })).toBe('');
+    expect(
+      render({
+        formState: state,
+        network: { ...network, baseAsset: { ...network.baseAsset!, id: 'wrong' } },
+      }),
+    ).toBe('');
+    expect(render({ formState: state, sender: sender.toLowerCase() })).toBe('');
+    expect(render({ formState: state, network: { ...network, testnet: true } })).toBe('');
+  });
+
+  it('does not suggest swaps for missing, hidden, mismatched or empty stablecoin positions', () => {
+    for (const bad of [
+      { ...usdt, amount: { quantity: '0' } },
+      { ...usdt, amount: { quantity: '1', encrypted: true } },
+      { ...usdc, fungible: { ...usdc.fungible, verified: false } },
+      { ...usdc, chain: { id: 'base' } },
+      {
+        ...usdc,
+        fungible: {
+          ...usdc.fungible,
+          implementations: { solana: { address: mint.toLowerCase(), decimals: 6 } },
+        },
+      },
+    ])
+      expect(render({ formState: state, positions: [sol, bad] }).match(/href="[^"]+"/g)).toEqual(
+        bridgeLinks,
+      );
+  });
+
+  it.each(['0.5', '0.49', '0.5000000001', '1e9', '-1', '1,1', 'Infinity'])(
+    'stays hidden for covered or malformed SOL amount %s',
+    (inputAmount) => expect(render({ formState: { ...state, inputAmount } })).toBe(''),
+  );
 });

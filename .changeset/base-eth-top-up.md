@@ -2,4 +2,4 @@
 'zerion-wallet': minor
 ---
 
-Offer optional Bitpont swap and bridge links when a send needs more native ETH on Base or USDC on Solana.
+Offer optional Bitpont funding routes for sends that need more ETH on Base or more SOL or USDC on Solana.

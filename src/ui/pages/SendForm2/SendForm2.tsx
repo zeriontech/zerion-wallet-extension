@@ -91,7 +91,7 @@ import { resolveSendSlot } from './resolveSendSlot';
 import { exceedsBalance as resolveExceedsBalance } from './exceedsBalance';
 import { resolveSendTopUpTarget } from './resolveSendTopUpTarget';
 import { BaseEthTopUp, resolveLocalBaseEthTarget } from './BaseEthTopUp';
-import { SolanaUsdcTopUp } from './SolanaUsdcTopUp';
+import { SolanaSendTopUp } from './SolanaSendTopUp';
 import { SendTopUpCTA } from './SendTopUpCTA';
 import { nftPositionToDefiSdkNft } from './shared/nftPositionToDefiSdkNft';
 import { InputPosition } from './InputPosition';
@@ -727,7 +727,7 @@ function SendFormComponent({
           exceedsBalance &&
           !amountEditPending &&
           formState.inputChain === 'solana' ? (
-            <SolanaUsdcTopUp
+            <SolanaSendTopUp
               key={address}
               wallet={wallet}
               sender={address}
