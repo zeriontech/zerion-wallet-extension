@@ -91,6 +91,7 @@ import { resolveSendSlot } from './resolveSendSlot';
 import { exceedsBalance as resolveExceedsBalance } from './exceedsBalance';
 import { resolveSendTopUpTarget } from './resolveSendTopUpTarget';
 import { BaseEthTopUp, resolveLocalBaseEthTarget } from './BaseEthTopUp';
+import { SolanaUsdcTopUp } from './SolanaUsdcTopUp';
 import { SendTopUpCTA } from './SendTopUpCTA';
 import { nftPositionToDefiSdkNft } from './shared/nftPositionToDefiSdkNft';
 import { InputPosition } from './InputPosition';
@@ -623,10 +624,10 @@ function SendFormComponent({
     wallet?.address.toLowerCase() === address.toLowerCase()
       ? sendNetwork
       : null;
-  const localTarget =
-    !sendData && !hasSimulated && !signMutation.isLoading
-      ? resolveLocalBaseEthTarget({ formState, positions, exceedsBalance, amountEditPending })
-      : null;
+  const canShowLocalFunding = !sendData && !hasSimulated && !signMutation.isLoading;
+  const localTarget = canShowLocalFunding
+    ? resolveLocalBaseEthTarget({ formState, positions, exceedsBalance, amountEditPending })
+    : null;
 
   return (
     <>
@@ -721,6 +722,20 @@ function SendFormComponent({
           ) : null}
           <TransactionWarning warning={resolved.warning} />
           {resolved.unverified ? <UnverifiedWarning /> : null}
+          {wallet &&
+          canShowLocalFunding &&
+          exceedsBalance &&
+          !amountEditPending &&
+          formState.inputChain === 'solana' ? (
+            <SolanaUsdcTopUp
+              key={address}
+              wallet={wallet}
+              sender={address}
+              network={fundingNetwork}
+              formState={formState}
+              positions={positions}
+            />
+          ) : null}
           {wallet && localTarget ? (
             <BaseEthTopUp wallet={wallet} network={fundingNetwork} {...localTarget} />
           ) : null}
