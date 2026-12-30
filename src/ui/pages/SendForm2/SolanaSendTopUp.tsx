@@ -17,16 +17,8 @@ const swap = {
   label: 'Swap SOL for USDC on Solana',
   href: 'https://www.bitpont.com/swap/sol/usdc/#swap-workspace',
 };
-const bridges = [
-  {
-    label: 'Bridge Binance-Peg USDC to Solana USDC',
-    href: 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/#bridgeTicket',
-  },
-  {
-    label: 'Bridge Binance-Peg USDT to Solana USDC',
-    href: 'https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/#bridgeTicket',
-  },
-];
+// No verified BNB→Solana routes are currently listed in the public catalogue.
+const bridges: readonly { label: string; href: string }[] = [];
 
 const solSwaps = [
   {
@@ -41,16 +33,7 @@ const solSwaps = [
   },
 ];
 
-const solBridges = [
-  {
-    label: 'Bridge Binance-Peg USDC to SOL',
-    href: 'https://www.bitpont.com/bridge/evm-56/usdc/solana/sol/#bridgeTicket',
-  },
-  {
-    label: 'Bridge Binance-Peg USDT to SOL',
-    href: 'https://www.bitpont.com/bridge/evm-56/usdt/solana/sol/#bridgeTicket',
-  },
-];
+const solBridges: readonly { label: string; href: string }[] = [];
 
 type Holding = {
   chain: Pick<FungiblePosition['chain'], 'id'>;
@@ -141,6 +124,7 @@ export function SolanaSendTopUp({
       routes.unshift(swap);
     }
   }
+  if (routes.length === 0) return null;
   const symbol = native ? 'SOL' : 'USDC';
   return (
     <details style={{ marginTop: 8, padding: 12 }}>
@@ -153,7 +137,7 @@ export function SolanaSendTopUp({
         <UIText kind="small/regular">
           You need {shortfall.toFixed()} more {symbol} before fees. Use your own Solana address.
           Bitpont opens in a new tab and may charge a fee of 0.40%. Check the minimum received and
-          network fees. Bridges start on BNB Smart Chain and need BNB for gas.
+          network fees. Only same-chain swaps are shown when a verified source balance is available.
         </UIText>
         {routes.map(({ label, href }) => (
           <UIText
