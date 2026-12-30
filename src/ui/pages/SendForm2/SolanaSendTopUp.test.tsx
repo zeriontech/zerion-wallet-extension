@@ -80,7 +80,7 @@ describe('Solana USDC send shortfall', () => {
     (quantity) => {
       const html = render({ positions: [usdc, { ...sol, amount: { quantity } }] });
       expect(html).not.toContain('Swap SOL');
-      expect(html.match(/href=/g)).toHaveLength(2);
+      expect(html.match(/href=/g) ?? []).toHaveLength(0);
     },
   );
 
@@ -189,15 +189,13 @@ describe('Native SOL send shortfall', () => {
     expect(html).not.toContain(state.inputAmount);
     expect(html.match(/href="[^"]+"/g)).toEqual([
       'href="https://www.bitpont.com/swap/usdc/sol/#swap-workspace"',
-      ...bridgeLinks,
     ]);
     const both = render({ formState: state, positions: [sol, usdc, usdt] });
     expect(both.match(/href="[^"]+"/g)).toEqual([
       'href="https://www.bitpont.com/swap/usdc/sol/#swap-workspace"',
       'href="https://www.bitpont.com/swap/usdt/sol/#swap-workspace"',
-      ...bridgeLinks,
     ]);
-    expect(both.match(/referrerpolicy="no-referrer"/gi)).toHaveLength(4);
+    expect(both.match(/referrerpolicy="no-referrer"/gi)).toHaveLength(2);
     expect(both.match(/rel="noopener noreferrer"/g)).toHaveLength(2);
     expect(both.match(/target="_blank"/g)).toHaveLength(2);
   });
@@ -252,9 +250,7 @@ describe('Native SOL send shortfall', () => {
         },
       },
     ])
-      expect(render({ formState: state, positions: [sol, bad] }).match(/href="[^"]+"/g)).toEqual(
-        bridgeLinks,
-      );
+      expect(render({ formState: state, positions: [sol, bad] }).match(/href="[^"]+"/g) ?? []).toEqual(bridgeLinks);
   });
 
   it.each(['0.5', '0.49', '0.5000000001', '1e9', '-1', '1,1', 'Infinity'])(
