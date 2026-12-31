@@ -44,6 +44,17 @@ function render(props: Partial<Props> = {}) {
 }
 
 describe('Solana USDC send shortfall', () => {
+  it('keeps only the USDC bridge links when the wallet has no SOL for a swap', () => {
+    const html = render({ positions: [usdc, { ...sol, amount: { quantity: '0' } }] });
+    expect(html.match(/href="[^"]+"/g)).toEqual([
+      'href="https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/#bridgeTicket"',
+      'href="https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/#bridgeTicket"',
+    ]);
+    expect(html).toContain('BNB for gas');
+    expect(html).toContain('Get a fresh quote');
+    expect(html).not.toContain(sender);
+    expect(html).not.toContain(formState.to);
+  });
   it('calculates the gap locally and opens only fixed, private markets', () => {
     expect(
       exceedsBalance({ formState, inputPrice: 1, balanceQuantity: usdc.amount.quantity }),
@@ -58,12 +69,15 @@ describe('Solana USDC send shortfall', () => {
     expect(html).not.toContain(formState.inputAmount);
     expect(html).toContain('may charge a fee');
     expect(html).toContain('your own Solana address');
+    expect(html).toContain('BNB for gas');
     expect(html.match(/href="[^"]+"/g)).toEqual([
       'href="https://www.bitpont.com/swap/sol/usdc/#swap-workspace"',
+      'href="https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/#bridgeTicket"',
+      'href="https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/#bridgeTicket"',
     ]);
-    expect(html.match(/rel="noopener noreferrer"/g)).toHaveLength(1);
-    expect(html.match(/referrerpolicy="no-referrer"/gi)).toHaveLength(1);
-    expect(html.match(/target="_blank"/g)).toHaveLength(1);
+    expect(html.match(/rel="noopener noreferrer"/g)).toHaveLength(3);
+    expect(html.match(/referrerpolicy="no-referrer"/gi)).toHaveLength(3);
+    expect(html.match(/target="_blank"/g)).toHaveLength(3);
   });
 
   it('updates the displayed gap at the last USDC decimal without rounding it away', () => {
@@ -80,7 +94,7 @@ describe('Solana USDC send shortfall', () => {
     (quantity) => {
       const html = render({ positions: [usdc, { ...sol, amount: { quantity } }] });
       expect(html).not.toContain('Swap SOL');
-      expect(html.match(/href=/g) ?? []).toHaveLength(0);
+      expect(html.match(/href=/g)).toHaveLength(2);
     },
   );
 
@@ -176,7 +190,10 @@ describe('Native SOL send shortfall', () => {
       },
     },
   };
-  const bridgeLinks: string[] = [];
+  const bridgeLinks = [
+    'href="https://www.bitpont.com/bridge/evm-56/usdc/solana/sol/#bridgeTicket"',
+    'href="https://www.bitpont.com/bridge/evm-56/usdt/solana/sol/#bridgeTicket"',
+  ];
   it('uses the last lamport and offers only source assets that are available for a swap', () => {
     expect(exceedsBalance({ formState: state, inputPrice: 60, balanceQuantity: '0.5' })).toBe(true);
     const html = render({ formState: state });
@@ -189,15 +206,17 @@ describe('Native SOL send shortfall', () => {
     expect(html).not.toContain(state.inputAmount);
     expect(html.match(/href="[^"]+"/g)).toEqual([
       'href="https://www.bitpont.com/swap/usdc/sol/#swap-workspace"',
+      ...bridgeLinks,
     ]);
     const both = render({ formState: state, positions: [sol, usdc, usdt] });
     expect(both.match(/href="[^"]+"/g)).toEqual([
       'href="https://www.bitpont.com/swap/usdc/sol/#swap-workspace"',
       'href="https://www.bitpont.com/swap/usdt/sol/#swap-workspace"',
+      ...bridgeLinks,
     ]);
-    expect(both.match(/referrerpolicy="no-referrer"/gi)).toHaveLength(2);
-    expect(both.match(/rel="noopener noreferrer"/g)).toHaveLength(2);
-    expect(both.match(/target="_blank"/g)).toHaveLength(2);
+    expect(both.match(/referrerpolicy="no-referrer"/gi)).toHaveLength(4);
+    expect(both.match(/rel="noopener noreferrer"/g)).toHaveLength(4);
+    expect(both.match(/target="_blank"/g)).toHaveLength(4);
   });
 
   it('keeps bridges when SOL is zero and hides swaps that need local gas', () => {
@@ -205,7 +224,9 @@ describe('Native SOL send shortfall', () => {
       formState: state,
       positions: [{ ...sol, amount: { quantity: '0' } }, usdc, usdt],
     });
-    expect(html).toBe('');
+    expect(html.match(/href="[^"]+"/g)).toEqual(bridgeLinks);
+    expect(html).toContain('BNB for gas');
+    expect(html).not.toContain('Swap');
   });
 
   it('rejects wrapped SOL, an impostor base asset, unverified balances and hidden amounts', () => {
@@ -250,7 +271,9 @@ describe('Native SOL send shortfall', () => {
         },
       },
     ])
-      expect(render({ formState: state, positions: [sol, bad] }).match(/href="[^"]+"/g) ?? []).toEqual(bridgeLinks);
+      expect(render({ formState: state, positions: [sol, bad] }).match(/href="[^"]+"/g)).toEqual(
+        bridgeLinks,
+      );
   });
 
   it.each(['0.5', '0.49', '0.5000000001', '1e9', '-1', '1,1', 'Infinity'])(

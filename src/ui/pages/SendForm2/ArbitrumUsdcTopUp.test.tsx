@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { networksFallbackInfo } from 'src/modules/networks/networks-fallback';
 import { ArbitrumUsdcTopUp } from './ArbitrumUsdcTopUp';
+import { exceedsBalance } from './exceedsBalance';
 
 const network = networksFallbackInfo.find((n) => n.id === 'arbitrum')!;
 const source = networksFallbackInfo.find((n) => n.id === 'binance-smart-chain')!;
@@ -51,8 +52,42 @@ function render(props: Partial<Props> = {}) {
 }
 
 describe('Arbitrum USDC send shortfall', () => {
-  it('hides the surface until a verified BNB bridge route exists', () => {
-    expect(render()).toBe('');
+  it('shows a fixed bridge only while the send form detects a shortfall', () => {
+    function send(quantity: string) {
+      const position = { ...usdc, amount: { quantity } };
+      const short = exceedsBalance({ formState, inputPrice: 1, balanceQuantity: quantity });
+      const html = render({ positions: [position, usdt, bnb] });
+      expect(html.includes('#bridgeTicket')).toBe(short);
+      return html;
+    }
+    const before = send('1500');
+    expect(before).toContain('0.000001 more USDC');
+    expect(before).toContain('Get a fresh quote');
+    expect(before).toContain('USDT balance may not cover the shortfall');
+    expect(send('1500.000001')).toBe('');
+    expect(send('1501')).toBe('');
+  });
+  it('only offers the specific market with a private, opt-in handoff', () => {
+    const html = render();
+    expect(html).toContain('500.000001 more USDC');
+    expect(html).not.toContain('<details open');
+    expect(html.match(/href="[^"]+"/g)).toEqual([
+      'href="https://www.bitpont.com/bridge/evm-56/usdt/arbitrum/usdc/#bridgeTicket"',
+    ]);
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).toContain('referrerPolicy="no-referrer"');
+    for (const text of [
+      '0.40%',
+      'minimum received',
+      'BNB for gas',
+      'ETH for gas',
+      'your own address',
+    ])
+      expect(html).toContain(text);
+    expect(html).not.toContain(sender);
+    expect(html).not.toContain(formState.to);
+    expect(html).not.toContain(formState.inputAmount);
   });
   it('preserves the smallest USDC unit even above Number.MAX_SAFE_INTEGER base units', () => {
     expect(
