@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { networksFallbackInfo } from 'src/modules/networks/networks-fallback';
-import { BaseEthTopUp, resolveLocalBaseEthTarget } from './BaseEthTopUp';
+import { BaseEthTopUp, getBaseEthBalance, resolveLocalBaseEthTarget } from './BaseEthTopUp';
 import { exceedsBalance } from './exceedsBalance';
 import { resolveSendTopUpTarget } from './resolveSendTopUpTarget';
 import type { SendFormState2 } from './types';
@@ -102,6 +102,26 @@ describe('Base ETH send top-up', () => {
     for (const quantity of ['-1', '1e-4', '0x0', '.001', '0.0000000000000000001']) {
       expect(local(transfer, quantity)).toBe('');
     }
+  });
+
+  it('keeps only bridges for a server hint without a valid native Base ETH holding', () => {
+    const positive = { ...holding, amount: { quantity: '0.001' } };
+    const native = holding.fungible.implementations.base!;
+    const invalid: Array<typeof holding.fungible.implementations> = [
+      {},
+      { base: { ...native, address: watch.address } },
+      { base: { ...native, decimals: 6 } },
+    ];
+    for (const implementations of invalid) {
+      const fungible = { ...positive.fungible, implementations };
+      const nativeBalance = getBaseEthBalance([{ ...positive, fungible }]);
+      expect(nativeBalance).toBeUndefined();
+      const html = render({ nativeBalance });
+      expect(html).toContain('Bridge ETH from Arbitrum');
+      expect(html).toContain('Bridge Solana USDC to Base ETH');
+      expect(html).not.toContain('/swap/');
+    }
+    expect(render({ nativeBalance: getBaseEthBalance([positive]) })).toContain('Swap USDC');
   });
 
   it('offers only fixed external routes for a gas or native balance shortfall', () => {

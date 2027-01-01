@@ -29,6 +29,29 @@ function isEthQuantity(value: string | undefined): value is string {
   return typeof value === 'string' && (/^\d+$/.test(value) || /^\d+\.\d{1,18}$/.test(value));
 }
 
+type BaseEthPosition = {
+  chain: Pick<FungiblePosition['chain'], 'id'>;
+  fungible: Pick<FungiblePosition['fungible'], 'id' | 'implementations'>;
+  amount: Pick<FungiblePosition['amount'], 'quantity' | 'encrypted'>;
+};
+
+export function getBaseEthBalance(positions: readonly BaseEthPosition[]): string | undefined {
+  // useInputPosition can synthesize a zero when a position is missing.
+  // Only an actual, revealed holding is evidence of a balance here.
+  const holding = positions.find((p) => p.chain.id === 'base' && p.fungible.id === 'eth');
+  const native = holding?.fungible.implementations.base;
+  if (
+    !holding ||
+    holding.amount.encrypted ||
+    native?.address !== null ||
+    native.decimals !== 18 ||
+    !isEthQuantity(holding.amount.quantity)
+  ) {
+    return undefined;
+  }
+  return holding.amount.quantity;
+}
+
 // useSendTransaction skips preparation on local overdraw, so no server hint
 // can arrive. Keep this fallback separate from backend errors and sign controls.
 export function resolveLocalBaseEthTarget({
@@ -38,11 +61,7 @@ export function resolveLocalBaseEthTarget({
   amountEditPending,
 }: {
   formState: SendFormState2;
-  positions: readonly {
-    chain: Pick<FungiblePosition['chain'], 'id'>;
-    fungible: Pick<FungiblePosition['fungible'], 'id' | 'implementations'>;
-    amount: Pick<FungiblePosition['amount'], 'quantity' | 'encrypted'>;
-  }[];
+  positions: readonly BaseEthPosition[];
   exceedsBalance: boolean;
   amountEditPending: boolean;
 }): { depositTarget: DepositTarget; nativeBalance: string } | null {
@@ -60,24 +79,11 @@ export function resolveLocalBaseEthTarget({
   ) {
     return null;
   }
-  // useInputPosition can synthesize a zero when a position is missing.
-  // Only an actual, revealed holding is evidence of a balance here.
-  const holding = positions.find(
-    (p) => p.chain.id === inputChain && p.fungible.id === inputFungibleId,
-  );
-  const native = holding?.fungible.implementations[inputChain];
-  if (
-    !holding ||
-    holding.amount.encrypted ||
-    native?.address !== null ||
-    native.decimals !== 18 ||
-    !isEthQuantity(holding.amount.quantity)
-  ) {
-    return null;
-  }
+  const nativeBalance = getBaseEthBalance(positions);
+  if (nativeBalance === undefined) return null;
   return {
     depositTarget: { outputChain: inputChain, outputFungibleId: inputFungibleId },
-    nativeBalance: holding.amount.quantity,
+    nativeBalance,
   };
 }
 

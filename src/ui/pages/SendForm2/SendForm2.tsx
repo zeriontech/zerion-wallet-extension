@@ -90,7 +90,7 @@ import { useSendTransaction } from './useSendTransaction';
 import { resolveSendSlot } from './resolveSendSlot';
 import { exceedsBalance as resolveExceedsBalance } from './exceedsBalance';
 import { resolveSendTopUpTarget } from './resolveSendTopUpTarget';
-import { BaseEthTopUp, resolveLocalBaseEthTarget } from './BaseEthTopUp';
+import { BaseEthTopUp, getBaseEthBalance, resolveLocalBaseEthTarget } from './BaseEthTopUp';
 import { ArbitrumUsdcTopUp } from './ArbitrumUsdcTopUp';
 import { SolanaSendTopUp } from './SolanaSendTopUp';
 import { SendTopUpCTA } from './SendTopUpCTA';
@@ -798,12 +798,7 @@ function SendFormComponent({
         ) : wallet && slot.button === 'top-up' ? (
           <SendTopUpCTA
             wallet={wallet}
-            nativeBalance={
-              positions.find(
-                (p) =>
-                  p.chain.id === sendNetwork?.id && p.fungible.id === sendNetwork?.baseAsset?.id,
-              )?.amount.quantity
-            }
+            nativeBalance={sendNetwork?.id === 'base' ? getBaseEthBalance(positions) : undefined}
             mainnetNetwork={fundingNetwork}
             depositTarget={resolveSendTopUpTarget({
               error: sendError,
