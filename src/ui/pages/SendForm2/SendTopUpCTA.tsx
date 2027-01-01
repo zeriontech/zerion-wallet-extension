@@ -1,17 +1,23 @@
 import React, { Suspense } from 'react';
 import { useLocation } from 'react-router-dom';
+import type { NetworkInfo } from 'src/modules/networks/NetworkInfo';
 import type { ExternallyOwnedAccount } from 'src/shared/types/ExternallyOwnedAccount';
 import { Button } from 'src/ui/ui-kit/Button';
 import { Dialog2, useDialog2 } from 'src/ui/ui-kit/ModalDialogs/Dialog2';
 import { emitter } from 'src/ui/shared/events';
 import { AddFundsOptionsContent } from '../Receive/AddFundsOptionsDialog';
+import { BaseEthTopUp } from './BaseEthTopUp';
 import type { DepositTarget } from './resolveSendTopUpTarget';
 
 export function SendTopUpCTA({
   wallet,
+  mainnetNetwork,
+  nativeBalance,
   depositTarget,
 }: {
   wallet: ExternallyOwnedAccount;
+  mainnetNetwork: NetworkInfo | null;
+  nativeBalance: string | undefined;
   depositTarget: DepositTarget | null;
 }) {
   const { pathname } = useLocation();
@@ -45,6 +51,12 @@ export function SendTopUpCTA({
             <AddFundsOptionsContent
               wallet={wallet}
               analytics={{ pathname, address: wallet.address }}
+              depositTarget={depositTarget}
+            />
+            <BaseEthTopUp
+              wallet={wallet}
+              network={mainnetNetwork}
+              nativeBalance={nativeBalance}
               depositTarget={depositTarget}
             />
           </Suspense>

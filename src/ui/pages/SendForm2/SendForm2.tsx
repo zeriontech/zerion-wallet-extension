@@ -90,6 +90,9 @@ import { useSendTransaction } from './useSendTransaction';
 import { resolveSendSlot } from './resolveSendSlot';
 import { exceedsBalance as resolveExceedsBalance } from './exceedsBalance';
 import { resolveSendTopUpTarget } from './resolveSendTopUpTarget';
+import { BaseEthTopUp, getBaseEthBalance, resolveLocalBaseEthTarget } from './BaseEthTopUp';
+import { ArbitrumUsdcTopUp } from './ArbitrumUsdcTopUp';
+import { SolanaSendTopUp } from './SolanaSendTopUp';
 import { SendTopUpCTA } from './SendTopUpCTA';
 import { nftPositionToDefiSdkNft } from './shared/nftPositionToDefiSdkNft';
 import { InputPosition } from './InputPosition';
@@ -616,6 +619,16 @@ function SendFormComponent({
   };
 
   const evmTx = clientTransaction?.evm ?? null;
+  const fundingNetwork =
+    preferences &&
+    !preferences.testnetMode?.on &&
+    wallet?.address.toLowerCase() === address.toLowerCase()
+      ? sendNetwork
+      : null;
+  const canShowLocalFunding = !sendData && !hasSimulated && !signMutation.isLoading;
+  const localTarget = canShowLocalFunding
+    ? resolveLocalBaseEthTarget({ formState, positions, exceedsBalance, amountEditPending })
+    : null;
 
   return (
     <>
@@ -710,6 +723,38 @@ function SendFormComponent({
           ) : null}
           <TransactionWarning warning={resolved.warning} />
           {resolved.unverified ? <UnverifiedWarning /> : null}
+          {wallet &&
+          canShowLocalFunding &&
+          exceedsBalance &&
+          !amountEditPending &&
+          formState.inputChain === 'solana' ? (
+            <SolanaSendTopUp
+              key={address}
+              wallet={wallet}
+              sender={address}
+              network={fundingNetwork}
+              formState={formState}
+              positions={positions}
+            />
+          ) : null}
+          {wallet &&
+          canShowLocalFunding &&
+          exceedsBalance &&
+          !amountEditPending &&
+          formState.inputChain === 'arbitrum' ? (
+            <ArbitrumUsdcTopUp
+              key={address}
+              wallet={wallet}
+              sender={address}
+              network={fundingNetwork}
+              source={networks.getNetworkByName(createChain('binance-smart-chain')) ?? null}
+              formState={formState}
+              positions={positions}
+            />
+          ) : null}
+          {wallet && localTarget ? (
+            <BaseEthTopUp wallet={wallet} network={fundingNetwork} {...localTarget} />
+          ) : null}
         </VStack>
         <AssetSelectorDialog
           open={selectorDialog.open}
@@ -753,6 +798,8 @@ function SendFormComponent({
         ) : wallet && slot.button === 'top-up' ? (
           <SendTopUpCTA
             wallet={wallet}
+            nativeBalance={sendNetwork?.id === 'base' ? getBaseEthBalance(positions) : undefined}
+            mainnetNetwork={fundingNetwork}
             depositTarget={resolveSendTopUpTarget({
               error: sendError,
               formState,
